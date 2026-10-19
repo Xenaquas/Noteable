@@ -41,12 +41,17 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   final _editorScrollController = ScrollController();
 
   late quill.QuillController _quillController;
+  StreamSubscription<quill.DocChange>? _documentChanges;
 
   bool _isLoading = true;
   bool _isSaving = false;
   bool _isLocking = false;
   bool _isLocked = false;
   bool _isLoadingAttachments = false;
+  bool _attachmentsReady = true;
+  bool _saveFailed = false;
+  int _editRevision = 0;
+  Future<void>? _saveInFlight;
   bool _dirty = false;
   bool _hydrating = false;
   DateTime? _lastSavedAt;
@@ -70,7 +75,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       document: quill.Document(),
       selection: const TextSelection.collapsed(offset: 0),
     );
-    _quillController.addListener(_handleEdited);
+    _documentChanges = _quillController.document.changes.listen((_) => _handleEdited());
     _titleController.addListener(_handleEdited);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _load();
@@ -79,6 +84,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   @override
   void dispose() {
+    unawaited(_documentChanges?.cancel());
     _titleController.dispose();
     _editorFocusNode.dispose();
     _editorScrollController.dispose();
@@ -125,11 +131,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     }
 
     _loadedNote = note;
+    _attachmentsReady = false;
     _titleController.text = note.title;
     _selectedCategory = note.category.isNotEmpty ? note.category : "Personal";
     _isLocked = note.isLocked;
 
     final doc = await _loadDocumentAsync(note.contentJson);
+    if (!mounted) return;
     _replaceQuillController(
       quill.QuillController(
         document: doc,
@@ -150,7 +158,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }
 
   void _handleEdited() {
-    if (_hydrating) return;
+    if (_hydrating || !mounted) return;
+    _editRevision++;
     if (!_dirty) {
       setState(() => _dirty = true);
     }
@@ -160,7 +169,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   void _queueAutoSave() {
     _autoSaveTimer?.cancel();
     _autoSaveTimer = Timer(const Duration(seconds: 2), () async {
-      if (!mounted || _isSaving || _isLocking || _isLocked || !_dirty) return;
+      if (!mounted ||
+          _isSaving ||
+          _isLocking ||
+          _isLocked ||
+          !_dirty ||
+          !_attachmentsReady) {
+        return;
+      }
       if (_shouldSkipAutoSave()) return;
       await _save(fromAuto: true);
     });
@@ -183,6 +199,11 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       bg = colors.primaryContainer;
       fg = colors.onPrimaryContainer;
       icon = Icons.autorenew;
+    } else if (_saveFailed) {
+      label = 'Save failed';
+      bg = colors.errorContainer;
+      fg = colors.onErrorContainer;
+      icon = Icons.error_outline;
     } else if (_dirty) {
       label = 'Unsaved';
       bg = colors.surfaceContainerHighest;
@@ -227,8 +248,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }
 
   void _replaceQuillController(quill.QuillController next) {
+    unawaited(_documentChanges?.cancel());
     _quillController.dispose();
     _quillController = next;
+    _documentChanges = next.document.changes.listen((_) => _handleEdited());
   }
 
   Future<quill.Document> _loadDocumentAsync(String? contentJson) {
@@ -252,18 +275,30 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }
 
   Future<void> _loadAttachmentsLazy(int noteId) async {
+    if (!mounted) return;
     setState(() => _isLoadingAttachments = true);
     final repo = ref.read(noteRepoProvider);
-    final atts = await repo.listAttachments(noteId);
-    if (!mounted) return;
-    setState(() {
-      _attachments
-        ..clear()
-        ..addAll(atts.map((a) => _AttachmentDraft.fromEntity(a)));
-      _isLoadingAttachments = false;
-    });
-    for (final draft in _attachments) {
-      _warmThumbnail(draft);
+    try {
+      final atts = await repo.listAttachments(noteId);
+      if (!mounted) return;
+      setState(() {
+        _attachments
+          ..clear()
+          ..addAll(atts.map((a) => _AttachmentDraft.fromEntity(a)));
+        _isLoadingAttachments = false;
+        _attachmentsReady = true;
+      });
+      if (_dirty) _queueAutoSave();
+      for (final draft in _attachments) {
+        _warmThumbnail(draft);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoadingAttachments = false;
+          _saveFailed = true;
+        });
+      }
     }
   }
 
@@ -284,7 +319,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }) async {
     setState(() {
       _attachments.add(draft);
-      _dirty = true;
+      _dirty = true; _editRevision++;
     });
     if (draft.isVideo) {
       _warmThumbnail(draft);
@@ -607,33 +642,68 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _autoSaveTimer?.cancel();
     setState(() => _isLocking = true);
     try {
-    final repo = ref.read(noteRepoProvider);
-    // Allocate only an empty shell before authentication. Canceled setup never
-    // persists the private draft's title, body or attachments as an open note.
-    if (_loadedNote?.id == null) {
-      final id = await repo.createEmptyNote(category: _selectedCategory);
-      _loadedNote = await repo.getNote(id);
-    }
-    if (!mounted || !await ref.read(lockServiceProvider).authorizeNote(
-      context: context, noteId: _loadedNote!.id!, operation: NoteOperation.changeLock)) {
-      return;
-    }
-    if (mounted) setState(() { _isLocked = !_isLocked; _dirty = true; });
+      final repo = ref.read(noteRepoProvider);
+      // Allocate only an empty shell before authentication. Canceled setup never
+      // persists the private draft's title, body or attachments as an open note.
+      if (_loadedNote?.id == null) {
+        final id = await repo.createEmptyNote(category: _selectedCategory);
+        _loadedNote = await repo.getNote(id);
+      }
+      if (!mounted ||
+          !await ref
+              .read(lockServiceProvider)
+              .authorizeNote(
+                context: context,
+                noteId: _loadedNote!.id!,
+                operation: NoteOperation.changeLock,
+              )) {
+        return;
+      }
+      if (mounted) {
+        setState(() {
+          _isLocked = !_isLocked;
+          _dirty = true;
+          _editRevision++;
+        });
+      }
     } finally {
       if (mounted) setState(() => _isLocking = false);
     }
   }
 
-  Future<void> _save({bool fromAuto = false}) async {
-    if (_isSaving || _isLocking || _isLoading) return;
-    if (_loadedNote?.id != null && !await ref.read(lockServiceProvider).authorizeNote(
-      context: context, noteId: _loadedNote!.id!, operation:
-        _loadedNote!.isLocked != _isLocked ? NoteOperation.changeLock : NoteOperation.edit)) {
-      return;
-    }
-    setState(() => _isSaving = true);
+  Future<void> _save({bool fromAuto = false}) {
+    if (_saveInFlight != null) return _saveInFlight!;
+    if (_isLocking || _isLoading || !_attachmentsReady) return Future.value();
+    final pending = _performSave(fromAuto: fromAuto);
+    _saveInFlight = pending;
+    return pending.whenComplete(() {
+      _saveInFlight = null;
+    });
+  }
 
+  Future<void> _performSave({required bool fromAuto}) async {
+    setState(() {
+      _isSaving = true;
+      _saveFailed = false;
+    });
     try {
+      if (_loadedNote?.id != null &&
+          !await ref
+              .read(lockServiceProvider)
+              .authorizeNote(
+                context: context,
+                noteId: _loadedNote!.id!,
+                operation: _loadedNote!.isLocked != _isLocked
+                    ? NoteOperation.changeLock
+                    : NoteOperation.edit,
+              )) {
+        return;
+      }
+      if (!mounted) return;
+      final revision = _editRevision;
+      final attachments = _attachments
+          .map((draft) => draft.copyWith())
+          .toList();
       final repo = ref.read(noteRepoProvider);
       final deltaJson = jsonEncode(
         _quillController.document.toDelta().toJson(),
@@ -664,10 +734,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             );
 
       final savedId = await repo.upsert(draft);
+      // Retain the allocated identity even if attachment persistence fails.
+      // Retrying a new draft must update its row, not create a duplicate.
+      if (mounted) _loadedNote = draft.copyWith(id: savedId);
 
       await repo.replaceAttachments(
         noteId: savedId,
-        attachments: _attachments
+        attachments: attachments
             .asMap()
             .entries
             .map(
@@ -681,10 +754,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
       _loadedNote = draft.copyWith(id: savedId);
       setState(() {
-        _dirty = false;
+        _dirty = revision != _editRevision;
         _lastSavedAt = DateTime.now();
       });
-      if (!fromAuto) {
+      if (!fromAuto && !_dirty) {
         HapticFeedback.lightImpact();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -698,8 +771,18 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           Navigator.of(context).pop(true);
         }
       }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saveFailed = true;
+          _dirty = true;
+        });
+      }
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) {
+        setState(() => _isSaving = false);
+        if (_dirty && !_saveFailed) _queueAutoSave();
+      }
     }
   }
 
@@ -811,7 +894,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                       setState(() {
                         final item = _attachments.removeAt(oldIndex);
                         _attachments.insert(newIndex, item);
-                        _dirty = true;
+                        _dirty = true; _editRevision++;
                       });
                       HapticFeedback.selectionClick();
                       _queueAutoSave();
@@ -842,7 +925,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                               onDismissed: (_) {
                                 setState(() {
                                   _attachments.removeAt(index);
-                                  _dirty = true;
+                                  _dirty = true; _editRevision++;
                                 });
                                 HapticFeedback.mediumImpact();
                                 _queueAutoSave();
@@ -951,7 +1034,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 if (next != null && next.trim().isNotEmpty) {
                   setState(() {
                     _attachments[index] = draft.copyWith(name: next.trim());
-                    _dirty = true;
+                    _dirty = true; _editRevision++;
                   });
                   _queueAutoSave();
                 }
@@ -964,7 +1047,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 Navigator.pop(ctx);
                 setState(() {
                   _attachments.removeAt(index);
-                  _dirty = true;
+                  _dirty = true; _editRevision++;
                 });
                 _queueAutoSave();
               },
@@ -1054,6 +1137,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }
 
   Future<bool> _confirmExit() async {
+    await _saveInFlight;
+    if (!mounted) return false;
     if (_dirty && !_isSaving) {
       final decision = await showDialog<bool>(
             context: context,
