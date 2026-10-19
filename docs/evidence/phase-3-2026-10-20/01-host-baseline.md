@@ -1,3 +1,8 @@
+# 01-host-baseline
+
+**Outcome:** Stopped after compiler contention; incomplete, not a passing suite.
+
+```text
 00:00 +0: loading A:/Android Flutter/digital_memory/test/lock_service_test.dart
 00:00 +0: A:/Android Flutter/digital_memory/test/lock_service_test.dart: PIN setup rejects short, nonnumeric and whitespace input
 00:00 +1: A:/Android Flutter/digital_memory/test/lock_service_test.dart: new PIN is never written to ordinary preferences
@@ -59,3 +64,4 @@
 01:22 +29: A:/Android Flutter/digital_memory/test/privacy_routes_test.dart: revoking an open PIN prompt permits fresh root authentication
 01:28 +30: A:/Android Flutter/digital_memory/test/privacy_routes_test.dart: (tearDownAll)
 01:28 +30: loading A:/Android Flutter/digital_memory/test/schedule_privacy_test.dart
+```

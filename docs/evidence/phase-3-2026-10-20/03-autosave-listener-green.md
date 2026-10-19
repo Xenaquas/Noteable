@@ -1,3 +1,8 @@
+# 03-autosave-listener-green
+
+**Outcome:** Passed.
+
+```text
 00:00 +0: loading A:/Android Flutter/digital_memory/test/note_editor_autosave_test.dart
 00:00 +0: (setUpAll)
 00:00 +0: loaded rich-text body edits autosave and survive reopen
@@ -39,3 +44,4 @@
 [38;5;12m└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[0m
 00:01 +1: (tearDownAll)
 00:01 +1: All tests passed!
+```

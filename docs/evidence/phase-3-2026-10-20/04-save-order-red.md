@@ -1,3 +1,8 @@
+# 04-save-order-red
+
+**Outcome:** Expected regression failure.
+
+```text
 00:00 +0: loading A:/Android Flutter/digital_memory/test/note_editor_save_order_test.dart
 00:00 +0: (setUpAll)
 00:00 +0: rapid body edits debounce once and cursor movement does not save
@@ -203,3 +208,4 @@ Failing tests:
   A:/Android Flutter/digital_memory/test/note_editor_save_order_test.dart: Back waits for an already pending save before leaving
   A:/Android Flutter/digital_memory/test/note_editor_save_order_test.dart: edits during a pending save commit as a second revision
   A:/Android Flutter/digital_memory/test/note_editor_save_order_test.dart: storage failure retains dirty content and never claims Saved
+```

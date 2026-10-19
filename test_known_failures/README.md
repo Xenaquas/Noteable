@@ -18,3 +18,7 @@ flutter test test_known_failures --no-pub --concurrency=1
 | F03 export excludes attachments/productivity data | F03 | NOT VERIFIED here: export path calls SharePlus/file picker; source-confirmed only (`lib/core/services/backup_service.dart:20-29`). Covered by `Phase1Fixture.writeNotesArchive` fixtures in Phase 2/3 |
 | F05 attachment loss from temporary picker paths | F05 | NOT VERIFIED: source-confirmed risk; no runtime reproduction without device picker/cache cleanup |
 | F09 weak PIN/session enforcement | F09 | NOT REPRODUCIBLE at 6063142: remediated by Phase A; covered by `test/lock_service_test.dart` |
+
+## Phase 3 baseline reproduction
+
+On `phase-3/recovery`, before recovery changes, all four defects fail behaviorally: F02 missing-ID restore, F04 Undo, F03 missing media/entity manifest, and F05 a committed attachment referencing a removed temporary source. See `phase3_recovery_baseline_test.dart` and [dated evidence](../docs/evidence/phase-3-2026-10-20/08-recovery-baseline-red.md). Original F02/F04 reproductions are retained. Passing replacement cases will use explicit restore APIs rather than weakening normal-update semantics.
