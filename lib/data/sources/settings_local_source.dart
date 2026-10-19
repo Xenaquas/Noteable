@@ -1,3 +1,4 @@
+import '../../core/services/workspace_access.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,8 +24,7 @@ class SettingsLocalSource {
     return ThemeMode.values[index];
   }
 
-  Future<void> setThemeMode(ThemeMode mode) =>
-      _prefs.setInt(_keyThemeMode, mode.index);
+  Future<void> setThemeMode(ThemeMode mode) => WorkspaceAccess.run(() => _prefs.setInt(_keyThemeMode, mode.index));
 
   Locale getLocale() {
     final code = _prefs.getString(_keyLocale);
@@ -32,55 +32,46 @@ class SettingsLocalSource {
     return Locale(code);
   }
 
-  Future<void> setLocale(Locale locale) =>
-      _prefs.setString(_keyLocale, locale.languageCode);
+  Future<void> setLocale(Locale locale) => WorkspaceAccess.run(() => _prefs.setString(_keyLocale, locale.languageCode));
 
   String getFontFamily() => _prefs.getString(_keyFontFamily) ?? 'Roboto';
 
-  Future<void> setFontFamily(String family) =>
-      _prefs.setString(_keyFontFamily, family);
+  Future<void> setFontFamily(String family) => WorkspaceAccess.run(() => _prefs.setString(_keyFontFamily, family));
 
   double getFontSizeScale() => _prefs.getDouble(_keyFontSizeScale) ?? 1.0;
 
-  Future<void> setFontSizeScale(double scale) =>
-      _prefs.setDouble(_keyFontSizeScale, scale);
+  Future<void> setFontSizeScale(double scale) => WorkspaceAccess.run(() => _prefs.setDouble(_keyFontSizeScale, scale));
 
   bool getBiometricEnabled() => _prefs.getBool(_keyBiometric) ?? false;
 
-  Future<void> setBiometricEnabled(bool enabled) =>
-      _prefs.setBool(_keyBiometric, enabled);
+  Future<void> setBiometricEnabled(bool enabled) => WorkspaceAccess.run(() => _prefs.setBool(_keyBiometric, enabled));
 
   int getAutoLockMinutes() => _prefs.getInt(_keyAutoLock) ?? 5;
 
-  Future<void> setAutoLockMinutes(int minutes) =>
-      _prefs.setInt(_keyAutoLock, minutes);
+  Future<void> setAutoLockMinutes(int minutes) => WorkspaceAccess.run(() => _prefs.setInt(_keyAutoLock, minutes));
 
   Color? getCanvasColor() {
     final val = _prefs.getInt(_keyCanvasColor);
     return val == null ? null : Color(val);
   }
 
-  Future<void> setCanvasColor(Color color) =>
-      _prefs.setInt(_keyCanvasColor, color.toARGB32());
+  Future<void> setCanvasColor(Color color) => WorkspaceAccess.run(() => _prefs.setInt(_keyCanvasColor, color.toARGB32()));
 
   Color? getTextColor() {
     final val = _prefs.getInt(_keyTextColor);
     return val == null ? null : Color(val);
   }
 
-  Future<void> setTextColor(Color color) =>
-      _prefs.setInt(_keyTextColor, color.toARGB32());
+  Future<void> setTextColor(Color color) => WorkspaceAccess.run(() => _prefs.setInt(_keyTextColor, color.toARGB32()));
 
   Color? getHighlightColor() {
     final val = _prefs.getInt(_keyHighlightColor);
     return val == null ? null : Color(val);
   }
 
-  Future<void> setHighlightColor(Color color) =>
-      _prefs.setInt(_keyHighlightColor, color.toARGB32());
+  Future<void> setHighlightColor(Color color) => WorkspaceAccess.run(() => _prefs.setInt(_keyHighlightColor, color.toARGB32()));
 
   bool getKeepScreenOn() => _prefs.getBool(_keyKeepScreenOn) ?? false;
 
-  Future<void> setKeepScreenOn(bool value) =>
-      _prefs.setBool(_keyKeepScreenOn, value);
+  Future<void> setKeepScreenOn(bool value) => WorkspaceAccess.run(() => _prefs.setBool(_keyKeepScreenOn, value));
 }

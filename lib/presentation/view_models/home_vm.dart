@@ -1,3 +1,4 @@
+import '../../core/services/workspace_access.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -75,7 +76,7 @@ class HomeViewModel extends ChangeNotifier {
     } else {
       // Set default to list if no preference exists
       _viewMode = ViewMode.list;
-      await _prefs!.setString(_prefViewKey, ViewMode.list.name);
+      await WorkspaceAccess.run(() => _prefs!.setString(_prefViewKey, ViewMode.list.name));
     }
   }
 
@@ -140,7 +141,7 @@ class HomeViewModel extends ChangeNotifier {
     _notes = _applySort(_notes);
     if (persist) {
       _prefs ??= await SharedPreferences.getInstance();
-      await _prefs!.setString(_prefSortKey, option.name);
+      await WorkspaceAccess.run(() => _prefs!.setString(_prefSortKey, option.name));
     }
     notifyListeners();
   }
@@ -150,7 +151,7 @@ class HomeViewModel extends ChangeNotifier {
     if (_viewMode == mode) return;
     _viewMode = mode;
     _prefs ??= await SharedPreferences.getInstance();
-    await _prefs!.setString(_prefViewKey, mode.name);
+    await WorkspaceAccess.run(() => _prefs!.setString(_prefViewKey, mode.name));
     notifyListeners();
   }
 

@@ -7,6 +7,10 @@ class WorkspaceAccess {
   static final _waiting = Queue<void Function()>();
   static bool _busy = false;
 
+  /// Observers must not inherit permission to issue nested workspace writes.
+  static T withoutLease<T>(T Function() callback) =>
+      runZoned(callback, zoneValues: {_zoneKey: null});
+
   static Future<T> run<T>(Future<T> Function() command) {
     final inherited = Zone.current[_zoneKey] as _WorkspaceLease?;
     if (inherited?.active ?? false) return command();

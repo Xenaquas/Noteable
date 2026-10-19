@@ -50,6 +50,17 @@ class LockService {
     } catch (_) { return false; }
   }
 
+  Future<bool> authorizeBackup(BuildContext context) async {
+    try {
+      if (!context.mounted || _lockedNoteIds == null) { return false; }
+      final ids = await _lockedNoteIds();
+      if (ids.isEmpty) { return true; }
+      if (!context.mounted) { return false; }
+      return await authorization.authorize(noteIds: ids, operation: NoteOperation.export,
+        authenticate: () => authenticate(context: context, reason: 'Authorize encrypted backup'));
+    } catch (_) { return false; }
+  }
+
   /// Existing protected data without a PIN requires device authentication
   /// before enrollment. Setup is never a replacement for an existing PIN.
   Future<bool> ensureProtection(BuildContext context) async {

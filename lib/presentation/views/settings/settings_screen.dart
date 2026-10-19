@@ -1,3 +1,6 @@
+import '../../../core/services/encrypted_backup_destination.dart';
+import 'dart:io';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -36,7 +39,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String _voice = 'Ryan (US)';
-  String _autoBackup = 'Off';
+  bool _backupBusy = false;
 
   void _showNotificationChannelsSheet(BuildContext context) {
     showModalBottomSheet<void>(
@@ -239,25 +242,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   children: [
                     _ActionTile(
                       icon: Icons.file_upload_outlined,
-                      title: 'Create Backup',
-                      subtitle: 'Local ZIP',
-                      onTap: () => _handleExportAll(),
+                      title: 'Encrypted Workspace Backup',
+                      subtitle: 'Notes, media, tasks, schedules and settings',
+                      onTap: _backupBusy ? null : () => _handleExportAll(),
                     ),
                     _ActionTile(
                       icon: Icons.note_alt_outlined,
                       title: 'Export Single Note',
-                      onTap: () => _handleExportSingleNote(),
+                      onTap: _backupBusy ? null : () => _handleExportSingleNote(),
                     ),
                     _ActionTile(
                       icon: Icons.file_download_outlined,
                       title: 'Restore from File',
-                      onTap: () => _handleRestore(),
+                      onTap: _backupBusy ? null : () => _handleRestore(),
                     ),
                     _ActionTile(
                       icon: Icons.backup_outlined,
                       title: 'Auto Backup',
-                      trailing: Text(_autoBackup),
-                      onTap: () => _showAutoBackupSheet(context),
+                      trailing: const Text('Unavailable'),
+                      onTap: () => _showSnack('Automatic backups are unavailable. Create encrypted backups manually.'),
                     ),
                   ],
                 ),
@@ -336,45 +339,84 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Future<void> _handleExportAll() async {
-    try {
-      final notes = await ref.read(noteRepoProvider).listNotes();
-      if (notes.any((note) => note.isLocked)) {
-        _showSnack('Backup with private notes is unavailable until encrypted backup is implemented.');
-        return;
-      }
-      await ref.read(backupServiceProvider).exportAllNotes();
-      _showSnack('Export successful');
-    } catch (e) {
-      _showSnack('Export failed: $e');
-    }
-  }
+  Future<void> _handleExportAll() => _exportEncrypted();
 
   Future<void> _handleRestore() async {
-    try {
-      await ref.read(backupServiceProvider).restoreFromBackup();
-      _showSnack('Restore successful');
-    } catch (e) {
-      _showSnack('Restore failed: $e');
-    }
+    _showSnack('Workspace restore is unavailable until recovery verification passes.');
   }
 
   Future<void> _handleExportSingleNote() async {
+    if (_backupBusy) { return; }
+    final notes = (await ref.read(noteRepoProvider).listNotes()).where((note)=>!note.isLocked).toList();
+    if (!mounted) { return; }
+    if (notes.isEmpty) { _showSnack('No public notes to export.'); return; }
+    final note = await _pickNote(notes);
+    if (note != null && mounted) { await _exportEncrypted(noteId: note.id); }
+  }
+
+  Future<void> _exportEncrypted({int? noteId}) async {
+    if (_backupBusy) { return; }
+    setState(()=>_backupBusy=true);
+    BackupArtifact? artifact;
+    var retainArtifact=false;
     try {
-      final notes = (await ref.read(backupServiceProvider).listNotes())
-          .where((note) => !note.isLocked).toList();
-      if (!mounted) return;
-      if (notes.isEmpty) {
-        _showSnack('No notes to export yet.');
-        return;
-      }
-      final picked = await _pickNote(notes);
-      if (picked == null) return;
-      await ref.read(backupServiceProvider).exportNote(picked);
-      _showSnack('Note exported');
-    } catch (e) {
-      _showSnack('Export failed: $e');
+      final lock=ref.read(lockServiceProvider);
+      if (noteId==null && !await lock.authorizeBackup(context)) { _showSnack('Backup canceled.'); return; }
+      if (!mounted) { return; }
+      final password=await _backupPassphrase(confirm:true);
+      if (password==null || !mounted) { if (mounted) { _showSnack('Backup canceled.'); } return; }
+      final created=await _backupProgress((token,progress)=>ref.read(backupServiceProvider)
+        .createWorkspaceBackup(passphrase:password,noteId:noteId,cancellation:token,onProgress:progress));
+      artifact=created;
+      if (!mounted) { return; }
+      retainArtifact=true;
+      final destination=await EncryptedBackupDestination.save(created.file);
+      retainArtifact=false;
+      if (mounted) { _showSnack(destination==null?'Backup save canceled.':'Encrypted backup saved (${created.counts.values.fold<int>(0,(a,b)=>a+b)} records).'); }
+    } on BackupCanceled { if (mounted) { _showSnack('Backup canceled.'); } }
+    on FormatException catch(error) { if (mounted) { _showSnack(error.message); } }
+    catch (_) { if (mounted) { _showSnack(retainArtifact ? 'Destination not verified. The encrypted backup is retained in app storage.' : 'Backup failed. No complete backup was confirmed.'); } }
+    finally {
+      if (artifact!=null && !retainArtifact) { try { if (await artifact.file.exists()) { await artifact.file.delete(); } } on FileSystemException { debugPrint('Encrypted export cleanup deferred.'); } }
+      if (mounted) { setState(()=>_backupBusy=false); }
     }
+  }
+
+  Future<String?> _backupPassphrase({required bool confirm}) async {
+    final password=TextEditingController(); final confirmation=TextEditingController();
+    final form=GlobalKey<FormState>();
+    final authorization=ref.read(noteAuthorizationProvider);
+    final generation=authorization.generation;
+    final navigator=Navigator.of(context,rootNavigator:true);
+    final route=DialogRoute<String>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(confirm?'Create backup passphrase':'Unlock backup'),
+      content:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,children:[
+        const Text('Use a separate passphrase of at least 12 characters. Keep it safe: it cannot be recovered with your app PIN.'),
+        TextFormField(controller:password,obscureText:true,enableSuggestions:false,autocorrect:false,
+          decoration:const InputDecoration(labelText:'Backup passphrase'),
+          validator:(value)=>value==null || value.runes.length<12?'Use at least 12 characters':null),
+        if(confirm)TextFormField(controller:confirmation,obscureText:true,enableSuggestions:false,autocorrect:false,
+          decoration:const InputDecoration(labelText:'Confirm passphrase'),validator:(value)=>value!=password.text?'Passphrases do not match':null),
+      ])),actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
+        FilledButton(onPressed:(){if(form.currentState!.validate()) { Navigator.pop(ctx,password.text); }},child:const Text('Continue')),
+      ]));
+    void revoked(){if(generation!=authorization.generation && route.isActive) { navigator.removeRoute(route); }}
+    authorization.addListener(revoked);
+    try { return await navigator.push(route); }
+    finally { authorization.removeListener(revoked); WidgetsBinding.instance.addPostFrameCallback((_){ password.dispose();confirmation.dispose(); }); }
+  }
+
+  Future<T> _backupProgress<T>(Future<T> Function(BackupCancellation,void Function(String)) operation) async {
+    final token=BackupCancellation(); final status=ValueNotifier<String>('Preparing');
+    final navigator=Navigator.of(context,rootNavigator:true);
+    final route=DialogRoute<void>(context:context,barrierDismissible:false,builder:(ctx)=>PopScope(canPop:false,
+      child:AlertDialog(title:const Text('Workspace backup'),content:ValueListenableBuilder<String>(valueListenable:status,
+        builder:(_,value,child)=>Column(mainAxisSize:MainAxisSize.min,children:[const LinearProgressIndicator(),const SizedBox(height:16),Text(value)])),
+        actions:[TextButton(onPressed:(){token.cancel();status.value='Canceling safely';},child:const Text('Cancel'))])));
+    unawaited(navigator.push(route));
+    try { return await operation(token,(value)=>status.value=value); }
+    finally { if(route.isActive) { navigator.removeRoute(route); } WidgetsBinding.instance.addPostFrameCallback((_)=>status.dispose()); }
   }
 
   Future<NoteEntity?> _pickNote(List<NoteEntity> notes) async {
@@ -634,25 +676,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (selected != null) vm.setAutoLockMinutes(selected);
   }
 
-  Future<void> _showAutoBackupSheet(BuildContext context) async {
-    final options = ['Off', 'Daily', 'Weekly'];
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => _RadioSheet<String>(
-        title: 'Auto Backup',
-        options: options,
-        selected: _autoBackup,
-        labelBuilder: (s) => s,
-      ),
-    );
-    if (selected != null) {
-      setState(() => _autoBackup = selected);
-      _showSnack('Auto backup set to $selected');
-    }
-  }
 
   void _showSnack(String message) {
     if (!mounted) return;

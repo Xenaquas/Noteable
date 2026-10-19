@@ -1,3 +1,4 @@
+import '../../../core/services/workspace_access.dart';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -197,10 +198,10 @@ class AppDriftDatabase extends _$AppDriftDatabase {
 class TasksDao extends DatabaseAccessor<AppDriftDatabase> with _$TasksDaoMixin {
   TasksDao(super.db);
 
-  Future<int> insertTask(TasksCompanion task) => into(tasks).insert(task);
+  Future<int> insertTask(TasksCompanion task) => WorkspaceAccess.run(() => into(tasks).insert(task));
 
-  Future<int> upsertTask(TasksCompanion task) =>
-      into(tasks).insertOnConflictUpdate(task);
+  Future<int> upsertTask(TasksCompanion task) => WorkspaceAccess.run(() =>
+      into(tasks).insertOnConflictUpdate(task));
 
   Future<List<Task>> allTasks() {
     return (select(tasks)..orderBy([(t) => OrderingTerm.asc(t.sortIndex)])).get();
@@ -215,38 +216,38 @@ class TasksDao extends DatabaseAccessor<AppDriftDatabase> with _$TasksDaoMixin {
         .get();
   }
 
-  Future<void> toggleComplete(int id, bool value) async {
+  Future<void> toggleComplete(int id, bool value) => WorkspaceAccess.run(() async {
     await (update(tasks)..where((t) => t.id.equals(id))).write(
       TasksCompanion(
         isCompleted: Value(value),
         updatedAt: Value(DateTime.now().toUtc()),
       ),
     );
-  }
+  });
 
-  Future<void> deleteTask(int id) async =>
-      (delete(tasks)..where((t) => t.id.equals(id))).go();
+  Future<void> deleteTask(int id) => WorkspaceAccess.run(() async =>
+      (delete(tasks)..where((t) => t.id.equals(id))).go());
 
-  Future<int> insertSubtask(TaskSubtasksCompanion sub) =>
-      into(taskSubtasks).insert(sub);
+  Future<int> insertSubtask(TaskSubtasksCompanion sub) => WorkspaceAccess.run(() =>
+      into(taskSubtasks).insert(sub));
 
-  Future<void> updateSubtasksOrder(int taskId, List<int> orderedIds) async {
+  Future<void> updateSubtasksOrder(int taskId, List<int> orderedIds) => WorkspaceAccess.run(() async {
     for (var i = 0; i < orderedIds.length; i++) {
       await (update(taskSubtasks)
             ..where((s) => s.id.equals(orderedIds[i])))
           .write(TaskSubtasksCompanion(sortIndex: Value(i)));
     }
-  }
+  });
 
-  Future<void> updateTasksOrder(List<int> orderedIds) async {
+  Future<void> updateTasksOrder(List<int> orderedIds) => WorkspaceAccess.run(() async {
     for (var i = 0; i < orderedIds.length; i++) {
       await (update(tasks)..where((t) => t.id.equals(orderedIds[i]))).write(
         TasksCompanion(sortIndex: Value(i)),
       );
     }
-  }
+  });
 
-  Future<void> replaceSubtasks(int taskId, List<String> titles) async {
+  Future<void> replaceSubtasks(int taskId, List<String> titles) => WorkspaceAccess.run(() async {
     await (delete(taskSubtasks)..where((s) => s.taskId.equals(taskId))).go();
     for (var i = 0; i < titles.length; i++) {
       await into(taskSubtasks).insert(
@@ -257,16 +258,16 @@ class TasksDao extends DatabaseAccessor<AppDriftDatabase> with _$TasksDaoMixin {
         ),
       );
     }
-  }
+  });
 
-  Future<void> toggleSubtask(int subtaskId, bool value) async {
+  Future<void> toggleSubtask(int subtaskId, bool value) => WorkspaceAccess.run(() async {
     await (update(taskSubtasks)..where((s) => s.id.equals(subtaskId))).write(
       TaskSubtasksCompanion(
         isCompleted: Value(value),
         updatedAt: Value(DateTime.now().toUtc()),
       ),
     );
-  }
+  });
 
   Future<List<TaskSubtask>> subtasksFor(int taskId) {
     return (select(taskSubtasks)
@@ -281,11 +282,11 @@ class SchedulesDao extends DatabaseAccessor<AppDriftDatabase>
     with _$SchedulesDaoMixin {
   SchedulesDao(super.db);
 
-  Future<int> insertSchedule(SchedulesCompanion data) =>
-      into(schedules).insert(data);
+  Future<int> insertSchedule(SchedulesCompanion data) => WorkspaceAccess.run(() =>
+      into(schedules).insert(data));
 
-  Future<int> upsertSchedule(SchedulesCompanion data) =>
-      into(schedules).insertOnConflictUpdate(data);
+  Future<int> upsertSchedule(SchedulesCompanion data) => WorkspaceAccess.run(() =>
+      into(schedules).insertOnConflictUpdate(data));
 
   Future<List<Schedule>> schedulesBetween(DateTime startUtc, DateTime endUtc) {
     return (select(schedules)
@@ -295,8 +296,8 @@ class SchedulesDao extends DatabaseAccessor<AppDriftDatabase>
         .get();
   }
 
-  Future<void> deleteSchedule(int id) async =>
-      (delete(schedules)..where((s) => s.id.equals(id))).go();
+  Future<void> deleteSchedule(int id) => WorkspaceAccess.run(() async =>
+      (delete(schedules)..where((s) => s.id.equals(id))).go());
 }
 
 @DriftAccessor(tables: [Reminders])
@@ -304,26 +305,26 @@ class RemindersDao extends DatabaseAccessor<AppDriftDatabase>
     with _$RemindersDaoMixin {
   RemindersDao(super.db);
 
-  Future<int> insertReminder(RemindersCompanion data) =>
-      into(reminders).insert(data);
+  Future<int> insertReminder(RemindersCompanion data) => WorkspaceAccess.run(() =>
+      into(reminders).insert(data));
 
-  Future<void> markStatus(int id, int status) async {
+  Future<void> markStatus(int id, int status) => WorkspaceAccess.run(() async {
     await (update(reminders)..where((r) => r.id.equals(id))).write(
       RemindersCompanion(
         status: Value(status),
         updatedAt: Value(DateTime.now().toUtc()),
       ),
     );
-  }
+  });
 
-  Future<void> setNotificationId(int id, String notificationId) async {
+  Future<void> setNotificationId(int id, String notificationId) => WorkspaceAccess.run(() async {
     await (update(reminders)..where((r) => r.id.equals(id))).write(
       RemindersCompanion(
         notificationId: Value(notificationId),
         updatedAt: Value(DateTime.now().toUtc()),
       ),
     );
-  }
+  });
 
   Future<List<Reminder>> byOwner(String ownerType, int ownerId) {
     return (select(reminders)
@@ -332,8 +333,8 @@ class RemindersDao extends DatabaseAccessor<AppDriftDatabase>
         .get();
   }
 
-  Future<void> deleteReminder(int id) async =>
-      (delete(reminders)..where((r) => r.id.equals(id))).go();
+  Future<void> deleteReminder(int id) => WorkspaceAccess.run(() async =>
+      (delete(reminders)..where((r) => r.id.equals(id))).go());
 
   Future<List<Reminder>> dueUntil(DateTime untilUtc) {
     return (select(reminders)
@@ -349,10 +350,10 @@ class TaskLabelsDao extends DatabaseAccessor<AppDriftDatabase>
     with _$TaskLabelsDaoMixin {
   TaskLabelsDao(super.db);
 
-  Future<int> insertLabel(TaskLabelsCompanion data) =>
-      into(taskLabels).insert(data, mode: InsertMode.insertOrIgnore);
+  Future<int> insertLabel(TaskLabelsCompanion data) => WorkspaceAccess.run(() =>
+      into(taskLabels).insert(data, mode: InsertMode.insertOrIgnore));
 
-  Future<void> attachLabel(int taskId, int labelId) async {
+  Future<void> attachLabel(int taskId, int labelId) => WorkspaceAccess.run(() async {
     await into(taskLabelLinks).insert(
       TaskLabelLinksCompanion(
         taskId: Value(taskId),
@@ -360,13 +361,13 @@ class TaskLabelsDao extends DatabaseAccessor<AppDriftDatabase>
       ),
       mode: InsertMode.insertOrIgnore,
     );
-  }
+  });
 
-  Future<void> detachLabel(int taskId, int labelId) async {
+  Future<void> detachLabel(int taskId, int labelId) => WorkspaceAccess.run(() async {
     await (delete(taskLabelLinks)
           ..where((l) => l.taskId.equals(taskId) & l.labelId.equals(labelId)))
         .go();
-  }
+  });
 
   Future<List<TaskLabel>> allLabels() => select(taskLabels).get();
 }
