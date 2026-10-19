@@ -1,3 +1,4 @@
+import 'package:digital_memory/domain/entities/attachment_entity.dart';
 import 'dart:async';
 
 import 'package:digital_memory/core/services/note_authorization.dart';
@@ -19,7 +20,7 @@ class _ObservedRepository extends NoteRepository {
   bool failNext = false;
   Completer<void>? pauseNext;
   @override
-  Future<int> upsert(NoteEntity note) async {
+  Future<int> saveNoteWithAttachments(NoteEntity note, List<AttachmentEntity> attachments) async {
     writes++;
     final pause = pauseNext;
     pauseNext = null;
@@ -28,7 +29,7 @@ class _ObservedRepository extends NoteRepository {
       failNext = false;
       throw StateError('Injected storage fault');
     }
-    return super.upsert(note);
+    return super.saveNoteWithAttachments(note, attachments);
   }
 }
 

@@ -60,7 +60,7 @@ final lockServiceProvider = Provider<LockService>((ref) {
   return LockService(ref.read(sharedPreferencesProvider),
     authorization: ref.read(noteAuthorizationProvider),
     isNoteLocked: repo.isNoteLocked,
-    lockedNoteIds: () async => (await repo.listNotes())
+    lockedNoteIds: () async => (await repo.listNotes(includeDeleted: true))
         .where((n) => n.isLocked).map((n) => n.id!).toList(),
   );
 });

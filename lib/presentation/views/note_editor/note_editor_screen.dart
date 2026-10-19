@@ -50,6 +50,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   bool _isLoadingAttachments = false;
   bool _attachmentsReady = true;
   bool _saveFailed = false;
+  bool _missingMedia = false;
   int _editRevision = 0;
   Future<void>? _saveInFlight;
   bool _dirty = false;
@@ -210,7 +211,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       fg = colors.onSurfaceVariant;
       icon = Icons.info_outline;
     } else if (_lastSavedAt != null) {
-      label = 'Saved';
+      label = _missingMedia ? 'Saved; attachment unavailable' : 'Saved';
       bg = colors.secondaryContainer;
       fg = colors.onSecondaryContainer;
       icon = Icons.check_circle;
@@ -733,22 +734,25 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
               updatedAt: now,
             );
 
-      final savedId = await repo.upsert(draft);
-      // Retain the allocated identity even if attachment persistence fails.
-      // Retrying a new draft must update its row, not create a duplicate.
-      if (mounted) _loadedNote = draft.copyWith(id: savedId);
-
-      await repo.replaceAttachments(
-        noteId: savedId,
-        attachments: attachments
-            .asMap()
-            .entries
-            .map(
-              (entry) =>
-                  entry.value.toEntity(noteId: savedId, sortIndex: entry.key),
-            )
-            .toList(),
+      final savedId = await repo.saveNoteWithAttachments(
+        draft,
+        attachments.asMap().entries.map((entry) => entry.value.toEntity(
+          noteId: draft.id ?? 0, sortIndex: entry.key)).toList(),
       );
+      if (mounted) _loadedNote = draft.copyWith(id: savedId);
+      final persisted = await repo.listAttachments(savedId);
+      var missingMedia = false;
+      for (final attachment in persisted) {
+        if (!await File(attachment.localPath).exists()) missingMedia = true;
+      }
+      if (!mounted) return;
+      // Update only paths from the committed snapshot; preserve newer edits.
+      for (var i = 0; i < attachments.length && i < persisted.length; i++) {
+        final current = _attachments.indexWhere((a) => a.key == attachments[i].key);
+        if (current >= 0) {
+          _attachments[current] = _attachments[current].copyWith(localPath: persisted[i].localPath);
+        }
+      }
 
       if (!mounted) return;
 
@@ -756,12 +760,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       setState(() {
         _dirty = revision != _editRevision;
         _lastSavedAt = DateTime.now();
+        _missingMedia = missingMedia;
       });
       if (!fromAuto && !_dirty) {
         HapticFeedback.lightImpact();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Saved'),
+            content: Text(missingMedia ? 'Note saved. An existing attachment is unavailable; its reference was retained.' : 'Saved'),
             behavior: SnackBarBehavior.floating,
             duration: const Duration(milliseconds: 1200),
             margin: const EdgeInsets.all(12),
@@ -1902,6 +1907,7 @@ class _EditorSkeleton extends StatelessWidget {
 }
 
 class _AttachmentDraft {
+  final int? id;
   final String key;
   final String localPath;
   final String extension;
@@ -1913,6 +1919,7 @@ class _AttachmentDraft {
   String? thumbnailPath;
 
   _AttachmentDraft({
+    this.id,
     required this.localPath,
     required this.name,
     required this.extension,
@@ -1926,6 +1933,7 @@ class _AttachmentDraft {
             keyOverride ?? '${DateTime.now().microsecondsSinceEpoch}_${name.hashCode}';
 
   static _AttachmentDraft fromEntity(AttachmentEntity e) => _AttachmentDraft(
+        id: e.id,
         localPath: e.localPath,
         name: e.name,
         extension: e.extension.toLowerCase(),
@@ -1941,6 +1949,7 @@ class _AttachmentDraft {
       );
 
   _AttachmentDraft copyWith({
+    String? localPath,
     String? name,
     double? progress,
     bool? uploading,
@@ -1948,7 +1957,8 @@ class _AttachmentDraft {
     int? sizeBytes,
   }) =>
       _AttachmentDraft(
-        localPath: localPath,
+        id: id,
+        localPath: localPath ?? this.localPath,
         name: name ?? this.name,
         extension: extension,
         type: type,
@@ -1961,7 +1971,7 @@ class _AttachmentDraft {
 
   AttachmentEntity toEntity({required int noteId, required int sortIndex}) =>
       AttachmentEntity(
-        id: null,
+        id: id,
         noteId: noteId,
         name: name,
         localPath: localPath,

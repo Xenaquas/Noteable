@@ -22,3 +22,7 @@ flutter test test_known_failures --no-pub --concurrency=1
 ## Phase 3 baseline reproduction
 
 On `phase-3/recovery`, before recovery changes, all four defects fail behaviorally: F02 missing-ID restore, F04 Undo, F03 missing media/entity manifest, and F05 a committed attachment referencing a removed temporary source. See `phase3_recovery_baseline_test.dart` and [dated evidence](../docs/evidence/phase-3-2026-10-20/08-recovery-baseline-red.md). Original F02/F04 reproductions are retained. Passing replacement cases will use explicit restore APIs rather than weakening normal-update semantics.
+
+## Phase 3 checkpoint 3.2
+
+F04 and F05 now have permanent passing coverage in `test/owned_media_undo_test.dart` and `test/media_migration_test.dart`. Home uses an explicit identity-preserving restore instead of the historical upsert workaround. Original reproduction sources and red evidence remain unchanged. F02's old upsert expectation is historical: ordinary updates deliberately reject absent IDs; the new import boundary must prove safe insertion separately. F03 complete recovery is still open at this checkpoint.

@@ -1,4 +1,5 @@
 class NoteEntity {
+  static const _unchangedId = Object();
   final int? id;
   final String title;
   final String category;
@@ -22,7 +23,7 @@ class NoteEntity {
   });
 
   NoteEntity copyWith({
-    int? id,
+    Object? id = _unchangedId,
     String? title,
     String? category,
     String? contentJson,
@@ -33,7 +34,7 @@ class NoteEntity {
     DateTime? updatedAt,
   }) {
     return NoteEntity(
-      id: id ?? this.id,
+      id: identical(id, _unchangedId) ? this.id : id as int?,
       title: title ?? this.title,
       category: category ?? this.category,
       contentJson: contentJson ?? this.contentJson,

@@ -165,6 +165,8 @@ class TaskLabelLinks extends Table {
 )
 class AppDriftDatabase extends _$AppDriftDatabase {
   AppDriftDatabase() : super(_openConnection());
+  AppDriftDatabase.inDirectory(String directory)
+      : super(NativeDatabase(File(p.join(directory, 'second_brain_drift.db'))));
 
   @override
   int get schemaVersion => 3;

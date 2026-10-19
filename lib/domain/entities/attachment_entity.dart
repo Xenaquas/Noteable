@@ -1,4 +1,5 @@
 class AttachmentEntity {
+  static const _unchangedId = Object();
   final int? id;
   final int noteId;
   final String name;
@@ -20,7 +21,7 @@ class AttachmentEntity {
   });
 
   AttachmentEntity copyWith({
-    int? id,
+    Object? id = _unchangedId,
     int? noteId,
     String? name,
     String? localPath,
@@ -30,7 +31,7 @@ class AttachmentEntity {
     int? sortIndex,
   }) {
     return AttachmentEntity(
-      id: id ?? this.id,
+      id: identical(id, _unchangedId) ? this.id : id as int?,
       noteId: noteId ?? this.noteId,
       name: name ?? this.name,
       localPath: localPath ?? this.localPath,

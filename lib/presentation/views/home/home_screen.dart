@@ -924,10 +924,6 @@ class _NotesPane extends ConsumerWidget {
         noteId: note.id!, operation: NoteOperation.delete)) {
       return;
     }
-    note = (await repo.getNote(note.id!, operation: NoteOperation.delete))!;
-    final safeAttachments = attachments.isNotEmpty
-        ? attachments
-        : await repo.listAttachments(note.id!);
     await repo.deleteNote(note.id!);
     if (!context.mounted) return;
     await ref.read(homeVmProvider).loadNotes();
@@ -937,31 +933,23 @@ class _NotesPane extends ConsumerWidget {
     messenger.clearSnackBars();
     messenger.showSnackBar(
       SnackBar(
-        content: const Text('Note deleted'),
+        content: const Text('Note hidden; retained for recovery'),
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () async {
-            final restored = note.copyWith(
-              id: null,
-              createdAt: DateTime.now(),
-              updatedAt: DateTime.now(),
-            );
-            final newId = await repo.upsert(restored);
-            await repo.replaceAttachments(
-              noteId: newId,
-              attachments: safeAttachments
-                  .asMap()
-                  .entries
-                  .map(
-                    (entry) => entry.value.copyWith(
-                      id: null,
-                      noteId: newId,
-                      sortIndex: entry.key,
-                    ),
-                  )
-                  .toList(),
-            );
+            if (!context.mounted) { return; }
+            if (!await ref.read(lockServiceProvider).authorizeNote(
+                context: context, noteId: note.id!, operation: NoteOperation.delete)) { return; }
+            try {
+              await repo.restoreDeletedNote(note.id!);
+            } catch (_) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Unable to restore note. It remains retained.')));
+              }
+              return;
+            }
             if (context.mounted) {
               await ref.read(homeVmProvider).loadNotes();
             }
