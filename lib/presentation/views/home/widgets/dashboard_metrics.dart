@@ -86,7 +86,7 @@ class DashboardMetricsSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shimmerColor =
-        Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.6);
+        Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.6);
     final box = _MetricSkeletonBox(color: shimmerColor, condensed: condensed);
 
     if (useWrap) {

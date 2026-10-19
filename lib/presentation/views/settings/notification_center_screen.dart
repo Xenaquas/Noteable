@@ -176,7 +176,7 @@ class _InfoCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.outlineVariant.withOpacity(0.5)),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -214,13 +214,13 @@ class _ReminderTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: colors.surfaceContainerLowest,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: colors.outlineVariant.withOpacity(0.5)),
+          border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
         ),
         child: Row(
           children: [
             CircleAvatar(
               radius: 16,
-              backgroundColor: colors.primary.withOpacity(0.12),
+              backgroundColor: colors.primary.withValues(alpha: 0.12),
               child: Icon(item.icon, size: 18, color: colors.primary),
             ),
             const SizedBox(width: 10),

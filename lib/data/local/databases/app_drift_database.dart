@@ -193,7 +193,7 @@ class AppDriftDatabase extends _$AppDriftDatabase {
 
 @DriftAccessor(tables: [Tasks, TaskSubtasks, TaskLabelLinks, TaskLabels])
 class TasksDao extends DatabaseAccessor<AppDriftDatabase> with _$TasksDaoMixin {
-  TasksDao(AppDriftDatabase db) : super(db);
+  TasksDao(super.db);
 
   Future<int> insertTask(TasksCompanion task) => into(tasks).insert(task);
 
@@ -277,7 +277,7 @@ class TasksDao extends DatabaseAccessor<AppDriftDatabase> with _$TasksDaoMixin {
 @DriftAccessor(tables: [Schedules])
 class SchedulesDao extends DatabaseAccessor<AppDriftDatabase>
     with _$SchedulesDaoMixin {
-  SchedulesDao(AppDriftDatabase db) : super(db);
+  SchedulesDao(super.db);
 
   Future<int> insertSchedule(SchedulesCompanion data) =>
       into(schedules).insert(data);
@@ -300,7 +300,7 @@ class SchedulesDao extends DatabaseAccessor<AppDriftDatabase>
 @DriftAccessor(tables: [Reminders])
 class RemindersDao extends DatabaseAccessor<AppDriftDatabase>
     with _$RemindersDaoMixin {
-  RemindersDao(AppDriftDatabase db) : super(db);
+  RemindersDao(super.db);
 
   Future<int> insertReminder(RemindersCompanion data) =>
       into(reminders).insert(data);
@@ -345,7 +345,7 @@ class RemindersDao extends DatabaseAccessor<AppDriftDatabase>
 @DriftAccessor(tables: [TaskLabels, TaskLabelLinks])
 class TaskLabelsDao extends DatabaseAccessor<AppDriftDatabase>
     with _$TaskLabelsDaoMixin {
-  TaskLabelsDao(AppDriftDatabase db) : super(db);
+  TaskLabelsDao(super.db);
 
   Future<int> insertLabel(TaskLabelsCompanion data) =>
       into(taskLabels).insert(data, mode: InsertMode.insertOrIgnore);

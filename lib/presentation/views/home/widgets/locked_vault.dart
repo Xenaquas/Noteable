@@ -70,7 +70,7 @@ Future<void> showLockedNotesSheet({
       final controller = DraggableScrollableController();
       void maybeOpenFullPage() {
         if (onOpenFullPage == null) return;
-        onOpenFullPage!();
+        onOpenFullPage();
       }
 
       controller.addListener(() {
@@ -276,7 +276,7 @@ class _LockedNoteTile extends StatelessWidget {
       tileColor: colors.surfaceContainerHighest,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colors.outlineVariant.withOpacity(0.3)),
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.3)),
       ),
       leading: Container(
         padding: const EdgeInsets.all(10),

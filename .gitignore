@@ -46,3 +46,14 @@ app.*.map.json
 
 # Gradle generated reports are reproducible local output.
 /android/build/
+# Phase 1: local application data, credentials and environment files
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.jks
+*.keystore
+key.properties
+.env
+.env.*
+/docs/evidence/**/device-db/

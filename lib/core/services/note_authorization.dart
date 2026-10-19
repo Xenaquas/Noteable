@@ -148,8 +148,9 @@ class NoteAuthorization extends ChangeNotifier {
     _timer?.cancel();
     if ((_grants.isEmpty && !_appLockEnabled) ||
         !_age.isRunning ||
-        _timeout == Duration.zero)
+        _timeout == Duration.zero) {
       return;
+    }
     final remaining = _timeout - _age.elapsed;
     _timer = Timer(remaining.isNegative ? Duration.zero : remaining, relock);
   }

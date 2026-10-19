@@ -207,6 +207,7 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
       lastDate: now.add(const Duration(days: 3650)),
     );
     if (date == null) return null;
+    if (!mounted) return null;
     final time = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(now),
@@ -324,7 +325,6 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
     }
 
     final bytes = ZipEncoder().encode(archive);
-    if (bytes == null) return null;
     final dir = await getTemporaryDirectory();
     if (!await _authorize(NoteOperation.share)) return null;
     final nameSafe =

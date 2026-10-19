@@ -284,9 +284,8 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
                               itemCount: _subtasks.length,
-                              onReorder: (oldIndex, newIndex) {
+                              onReorderItem: (oldIndex, newIndex) {
                                 setState(() {
-                                  if (newIndex > oldIndex) newIndex -= 1;
                                   final item = _subtasks.removeAt(oldIndex);
                                   _subtasks.insert(newIndex, item);
                                 });
@@ -429,7 +428,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
         ? 'Linked note'
         : _noteChipLabel(_linkedNote!);
     return Material(
-      color: colors.primaryContainer.withOpacity(0.3),
+      color: colors.primaryContainer.withValues(alpha: 0.3),
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -449,7 +448,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: colors.primary.withOpacity(0.5),
+              color: colors.primary.withValues(alpha: 0.5),
             ),
           ),
           child: Row(
@@ -524,12 +523,12 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
         ),
       ),
       backgroundColor: selected
-          ? selectedColor.withOpacity(0.15)
+          ? selectedColor.withValues(alpha: 0.15)
           : colors.surfaceContainerHighest,
       side: BorderSide(
         color: selected
-            ? selectedColor.withOpacity(0.5)
-            : colors.outlineVariant.withOpacity(0.4),
+            ? selectedColor.withValues(alpha: 0.5)
+            : colors.outlineVariant.withValues(alpha: 0.4),
       ),
       shape: const StadiumBorder(),
       onPressed: onPressed,
@@ -1008,16 +1007,4 @@ class _DatePickerSheetState extends State<_DatePickerSheet> {
       onSelected: (_) => setState(() => _selected = date),
     );
   }
-}
-
-String _friendlyDate(BuildContext context, DateTime date) {
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  final target = DateTime(date.year, date.month, date.day);
-  final diff = target.difference(today).inDays;
-  final time = TimeOfDay.fromDateTime(date).format(context);
-  if (diff == 0) return 'Due today, $time';
-  if (diff == 1) return 'Due tomorrow, $time';
-  if (diff == 7) return 'Due next week, $time';
-  return 'Due ${date.month}/${date.day}/${date.year}, $time';
 }

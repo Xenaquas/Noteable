@@ -417,6 +417,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       }
       return;
     }
+    if (!mounted) return;
 
     String? path;
     Duration elapsed = Duration.zero;
@@ -806,9 +807,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     physics: const NeverScrollableScrollPhysics(),
                     buildDefaultDragHandles: false,
                     itemCount: _attachments.length,
-                    onReorder: (oldIndex, newIndex) {
+                    onReorderItem: (oldIndex, newIndex) {
                       setState(() {
-                        if (newIndex > oldIndex) newIndex -= 1;
                         final item = _attachments.removeAt(oldIndex);
                         _attachments.insert(newIndex, item);
                         _dirty = true;
@@ -1595,7 +1595,7 @@ class _AttachmentTile extends StatelessWidget {
                               child: LinearProgressIndicator(
                                 value: draft.progress <= 0 ? null : draft.progress,
                                 minHeight: 6,
-                                backgroundColor: colors.surfaceVariant,
+                                backgroundColor: colors.surfaceContainerHighest,
                                 valueColor: AlwaysStoppedAnimation<Color>(
                                   colors.primary,
                                 ),

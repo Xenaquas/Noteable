@@ -871,15 +871,21 @@ class _RadioSheet<T> extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  ...options.map(
-                    (o) => RadioListTile<T>(
-                      value: o,
-                      groupValue: selected,
-                      onChanged: (v) => Navigator.pop(context, v),
-                      title: Text(labelBuilder(o)),
-                      subtitle: subtitleBuilder != null
-                          ? Text(subtitleBuilder!(o))
-                          : null,
+                  RadioGroup<T>(
+                    groupValue: selected,
+                    onChanged: (v) => Navigator.pop(context, v),
+                    child: Column(
+                      children: options
+                          .map(
+                            (o) => RadioListTile<T>(
+                              value: o,
+                              title: Text(labelBuilder(o)),
+                              subtitle: subtitleBuilder != null
+                                  ? Text(subtitleBuilder!(o))
+                                  : null,
+                            ),
+                          )
+                          .toList(),
                     ),
                   ),
                 ],

@@ -183,7 +183,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     final range = _hourRangeForItems(timelineItems);
     _rangeStartHour = range.start;
     _rangeEndHour = range.end;
-    final calendarEvents = (DateTime day) {
+    List<Object> calendarEvents(DateTime day) {
       final events = <Object>[];
       if (_showSchedules) {
         events.addAll(_eventsForDay(day));
@@ -201,7 +201,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
         events.addAll(_noteRemindersForDay(day));
       }
       return events;
-    };
+    }
 
     return Column(
       children: [
@@ -474,9 +474,8 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     final duration = Duration(minutes: _durationMinutes(schedule));
     final newEndLocal = newStartLocal.add(duration);
     final delta = newStartLocal.difference(startLocal);
-    final reminderAtUtc = schedule.reminderAt == null
-        ? null
-        : schedule.reminderAt!.toLocal().add(delta).toUtc();
+    final reminderAtUtc =
+        schedule.reminderAt?.toLocal().add(delta).toUtc();
     await ref.read(scheduleRepoProvider).upsertSchedule(
           id: schedule.id,
           title: schedule.title,

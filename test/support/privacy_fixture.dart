@@ -52,7 +52,7 @@ class PrivacyFixture {
   late NoteRepository repo;
   late LockService lock;
 
-  Future<void> open() async {
+  Future<void> open({bool seed = true}) async {
     directory = await Directory.systemTemp.createTemp('noteable-privacy-test-');
     PathProviderPlatform.instance = _Paths(directory.path);
     if (!Platform.isAndroid && !Platform.isIOS) {
@@ -68,6 +68,7 @@ class PrivacyFixture {
     if (!p.isWithin(directory.path, db.path)) {
       throw StateError('Unsafe test database path');
     }
+    if (!seed) return;
     await db.insert('notes', {
       'id': 1,
       'title': 'PUBLIC TITLE',
