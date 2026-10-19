@@ -6,6 +6,9 @@ import 'package:digital_memory/core/services/note_authorization.dart';
 import 'package:digital_memory/data/local/databases/app_database.dart';
 import 'package:digital_memory/data/local/databases/app_drift_database.dart';
 import 'package:digital_memory/data/repositories/note_repository.dart';
+import 'package:digital_memory/data/repositories/reminder_repository.dart';
+import 'package:digital_memory/data/repositories/schedule_repository.dart';
+import 'package:digital_memory/data/repositories/task_repository.dart';
 import 'package:digital_memory/presentation/view_models/di.dart';
 import 'package:digital_memory/presentation/widgets/privacy_host.dart';
 import 'package:flutter/material.dart';
@@ -119,7 +122,14 @@ class PrivacyFixture {
     _createServices();
   }
 
-  Widget app(Widget home, {bool shield = true, AppDriftDatabase? drift}) =>
+  Widget app(
+    Widget home, {
+    bool shield = true,
+    AppDriftDatabase? drift,
+    TaskRepository? taskRepo,
+    ScheduleRepository? scheduleRepo,
+    ReminderRepository? reminderRepo,
+  }) =>
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
@@ -127,6 +137,11 @@ class PrivacyFixture {
           noteRepoProvider.overrideWithValue(repo),
           lockServiceProvider.overrideWithValue(lock),
           if (drift != null) driftDbProvider.overrideWithValue(drift),
+          if (taskRepo != null) taskRepoProvider.overrideWithValue(taskRepo),
+          if (scheduleRepo != null)
+            scheduleRepoProvider.overrideWithValue(scheduleRepo),
+          if (reminderRepo != null)
+            reminderRepoProvider.overrideWithValue(reminderRepo),
         ],
         child: MaterialApp(
           localizationsDelegates: const [FlutterQuillLocalizations.delegate],

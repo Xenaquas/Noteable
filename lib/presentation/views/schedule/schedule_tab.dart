@@ -75,7 +75,10 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     }
 
     final noteIds = reminders.map((r) => r.ownerId).toSet().toList();
-    final notes = await Future.wait(noteIds.map(noteRepo.getNote));
+    // Display-only path: summaries are redacted for locked notes and never
+    // throw. Full content requires per-note authorization and must not be read
+    // just to render a calendar marker.
+    final notes = await Future.wait(noteIds.map(noteRepo.getNoteSummary));
     final notesById = <int, NoteEntity>{};
     for (int i = 0; i < noteIds.length; i++) {
       final note = notes[i];
