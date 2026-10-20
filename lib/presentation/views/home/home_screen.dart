@@ -2137,9 +2137,12 @@ class _TasksPaneState extends ConsumerState<_TasksPane> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Text(
-                    'Show completed',
-                    style: Theme.of(context).textTheme.labelMedium,
+                  Flexible(
+                    child: Text(
+                      'Show completed',
+                      style: Theme.of(context).textTheme.labelMedium,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   const SizedBox(width: 6),
                   Switch.adaptive(

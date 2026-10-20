@@ -855,11 +855,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
                   children: [
-                    Text(
-                      'Attachments',
-                      style: theme.textTheme.titleMedium,
+                    Expanded(
+                      child: Text(
+                        'Attachments',
+                        style: theme.textTheme.titleMedium,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     TextButton.icon(
                       onPressed: _showAttachmentSourceSheet,
                       icon: const Icon(Icons.attach_file),
@@ -881,7 +884,12 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
                       SizedBox(width: 8),
-                      Text('Loading attachments...'),
+                      Expanded(
+                        child: Text(
+                          'Loading attachments...',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   ),
                 ),

@@ -27,55 +27,57 @@ void main() {
     await f.close();
   });
   for (final size in [
-    const Size(320, 568),
-    const Size(568, 320),
-    const Size(800, 1280),
-    const Size(1280, 800),
+    const Size(320, 568), // Compact phone
+    const Size(393, 852), // Modern standard phone
+    const Size(568, 320), // Compact landscape
+    const Size(800, 1280), // Tablet portrait
+    const Size(1280, 800), // Tablet landscape
   ]) {
-    for (final page in [
-      'notes', 'tasks', 'schedule', 'editor', 'preview',
-      'task editor expanded', 'notification center',
-    ]) {
-      testWidgets(
-        '$page fits ${size.width}x${size.height} with enlarged text',
-        (tester) async {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
-          final errors = <String>[];
-          final previous = FlutterError.onError;
-          FlutterError.onError = (details) {
-            errors.add(details.toString());
-            previous?.call(details);
-          };
-          addTearDown(() => FlutterError.onError = previous);
-          final notifications = page == 'notification center'
-              ? (NotificationSyncService(
-                  ReminderRepository(drift), TaskRepository(drift),
-                )..issue.value =
-                  'System notifications are disabled. Enable them here or in Android Settings; '
-                  'in-app reminders require the app to remain open. Exact alarms are unavailable, '
-                  'so Android may delay reminders using supported inexact scheduling.')
-              : null;
-          if (notifications != null) addTearDown(notifications.dispose);
-          final Widget child = switch (page) {
-            'notes' => const HomeScreen(initialTabIndex: 1),
-            'tasks' => const HomeScreen(initialTabIndex: 2),
-            'schedule' => const HomeScreen(initialTabIndex: 3),
-            'editor' => const NoteEditorScreen(noteId: 1),
-            'task editor expanded' => const TaskEditorScreen(),
-            'notification center' => const NotificationCenterScreen(),
-            _ => const NotePreviewScreen(noteId: 1),
-          };
-          final content = Builder(
-            builder: (context) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(1.8),
+    for (final scale in [1.8, 2.0]) {
+      for (final page in [
+        'notes', 'tasks', 'schedule', 'editor', 'preview',
+        'task editor expanded', 'notification center',
+      ]) {
+        testWidgets(
+          '$page fits ${size.width}x${size.height} with ${scale}x enlarged text',
+          (tester) async {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
+            final errors = <String>[];
+            final previous = FlutterError.onError;
+            FlutterError.onError = (details) {
+              errors.add(details.toString());
+              previous?.call(details);
+            };
+            addTearDown(() => FlutterError.onError = previous);
+            final notifications = page == 'notification center'
+                ? (NotificationSyncService(
+                    ReminderRepository(drift), TaskRepository(drift),
+                  )..issue.value =
+                    'System notifications are disabled. Enable them here or in Android Settings; '
+                    'in-app reminders require the app to remain open. Exact alarms are unavailable, '
+                    'so Android may delay reminders using supported inexact scheduling.')
+                : null;
+            if (notifications != null) addTearDown(notifications.dispose);
+            final Widget child = switch (page) {
+              'notes' => const HomeScreen(initialTabIndex: 1),
+              'tasks' => const HomeScreen(initialTabIndex: 2),
+              'schedule' => const HomeScreen(initialTabIndex: 3),
+              'editor' => const NoteEditorScreen(noteId: 1),
+              'task editor expanded' => const TaskEditorScreen(),
+              'notification center' => const NotificationCenterScreen(),
+              _ => const NotePreviewScreen(noteId: 1),
+            };
+            final content = Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(scale),
+                ),
+                child: child,
               ),
-              child: child,
-            ),
-          );
+            );
           await tester.pumpWidget(
             f.app(
               notifications == null
@@ -119,4 +121,5 @@ void main() {
       );
     }
   }
+}
 }
