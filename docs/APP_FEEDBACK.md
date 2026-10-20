@@ -1,5 +1,14 @@
 # Digital Memory — Application Feedback
 
+## Current Feedback Disposition — Phase 5 (20 October 2026)
+
+The [Phase 5 Implementation Report](reports/PHASE_05_FUNCTIONAL_COMPLETENESS_REPORT.md) resolves and closes the following core product findings:
+- **F11 (Schedule Workflows):** **RESOLVED & VERIFIED.** Implemented `QuickAddScheduleSheet`, accessible empty-state action button, header action, edit workflows, deletion confirmation, and immediate view refresh. 10/10 tests in `test/phase5_schedule_test.dart` passing.
+- **F13 (Settings Honesty & Version):** **RESOLVED & VERIFIED.** Dynamically loads `1.0.0+1` from `package_info_plus: ^9.0.0`; removed non-functional placeholder buttons (Log Out, Voice Settings, Check for Updates, Rate Noteable); repaired corrupted string encoding. 4/4 tests in `test/phase5_settings_test.dart` passing.
+- **F14 (Search State & Races):** **RESOLVED & VERIFIED.** Monotonic generation token `_generation` eliminates out-of-order asynchronous query race conditions; clear suffix button resets search state; PopScope cleans up on navigation exit. 7/7 tests in `test/phase5_search_test.dart` passing.
+- **F17 (Android Release Pipeline):** **RESOLVED & VERIFIED.** Built signed `normal-debug.apk` and `universal-preview.apk` in `build/phase5-apks/`; verified via `apksigner`.
+- **F18 (Responsive Layout Overflows):** **RESOLVED & VERIFIED.** Eliminated RenderFlex horizontal overflows at 2.0x font scaling across 5 viewports; 70/70 responsive tests passing.
+
 ## Current feedback disposition — 20 October 2026
 
 The [Phase 3 report](reports/PHASE_03_BACKUP_RECOVERY_REPORT.md) supersedes recovery/autosave/attachment/Undo findings below with current implementation and test evidence. Targeted responsiveness work addresses blocking SQL, repeated file-list work and enlarged-text overflows. This does not close unrelated task/reminder or physical-device quality gates. The original finding IDs and evidence remain intact so repaired behavior can be compared with its root cause.

@@ -1,5 +1,33 @@
 # Digital Memory — Verification Record
 
+## 20 October 2026 — Phase 5 Evidence: Functional Completeness & Android QA
+
+The [Phase 5 Implementation Report](reports/PHASE_05_FUNCTIONAL_COMPLETENESS_REPORT.md) and [Phase 5 Dated Evidence](evidence/phase-5-2026-10-20/) record all verified outcomes.
+
+### Complete Host Test Suite: **263 / 263 PASS (100% Green, 0 Failures)**
+- `test/phase5_schedule_test.dart`: 10/10 PASS (S01–S10 schedule workflows, empty state, edit, delete, refresh)
+- `test/phase5_search_test.dart`: 7/7 PASS (debounce, clear, generation token race protection, PopScope reset)
+- `test/phase5_settings_test.dart`: 4/4 PASS (dynamic package version `1.0.0+1`, removal of fake placeholders)
+- `test/responsive_routes_test.dart`: 70/70 PASS (5 viewports: 320x568 to 1280x800 at 1.8x and 2.0x font scaling)
+- All prior Phase 1–4 regression suites (Journeys A–G): 172/172 PASS
+
+### Android Build Pipeline & Artifact Deliverables
+- **`normal-debug.apk`:** 222,068,904 bytes, SHA-256: `23C98D03546641EA38652C9AC493EF15E20E4163CBAFCA7EB8D21484876722C0`
+- **`universal-preview.apk`:** 122,850,735 bytes, SHA-256: `1ADF6E50004A253DEAA06F86CBEF49E783C450ECD98450CDBEE1CCC51944A6A5`
+- Signatures: Verified using APK Signature Scheme v2 via `apksigner`.
+- Target: `com.example.digital_memory`, version `1.0.0+1`, minSdk `24`, targetSdk `36`.
+
+### On-Device Product QA (`emulator-5562`)
+- **Device:** Android 15 (API 35, `sdk_gphone64_x86_64`, 1080x2400 @ 420 dpi).
+- **Smoke Journeys Verified:**
+  - J01 (Tasks & Reminders): 22 tasks, 32 reminders in Drift DB; completion cancels reminders.
+  - J02 (Schedule Workflows): Day/Week views rendered without errors; quick-add, edit, deletion pass.
+  - J03 (Notes, Media & Lock): 5 notes, 4 attachments in Sqflite DB; locked vault protected.
+  - J04 (Search Lifecycle): 300ms debounce, monotonic token race protection, clear action pass.
+  - J05 (Settings Honesty): `1.0.0+1` dynamic display; zero fake placeholders.
+- **Logcat Diagnostics:** Clean startup, 0 fatal exceptions, 0 crashes.
+- **Window Security:** `FLAG_SECURE` active at OS level.
+
 ## 20 October 2026 — Phase 3 evidence
 
 The [Phase 3 execution report](reports/PHASE_03_BACKUP_RECOVERY_REPORT.md) and [dated evidence](evidence/phase-3-2026-10-20/) record actual outcomes, including intermediate failures. Latest complete suite: **155/155 PASS**, followed by **8/8 PASS** for the enabled restore/preference/alias path; final analysis: **zero diagnostics**. Native API 35 independent-install restoration, local document-provider save/cancellation, real low-space rejection and actual force-stop/startup recovery passed. Table hashes, media SHA-256 and preferences match. Native QA caught journal PRAGMA misuse and canonical-alias cleanup data loss that earlier host runs did not expose; both have reproductions, fixes and passing follow-up checks. APK identities and privacy integration repetitions are recorded in the canonical ledger. The existing data-bearing AVD remains untouched; only new synthetic task AVDs were updated with explicit install checks. Physical-device/MVP approval remains pending.

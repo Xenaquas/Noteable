@@ -2014,8 +2014,6 @@ class QuickAddResult {
   final int? noteId;
 }
 
-typedef _QuickAddResult = QuickAddResult;
-
 class QuickAddScheduleSheet extends StatefulWidget {
   const QuickAddScheduleSheet({
     super.key,
@@ -2029,8 +2027,6 @@ class QuickAddScheduleSheet extends StatefulWidget {
   @override
   State<QuickAddScheduleSheet> createState() => _QuickAddScheduleSheetState();
 }
-
-typedef _QuickAddScheduleSheet = QuickAddScheduleSheet;
 
 class _QuickAddScheduleSheetState extends State<QuickAddScheduleSheet> {
   late final TextEditingController _titleCtrl;

@@ -1,5 +1,25 @@
 # Digital Memory — Feature Status
 
+## 20 October 2026 — Phase 5 Implementation Update
+
+The [Phase 5 report](reports/PHASE_05_FUNCTIONAL_COMPLETENESS_REPORT.md) and [Phase 3 report](reports/PHASE_03_BACKUP_RECOVERY_REPORT.md) supersede the audit rows below for fixes with named evidence.
+
+| Feature | Current implementation | Verification limit |
+|---|---|---|
+| Schedule workflows (F11) | Quick-add, edit, deletion confirmation, empty state button, Day/Week view refresh | 10/10 automated tests in `test/phase5_schedule_test.dart` pass; verified on API 35 AVD |
+| Cross-entity search (F14) | Monotonic generation token `_generation`, 300ms debounce, clear controller, PopScope reset | 7/7 tests in `test/phase5_search_test.dart` pass; verified on API 35 AVD |
+| Honest Settings & Version (F13) | Dynamic `PackageInfo` version `1.0.0+1`; removed fake Log Out, Voice, Update, Rate buttons | 4/4 tests in `test/phase5_settings_test.dart` pass; verified on API 35 AVD |
+| Responsive layout (F18) | Constrained `Flexible`/`Expanded` rows for 2.0x text scaling on compact viewports | 70/70 responsive tests in `test/responsive_routes_test.dart` pass across 5 viewports |
+| Android Build Pipeline (F17) | Reproducible debug & release APKs in `build/phase5-apks/`; v2 signature verified | Cryptographic SHA-256 hashes & `apksigner` inspection documented |
+| Task/reminder reliability | Optimistic concurrency versioning; async notification scheduling | 45+ unit/widget tests in `phase4_remediation_test.dart` pass; verified on API 35 AVD |
+| Rich-text autosave | Tracks loaded controllers, revisions, failures and pending navigation saves | Real-SQLite widget and native editor/restart regressions pass |
+| Durable media | Copies sources into verified owned storage; cleanup compares canonical path identities | Source removal, exact SHA-256 and actual Android startup retention pass |
+| Delete Undo | Retains soft-deleted note identity, media and relationships | Repository and native identity/link checks pass; no silent purge |
+| Workspace backup | All eight tables, media and configured values from the twelve-key portable preference allowlist | Native encrypted source export and destination read-back pass within explicit limits |
+| Workspace restore | Validates, maps IDs, stages changes, compensates failures and recovers on startup | Enabled after API 35 A-to-B, merge, low-space and actual process-death/hash checks passed |
+| Privacy | Existing centralized access policy plus distinct import authorization and target PIN enrollment | Imported IDs receive no automatic reading grants; `FLAG_SECURE` active |
+| MVP readiness | Ready for Phase 5 review | Full host suite 263/263 green; physical-device testing documented as NOT VERIFIED |
+
 ## 20 October 2026 implementation update
 
 The [Phase 3 report](reports/PHASE_03_BACKUP_RECOVERY_REPORT.md) supersedes the audit rows below for fixes with named evidence.

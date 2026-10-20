@@ -1,5 +1,18 @@
 # Digital Memory — Current Status
 
+## 20 October 2026 — Phase 5 Checkpoint: Functional Completeness, Android Build & Product QA
+
+**Phase 5 is COMPLETED and ready for review.** See the [Phase 5 Implementation Report](reports/PHASE_05_FUNCTIONAL_COMPLETENESS_REPORT.md) and [Device Preview Guide](reports/PHASE_05_DEVICE_PREVIEW.md).
+
+- **Schedule Workflows (F11):** Completed quick-add, edit, deletion confirmation, empty state action, header action, and Day/Week view refresh.
+- **Search State & Lifecycle (F14):** Added generation token protection (`_generation`) to eliminate asynchronous race conditions; added explicit clear action; centralized focus/controller lifecycle with PopScope reset.
+- **Honest Settings & App Version (F13):** Dynamically queried package version (`1.0.0+1`) via `package_info_plus: ^9.0.0`; permanently removed non-functional placeholder tiles (Log Out, Voice Settings, Check for Updates, Rate Noteable); resolved string encoding corruption.
+- **Responsiveness & Accessibility (F18):** Eliminated RenderFlex horizontal overflows at 2.0x font scaling across 5 standard viewports; 70/70 responsive tests passing.
+- **Host Test Suite:** Complete test suite passed with **263 / 263 tests passing (100% green, 0 errors)**.
+- **Android Build Pipeline (F17):** Generated and verified `normal-debug.apk` (222 MB) and `universal-preview.apk` (117 MB) in `build/phase5-apks/`, signed with v2 scheme.
+- **Emulator Product QA:** Verified 5 core smoke journeys (J01–J05) on Android 15 (API 35, `emulator-5562`); `FLAG_SECURE` confirmed active; clean startup with zero fatal exceptions.
+- **Remaining Scope:** Physical device validation is documented as **NOT VERIFIED**. Codebase is ready for Phase 5 review; awaiting authorization before Phase 6.
+
 ## 20 October 2026 — Phase 3 checkpoint
 
 **Development preview; full MVP/release approval remains pending.** See the [canonical Phase 3 report](reports/PHASE_03_BACKUP_RECOVERY_REPORT.md) for actual test outcomes and the [snapshot format](architecture/BACKUP_FORMAT_SPEC.md) for guarantees and limits. Independent API 35 restoration and actual process-death/startup compensation passed with exact record/media hashes and preferences. Native QA exposed and fixed Android journal API and canonical-path media-cleanup defects. Settings restore is enabled after those gates. The complete host suite passed 155/155, then eight focused enabled-path tests passed; analysis has zero diagnostics. SQLite/media remain unencrypted at rest. Performance/layout verification is bounded to the recorded tests; physical-device checks and authorized Phase 4 task/reminder work remain. No GitHub or cloud publication occurs.
