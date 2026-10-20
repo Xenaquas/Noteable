@@ -1,5 +1,9 @@
 # Digital Memory — Future Scope and Roadmap
 
+## Current sequencing — 20 October 2026
+
+Complete the [Phase 3 recovery acceptance gate](reports/PHASE_03_BACKUP_RECOVERY_REPORT.md), then collect physical-device feedback using the [preview checklist](reports/PHASE_03_DEVICE_PREVIEW.md). Phase 4 task/subtask/reminder integrity remains a separate authorized execution; it is not started here. Complete those gates and signing/platform verification before declaring the MVP ready or publishing to GitHub/cloud platforms. The roadmap below preserves the original audit priorities, including findings subsequently repaired by Phases A–3.
+
 > Proposed work after the 19 October 2026 review. These items are **not implemented promises**. Priorities follow observed privacy, data integrity, and workflow gaps.
 
 ## 1. Product direction

@@ -8,6 +8,9 @@
 
 | Read | What it answers |
 |---|---|
+| [Phase 3 device preview](reports/PHASE_03_DEVICE_PREVIEW.md) | Universal APK identity, installation precautions and physical-device checklist |
+| [Phase 3 changed-file manifest](reports/PHASE_03_CHANGED_FILES.md) | Exact local source, test and documentation paths compared with baseline |
+| [Phase 3 Android QA protocol](reports/PHASE_03_ANDROID_QA.md) | Reproduce independent-install, storage, privacy and actual process-death checks |
 | [Phase A privacy repair](PHASE_A_SECURITY_REVIEW.md) | Security changes, regression results, preservation incident and release gate after the original audit |
 | [Current Status](CURRENT_STATUS.md) | Does it run, what is blocked, and is it ready to release? |
 | [App Feedback](APP_FEEDBACK.md) | Which defects and design issues matter most, and how should fixes be accepted? |

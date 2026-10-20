@@ -1,5 +1,9 @@
 # Digital Memory — Evidence Gallery
 
+## Current evidence — 20 October 2026
+
+Phase 3 evidence is [dated Markdown under `phase-3-2026-10-20`](evidence/phase-3-2026-10-20/), summarized in the [execution report](reports/PHASE_03_BACKUP_RECOVERY_REPORT.md). It records actual regression results, native assertions, record counts and hashes. Android `FLAG_SECURE` is retained; protected app screenshots were not enabled for reporting. The gallery below is historical evidence from the original audit, not proof that the latest APK was visually verified on a physical phone.
+
 > **19 October 2026 · Current audit run · Android 15/API 35 · Pixel 6a emulator**
 
 ## 1. Provenance

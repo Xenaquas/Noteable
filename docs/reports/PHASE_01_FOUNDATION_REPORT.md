@@ -43,9 +43,9 @@ The app was not changed in privacy, backup or database behaviour.
 | Dependencies | `flutter pub get` succeeded from the committed lockfile, no upgrade performed |
 | Dart inventory (current) | 67 files under `lib/`, 7 under `test/`, 1 under `integration_test/` (75 total) |
 
-Evidence: [doctor](evidence/phase-1-2026-10-20/logs/03-flutter-doctor.txt),
-[versions](evidence/phase-1-2026-10-20/logs/04-versions.txt),
-[pub get](evidence/phase-1-2026-10-20/logs/01-pub-get.txt).
+Evidence: [doctor](../evidence/phase-1-2026-10-20/logs/03-flutter-doctor.txt),
+[versions](../evidence/phase-1-2026-10-20/logs/04-versions.txt),
+[pub get](../evidence/phase-1-2026-10-20/logs/01-pub-get.txt).
 
 Files inspected: `pubspec.yaml`, `pubspec.lock`, `analysis_options.yaml`, `README.md`,
 `lib/main.dart`, `lib/app/app.dart`, `lib/presentation/view_models/di.dart`, both database
@@ -116,23 +116,23 @@ flutter test integration_test/phase_a_privacy_test.dart -d emulator-5560 --no-pu
 flutter build apk --debug --no-pub  # exit 0
 ```
 
-Logs: [analyze before](evidence/phase-1-2026-10-20/logs/02-analyze-before.txt),
-[analyze final](evidence/phase-1-2026-10-20/logs/15-analyze-final.txt),
-[test final](evidence/phase-1-2026-10-20/logs/16-test-final.txt),
-[known failures](evidence/phase-1-2026-10-20/logs/17-known-failures.txt),
-[integration](evidence/phase-1-2026-10-20/logs/11-integration-android-retry.txt),
-[final build](evidence/phase-1-2026-10-20/logs/18-build-apk-final.txt).
+Logs: [analyze before](../evidence/phase-1-2026-10-20/logs/02-analyze-before.txt),
+[analyze final](../evidence/phase-1-2026-10-20/logs/15-analyze-final.txt),
+[test final](../evidence/phase-1-2026-10-20/logs/16-test-final.txt),
+[known failures](../evidence/phase-1-2026-10-20/logs/17-known-failures.txt),
+[integration](../evidence/phase-1-2026-10-20/logs/11-integration-android-retry.txt),
+[final build](../evidence/phase-1-2026-10-20/logs/18-build-apk-final.txt).
 
 Test repeatability: the full host suite was run twice consecutively with the same 31 passing
 results and zero leftover fixture directories in the system temp folder
-([run 1](evidence/phase-1-2026-10-20/logs/06-test-after-fixes-run1.txt),
-[run 2](evidence/phase-1-2026-10-20/logs/07-test-after-fixes-run2.txt)).
+([run 1](../evidence/phase-1-2026-10-20/logs/06-test-after-fixes-run1.txt),
+[run 2](../evidence/phase-1-2026-10-20/logs/07-test-after-fixes-run2.txt)).
 
 Notes: the historical F12 defect (widget test missing the SharedPreferences override) had already
 been repaired by privacy commit `6063142`; Phase 1 verified the repaired bootstrap, production-DB
 isolation and repeatability, and added the Phase 1 fixture layer rather than duplicating it.
 An earlier integration attempt stalled after install (no test started) and is retained as
-[logs/11-integration-android.txt](evidence/phase-1-2026-10-20/logs/11-integration-android.txt);
+[logs/11-integration-android.txt](../evidence/phase-1-2026-10-20/logs/11-integration-android.txt);
 the retry completed with 8/8 passing.
 
 ## E. Android emulator QA
@@ -163,10 +163,10 @@ the retry completed with 8/8 passing.
 
 **Runtime exceptions:** none observed in the app logcat during the session; no RenderFlex overflow
 reported. **Secure window:** `dumpsys window` shows the `SECURE` flag on the app window
-([flags](evidence/phase-1-2026-10-20/logs/14-window-flags-secure.txt)), so `adb screencap` of app
+([flags](../evidence/phase-1-2026-10-20/logs/14-window-flags-secure.txt)), so `adb screencap` of app
 screens is intentionally black. Screenshots are therefore retained only as proof of that behaviour
-([screenshots](evidence/phase-1-2026-10-20/screenshots/)); UI evidence is the semantic dump plus
-database/preference reads in [device-state.json](evidence/phase-1-2026-10-20/device-state.json).
+([screenshots](../evidence/phase-1-2026-10-20/screenshots/)); UI evidence is the semantic dump plus
+database/preference reads in [device-state.json](../evidence/phase-1-2026-10-20/device-state.json).
 
 **Responsiveness observations (debug build, emulator only — not release measurements):**
 cold start via `am start -W` reported `WaitTime` 13.3 s and 13.7 s on two launches; the Android

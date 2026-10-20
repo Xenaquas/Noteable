@@ -1,5 +1,9 @@
 # Digital Memory — App Workflow and Product Design Audit
 
+## Phase 3 workflow update — 20 October 2026
+
+Autosave tracks committed rich-text revisions; imported attachments move into verified app-owned storage; Undo restores the original record identity. Encrypted workspace export uses a separate backup passphrase and verifies the selected destination. Restore validates, remaps and journals multi-resource imports; availability depends on the Android release gate. See the [current execution report](reports/PHASE_03_BACKUP_RECOVERY_REPORT.md) and [device checklist](reports/PHASE_03_DEVICE_PREVIEW.md) for actual results and safe verification steps. Existing screenshots and walkthrough findings below describe the historical audit build.
+
 > **19 October 2026 · Pixel 6a emulator · Android 15/API 35 · Flutter debug build**
 >
 > Goal: capture a note, attach context, keep it private, create a task, plan a schedule, adjust settings, recover data, and find information again. This is a combined UX/accessibility-risk audit using current-run screenshots and observed actions. It is not an accessibility certification.

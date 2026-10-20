@@ -50,11 +50,10 @@ class HomeViewModel extends ChangeNotifier {
   static const _prefViewKey = 'home_view_mode';
 
   Future<void> init() async {
-    await _loadPrefs();
     await loadNotes();
   }
 
-  Future<void> _loadPrefs() async {
+  Future<void> _loadPrefs() => WorkspaceAccess.run(() async {
     _prefs ??= await SharedPreferences.getInstance();
     
     // Load sort preference
@@ -64,6 +63,8 @@ class HomeViewModel extends ChangeNotifier {
         (o) => o.name == sortString,
         orElse: () => SortOption.updated,
       );
+    } else {
+      _sortOption = SortOption.updated;
     }
     
     // Load view mode preference (defaults to list)
@@ -78,7 +79,7 @@ class HomeViewModel extends ChangeNotifier {
       _viewMode = ViewMode.list;
       await WorkspaceAccess.run(() => _prefs!.setString(_prefViewKey, ViewMode.list.name));
     }
-  }
+  });
 
   List<AttachmentEntity> attachmentsFor(int? noteId) {
     if (noteId == null) return const [];
@@ -114,6 +115,7 @@ class HomeViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
+      await _loadPrefs();
       final fetched = await _repo.listNotes();
       _notes = _applySort(fetched);
       _attachments.clear();

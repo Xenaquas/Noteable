@@ -55,6 +55,8 @@ class TasksViewModel extends ChangeNotifier {
     if (savedSort != null) {
       _focusSort = FocusSort.values
           .firstWhere((v) => v.name == savedSort, orElse: () => FocusSort.priority);
+    } else {
+      _focusSort = FocusSort.priority;
     }
     final list = await _repo.allTasks();
     _tasks = list;

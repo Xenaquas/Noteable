@@ -139,10 +139,14 @@ class AttachmentsViewModel extends ChangeNotifier {
     if (savedFilter != null) {
       _filter = AttachmentFilter.values
           .firstWhere((f) => f.name == savedFilter, orElse: () => AttachmentFilter.all);
+    } else {
+      _filter = AttachmentFilter.all;
     }
     if (savedSort != null) {
       _sort = AttachmentSort.values
           .firstWhere((s) => s.name == savedSort, orElse: () => AttachmentSort.newest);
+    } else {
+      _sort = AttachmentSort.newest;
     }
   }
 

@@ -6,11 +6,11 @@ Capture ideas, connect tasks to notes, and review commitments in a local calenda
 
 ## Phase 3 progress — 20 October 2026
 
-Autosave now tracks committed rich-text revisions. Attachments are copied into verified owned storage, and deletion Undo retains note identity and relationships. Complete encrypted workspace snapshots include notes, media, tasks/subtasks, schedules/reminders, labels/links and portable preferences. Restore validates input, maps IDs, stages changes and uses durable recovery records across the two databases and files. See the [format and recovery specification](docs/architecture/BACKUP_FORMAT_SPEC.md) for limits and compatibility. Settings restore stays disabled until Android verification passes.
+Autosave now tracks committed rich-text revisions. Attachments are copied into verified owned storage, and deletion Undo retains note identity and relationships. Complete encrypted workspace snapshots include notes, media, tasks/subtasks, schedules/reminders, labels/links and portable preferences. Restore validates input, maps IDs, stages changes and uses durable recovery records across the two databases and files. Independent Android API 35 restore and actual process-death/startup recovery passed, including record/media hashes and preferences; Settings restore is enabled. See the [format and recovery specification](docs/architecture/BACKUP_FORMAT_SPEC.md) for limits and compatibility.
 
 Responsiveness changes move Drift SQL into a background isolate, avoid repeated File Manager filtering and synchronous image checks, bound thumbnail decoding and stream ZIP sharing off the UI isolate. Core layout checks cover phone, landscape and tablet sizes with enlarged text. Physical-device performance and complete MVP functionality are not assumed from host tests.
 
-The current branch is `phase-3/recovery`; changes remain local. No GitHub push, Drive update or tldraw change is made. A device-preview APK and its exact verification/build details will be linked here after the build succeeds. Existing screenshots below show the original review build.
+The Phase 3 branch is `phase-3/recovery`; changes remain local. No GitHub push, Drive update or tldraw change is made. The [device-preview ledger and checklist](docs/reports/PHASE_03_DEVICE_PREVIEW.md) records APK identity and safe device checks. The full host suite passed 155/155, with eight focused tests after enabling restore and zero analyzer diagnostics. Phase 4 is authorized next; final MVP/physical-device approval remains pending. Existing screenshots below show the original review build.
 
 ## Application review
 

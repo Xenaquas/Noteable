@@ -45,8 +45,14 @@ class RestoreJournal {
       version: 1,
       singleInstance: false,
       onConfigure: (db) async {
-        await db.execute('PRAGMA journal_mode=DELETE');
+        // This PRAGMA returns a row; Android rejects it through execute().
+        final mode = await db.rawQuery('PRAGMA journal_mode=DELETE');
         await db.execute('PRAGMA synchronous=FULL');
+        final sync = await db.rawQuery('PRAGMA synchronous');
+        if (mode.single.values.single != 'delete' ||
+            sync.single.values.single != 2) {
+          throw StateError('Recovery journal durability is unavailable.');
+        }
       },
       onCreate: (db, _) => db.execute(
         'CREATE TABLE operation(id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL, payload TEXT NOT NULL)',

@@ -1,5 +1,9 @@
 # Digital Memory — Project Context
 
+## Current project context — 20 October 2026
+
+Local branch `phase-3/recovery` builds on verified Phase 2 baseline `4b806e1`. Phase 3 preserves Flutter/Riverpod, Sqflite notes, Drift productivity records, SharedPreferences and owned media, adding encrypted portable snapshots and recoverable imports across those resources. The [execution ledger](reports/PHASE_03_BACKUP_RECOVERY_REPORT.md) defines verified scope and remaining gates. This remains a development preview; Phase 4 and remote publication are deferred. Historical context follows.
+
 > Review baseline: **19 October 2026 · Asia/Kolkata**. This document describes the inspected implementation. Earlier plans are historical proposals, not proof of completion.
 
 ## 1. Product purpose

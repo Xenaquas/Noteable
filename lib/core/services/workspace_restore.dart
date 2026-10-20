@@ -796,5 +796,5 @@ final workspaceRestoreProvider = Provider<WorkspaceRestore>(
 );
 
 // Availability gate only; the restore service always enforces authorization.
-// Enable after the independent Android recovery gate has passed.
-final workspaceRestoreReleaseEnabledProvider = Provider<bool>((ref) => false);
+// API 35 independent-install and actual process-death recovery passed locally.
+final workspaceRestoreReleaseEnabledProvider = Provider<bool>((ref) => true);

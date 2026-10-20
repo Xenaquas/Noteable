@@ -1,5 +1,9 @@
 # Digital Memory — Application Feedback
 
+## Current feedback disposition — 20 October 2026
+
+The [Phase 3 report](reports/PHASE_03_BACKUP_RECOVERY_REPORT.md) supersedes recovery/autosave/attachment/Undo findings below with current implementation and test evidence. Targeted responsiveness work addresses blocking SQL, repeated file-list work and enlarged-text overflows. This does not close unrelated task/reminder or physical-device quality gates. The original finding IDs and evidence remain intact so repaired behavior can be compared with its root cause.
+
 > **19 October 2026 · Engineering and Product Design review.** Each finding distinguishes source-confirmed behavior, runtime observation, and remaining verification.
 
 ## 1. Overall assessment

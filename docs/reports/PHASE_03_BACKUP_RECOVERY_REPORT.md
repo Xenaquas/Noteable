@@ -1,6 +1,6 @@
 # Phase 3 backup recovery and data integrity
 
-**Execution date:** 20 October 2026. **Status:** IN PROGRESS; no release approval.
+**Execution date:** 20 October 2026. **Status:** PASS for the bounded Phase 3 API 35 engineering gate; overall MVP/physical-device release NOT VERIFIED.
 
 ## Baseline and scope
 
@@ -17,7 +17,7 @@ Implementation is performed inline, following the supplied sequential checkpoint
 - [x] **3.2 Media and Undo.** Add owned-media copying with generated filenames, bounded streams, size/SHA-256 verification and incomplete-copy cleanup. Add explicit insertion/update/deleted-record restoration APIs, retaining note identity and relationships for Undo. Extend repository and actual Home/attachment flows without replacing Riverpod or navigation. Verify all affected regressions, then commit.
 - [x] **3.3 Snapshot format.** Implement a bounded versioned snapshot with actual persisted entities, attachment bytes, portable preference allowlist, counts, SHA-256 and authenticated passphrase encryption using established libraries. Require operation-scoped authorization at the service boundary. Document the exact format in `docs/architecture/BACKUP_FORMAT_SPEC.md`; retain protected-export restrictions until replacement tests pass. Audit Android automatic backup/transfer and commit.
 - [x] **3.4 Validated recovery.** Validate the entire archive before live mutation, stage files, map every ID/reference, append without overwriting existing rows, journal intent durably, preserve verified pre-import recovery copies, and roll back interrupted multi-resource imports before normal database use. Add structured results/cancellation and bounded legacy compatibility. Test failure points and privacy, then commit.
-- [ ] **3.5 Android and documentation.** Repeat the complete host suite, zero-diagnostic analysis, privacy and recovery integration checks, normal debug APK and separate source/clean-target AVD restoration. Record counts/checksums and negative scenarios without plaintext private payloads/passwords. Update the existing index, status, feature, verification and local publication record Markdown; validate links; final local commit. Never push.
+- [x] **3.5 Android and documentation.** Repeat the complete host suite, zero-diagnostic analysis, privacy and recovery integration checks, normal debug APK and separate source/clean-target AVD restoration. Record counts/checksums and negative scenarios without plaintext private payloads/passwords. Update the existing index, status, feature, verification and local publication record Markdown; validate links; final local commit. Never push.
 
 ## Review focus
 
@@ -34,7 +34,7 @@ Implementation is performed inline, following the supplied sequential checkpoint
 
 ## Results and release gate
 
-Pending execution. No unexecuted test, full-restore, encryption or MVP-completion claim is made. The original Phase A data-preservation incident remains historical and unresolved; data-bearing devices will not be installed over, cleared or uninstalled during this work.
+Final checkpoint results below supersede the intermediate checkpoint statuses. No MVP-completion claim is made. The original Phase A data-preservation incident remains historical and unresolved; data-bearing devices will not be installed over, cleared or uninstalled during this work.
 
 ### Checkpoint 3.0
 
@@ -98,3 +98,59 @@ Host suite: **127/127 PASS**, followed by **21/21 PASS** for the added route-lay
 The new recovery boundary also exposed unhandled notification reconciliation while repositories were blocked. Lifecycle/polling now defer during recovery, including rejection of a queued call; no reminder scheduling redesign was made. Android filesystem sync/free-space checks run on the existing worker executor. Initial compilation found that Android does not expose `O_DIRECTORY`; the replacement opens read-only and verifies the descriptor with the public `S_ISDIR(fstat(...).st_mode)` before fsync. SDK inspection confirmed the API, and the subsequent normal debug build passed.
 
 Normal debug APK: **222,029,855 bytes**, SHA-256 `384F2E350196424EAB129E8530642FC3FBB6EF4C748B12C2E24DF18F95BA3447`. This artifact has not yet been installed or run for native Phase 3 verification. The last analyzer run had zero diagnostics; final analysis follows the final UI/native-fixture changes. Checkpoint 3.4 is complete at source/host/build level; **checkpoint 3.5 and the P0 Android release gate remain NOT VERIFIED**. Restore stays disabled in Settings until that gate passes.
+
+## Root causes and repair boundaries
+
+| Defect | Root cause | Implemented repair |
+| --- | --- | --- |
+| Rich-text autosave | Loading a document replaced the controller without its document subscription; overlapping saves could clear newer edits | Replace subscriptions together, track immutable revisions and serialize committed saves; Back waits for persistence |
+| F02 missing-ID restore | Treating a supplied ID as an UPDATE did not establish insertion or conflicts | Explicit insert/update APIs; validated restore allocates IDs and remaps all relationships without overwriting existing rows |
+| F03 incomplete backup | Notes JSON and a ZIP filename were treated as complete recovery | Versioned all-entity manifest, attachment bytes, portable preference allowlist, checksums and authenticated encryption; independently verified destination |
+| F04 Undo | Clearing an ID through nullable `copyWith` retained the original value after destructive deletion | Additive soft-deletion migration, retained identity and relationships, authorized restoration of the same record |
+| F05 disappearing media | Attachment metadata referenced temporary picker/source files | Verified bounded copies into owned media before SQL metadata commit; original files remain untouched |
+| Interrupted import | Two databases, preferences and files have no shared transaction | Validated staging, verified pre-import copies, durable intent journal, ownership-checked compensation and startup recovery before providers |
+| UI blocking/layout | Main-isolate SQLite, repeated per-row sorting, synchronous disk probes and rigid constraints | Background Drift, one view calculation per build, bounded async thumbnails, off-isolate sharing and focused flexible/scrollable layouts |
+| Restored preference cache | Retained view models kept old sort/filter settings when portable preferences changed or disappeared | Reload on refresh; apply explicit missing-key defaults under the workspace boundary |
+
+The [exact changed-file inventory](PHASE_03_CHANGED_FILES.md) includes source, tests and Markdown relative to verified baseline `4b806e1`. The [device-preview ledger](PHASE_03_DEVICE_PREVIEW.md) contains APK identity and the manual Android checklist. No remote publication is performed.
+
+## Current limitations
+
+- Portable backup encryption does not encrypt local SQLite/media at rest. Protect the device and keep the backup passphrase separately; device PINs and verifiers do not transfer.
+- Format bounds are explicit: 64 MiB plaintext snapshot, 32 MiB per media file, 40 MiB total media, 4,096 media entries and 100,000 rows. Larger supported editor attachments can exceed backup limits; export must fail visibly instead of omitting them.
+- Soft-deleted notes/media are retained indefinitely. There is no automatic permanent purge. Recovery copies may remain when recovery or cleanup cannot finish.
+- Restore uses SQLite `VACUUM INTO` for pre-import copies. Compatibility with older Android SQLite runtimes is unverified; staging failure occurs before live mutation. Minimum APK install version is not a recovery certification.
+- Task/subtask editing and reminder-lifecycle defects assigned to Phase 4 remain outside this execution. Complete MVP readiness is not claimed.
+- Physical-device performance, all OEM document providers, external attachment-viewer apps, every screen size/accessibility configuration and non-Android platforms require further verification.
+- A requested independent review agent did not return a successful review. No independent reviewer approval is claimed; executed tests and direct source review are the recorded evidence.
+
+## Checkpoint 3.5 intermediate verification
+
+Source installation A, a newly provisioned disposable API 35 AVD, passed the native editor/owned-media/Undo/full-snapshot test and a separate force-stop/relaunch persistence test. All eight table counts, canonical record hashes and attachment hashes were retained. Actual Android local Downloads save/read-back and picker cancellation both passed. Evidence [26](../evidence/phase-3-2026-10-20/26-native-source.md), [27](../evidence/phase-3-2026-10-20/27-native-restart-and-save.md).
+
+The restored-preference regression passed 3/3 after all three cases failed before the fix; [evidence 28](../evidence/phase-3-2026-10-20/28-restored-preferences.md). Fresh analysis reports **zero diagnostics** after these source and native-fixture changes. Final complete host-suite repetition and independent target/process-death verification are still running.
+
+## Checkpoint 3.5 final result
+
+**Phase 3 gate: PASS on the two isolated API 35 synthetic installations.** Full host suite: **155/155 PASS** (`flutter test --no-pub --concurrency=1`, 3m39s). After enabling verified restore in Settings: **8/8 focused PASS**, **flutter analyze --no-pub: zero issues** (14.4s). Fresh normal debug and privacy integration APK builds both passed. Eight current-source native privacy scenarios passed in 42s, then the integration driver returned exit 0. Its first connection failed and removed the ADB forward; restoring that forward allowed connection to the same completed run, without restarting or hiding a failing assertion.
+
+Actual native source export, restart, SAF save/readback and cancel, independent empty destination restore, collision-safe merge, negative archives, low-space failure and fresh process-death recovery passed. Final destination counts: notes **5**, attachments **4**, tasks **2**, subtasks **4**, schedules **2**, reminders **6**, labels **1**, label links **2**. Four configured portable preferences, all eight canonical table hashes and all attachment byte hashes matched the pre-interruption baseline after production startup recovery. Twelve preference keys are supported; four were configured in this fixture.
+
+Two real Android failures were fixed before PASS: row-returning journal PRAGMAs require query APIs; startup media collection must canonicalize both saved references and enumerated candidates. The first process-death run exposed media loss on synthetic B. Its four synthetic media files were explicitly repaired from the verified original archive; this rescue is not counted as a successful recovery. A **new** interrupted restore and normal production startup then passed with the canonicalization fix. Evidence preserves the failed and successful runs separately.
+
+| Acceptance | Result and evidence |
+| --- | --- |
+| R01–R04 autosave/restart/owned media/Undo identity | Native source and reopened source PASS; 26–27 |
+| R05–R10 full snapshot, A→B, media, subtasks, relationships, target privacy | Native target PASS; 32 |
+| R11–R15 wrong password, corruption, manifest, collisions, unrelated data | Native target and repository PASS; 32 |
+| R16 actual process termination between database commits | Fresh production-startup recovery PASS after recorded repair; 33–36 |
+| R17 actual low storage | Safe failure at 11,718,656 free bytes, original counts unchanged; 32 |
+| R18 cancellation | Native SAF cancel, staged import cancel and widget feedback PASS; 27, 32 |
+| R19 bounded legacy notes-only import | PASS with explicit omissions warning; 32 |
+| R20 privacy regression | Eight current-source native scenarios PASS; 40 |
+
+Current normal debug universal APK: `build/phase3-apks/Noteable-phase3-debug-universal.apk`, **222,031,183 bytes**, SHA-256 `E847B023AB70B66CA6A39F84D7D2EB114B92875D80937C8582B1A5506FB55694`. It contains arm64-v8a, armeabi-v7a and x86_64, minimum API 24, target/compile API 36. This is a debug preview, not a performance/store certification. The final optimized universal preview will follow the separately authorized Phase 4 implementation. See [device instructions](PHASE_03_DEVICE_PREVIEW.md).
+
+Checkpoint commits: 3.0 `933e71c`, 3.1 `1962db7`, 3.2 `88668f2`, 3.3 `af92df4`, 3.4 `840ddce`; 3.5 is the commit containing this finalized report. Its exact hash will be recorded as the Phase 4 starting baseline. [Exact files](PHASE_03_CHANGED_FILES.md), [reproducible native QA](PHASE_03_ANDROID_QA.md), [format and recovery decisions](../architecture/BACKUP_FORMAT_SPEC.md).
+
+**Remaining gate:** physical-device APK testing, OEM providers/viewers, release performance, all device sizes, older Android SQLite and native dark/light smoke are NOT VERIFIED here. Responsive host checks cover nine screens across four viewports at 180% text. Phase 4 task/subtask/notification defects remain open at this checkpoint and are the next authorized work. Global P0/MVP release readiness remains **NOT VERIFIED**; no Phase 5 or remote publication is authorized.

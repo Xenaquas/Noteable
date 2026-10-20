@@ -116,9 +116,12 @@ class OwnedMediaStore {
       r'^(?:\.[0-9a-f-]{36}\.part|[0-9a-f-]{36}\.[a-z0-9]{1,12})$',
     );
     await for (final entity in root.list(followLinks: false)) {
-      if (entity is File &&
-          generated.hasMatch(p.basename(entity.path)) &&
-          !identities.any((path) => p.equals(path, p.normalize(entity.path)))) {
+      if (entity is! File || !generated.hasMatch(p.basename(entity.path))) {
+        continue;
+      }
+      // Android exposes /data/data and /data/user/0 aliases for the same file.
+      final candidate = await identity(entity.path);
+      if (!identities.any((path) => p.equals(path, candidate))) {
         await deleteOwned(entity.path);
       }
     }

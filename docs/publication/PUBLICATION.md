@@ -2,7 +2,7 @@
 
 ## 20 October 2026 — local Phase 3 work
 
-Phase 3 continues on `phase-3/recovery` from baseline `4b806e1`. The current implementation/evidence ledger is [Phase 3 report](../reports/PHASE_03_BACKUP_RECOVERY_REPORT.md). All new reports are local Markdown under `docs/`, plus the root README. No GitHub push, merge, branch rewrite, Drive upload, Word regeneration or tldraw edit is performed or claimed. Existing remote documents, binary documents and publication JSON manifests describe the earlier publication; they do not attest to these changes. APKs are local build artifacts, not Git or cloud publication. Remote publication remains deferred until the user reviews MVP readiness.
+Phase 3 checkpoint 3.5 is complete locally on `phase-3/recovery` from baseline `4b806e1`. The current implementation/evidence ledger is [Phase 3 report](../reports/PHASE_03_BACKUP_RECOVERY_REPORT.md). All new reports are local Markdown under `docs/`, plus the root README. No GitHub push, merge, branch rewrite, Drive upload, Word regeneration or tldraw edit is performed or claimed. Existing remote documents, binary documents and publication JSON manifests describe the earlier publication; they do not attest to these changes. APKs are local build artifacts, not Git or cloud publication. Remote publication remains deferred until the user reviews MVP readiness.
 
 ## Historical publication
 

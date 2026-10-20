@@ -67,7 +67,7 @@ overall because Phase 3 recovery defects (F02/F03/F04/F05) remain open.
 |---|---|---|---|
 | F01 | Locked content reachable through alternative paths | **VERIFIED FIXED** | `test/note_repository_privacy_test.dart`, `test/privacy_routes_test.dart`, `test/widget_test.dart`, live scenarios T1-T7 |
 | F09 | Weak PIN storage/session handling | **VERIFIED FIXED** | `test/lock_service_test.dart`, `test/note_authorization_test.dart`, `test/privacy_host_test.dart`, live T8-T10 |
-| P2-01 | Locked-note reminder broke the Schedule tab (fail-closed read used for display; unhandled `StateError`) | **FIXED THIS PHASE** | red test [logs/02](evidence/phase-2-2026-10-20/logs/02-schedule-privacy-red.txt) -> green [logs/03](evidence/phase-2-2026-10-20/logs/03-schedule-privacy-green.txt) |
+| P2-01 | Locked-note reminder broke the Schedule tab (fail-closed read used for display; unhandled `StateError`) | **FIXED THIS PHASE** | red test [logs/02](../evidence/phase-2-2026-10-20/logs/02-schedule-privacy-red.txt) -> green [logs/03](../evidence/phase-2-2026-10-20/logs/03-schedule-privacy-green.txt) |
 | P2-02 | Unused alternate `note_editor_vm.dart` reads a note without authorization | **OPEN (low, unreachable)** | source review; not wired into any screen; recommend removal with the Phase 3 cleanup |
 | P2-03 | `BackupService.listNotes()` exposes repository summaries without an authorization parameter | **OPEN (low, defense in depth)** | current sole caller guards locked notes; Phase 3 should move backup behind explicit authorization |
 | P2-04 | Live locked-attachment metadata hiding | **NOT VERIFIED (unit-verified)** | host tests cover attachment queries; no synthetic attachment was added on device |
@@ -109,17 +109,17 @@ Tests proving the corrections: all 8 new tests pass; the existing 31 tests still
 
 | ID | Entry point | Initial state | Expected | Actual | Result | Evidence |
 |---|---|---|---|---|---|---|
-| T1 | Note list / dashboard | no grants | locked title/body/file hidden; placeholder allowed | "Locked note" tiles only | PASS | [logs/13](evidence/phase-2-2026-10-20/logs/13-cancel-denied-back-to-list.txt) |
-| T2 | Note preview (locked) | no grants | PIN prompt, no content | `Enter PIN` shown | PASS | [logs/12](evidence/phase-2-2026-10-20/logs/12-locked-note-pin-prompt.txt) |
-| T3 | Cancel authentication | prompt open | denial, no grant, no content | back to redacted list | PASS | [logs/13](evidence/phase-2-2026-10-20/logs/13-cancel-denied-back-to-list.txt) |
-| T4 | Wrong PIN | prompt open | rejection message, no access | "PIN not accepted..." + list | PASS | [logs/14](evidence/phase-2-2026-10-20/logs/14-wrong-pin-denied.txt) |
-| T5 | Correct PIN | prompt open | only intended note content | `SECRET_ALPHA_9173` visible | PASS | [logs/15](evidence/phase-2-2026-10-20/logs/15-note-a-authenticated.txt) |
-| T6 | Second locked note after authenticating the first | grant for A only | fresh prompt for B | `Enter PIN` shown again | PASS | [logs/16](evidence/phase-2-2026-10-20/logs/16-scoped-prompt-for-note-b.txt) |
-| T7 | File Manager | no grants | no locked attachment metadata | "No attachments found", no private titles/paths | PASS (no attachment existed -> P2-04) | [logs/20](evidence/phase-2-2026-10-20/logs/20-file-manager-no-private-metadata.txt) |
-| T8 | Search | no grants | locked content never returned | "No matches" for locked-only word | PASS | [logs/19](evidence/phase-2-2026-10-20/logs/19-search-locked-word-empty.txt) |
-| T9 | Session timeout with preview open | authorized, 1-min timer | relock and hide cached content | root shield "Digital Memory is locked" | PASS | [logs/18](evidence/phase-2-2026-10-20/logs/18-session-timeout-while-preview-open.txt) |
-| T10 | Background/resume | active grant | relock shield; fresh auth required | shield + "Unlock with PIN" | PASS | [logs/17](evidence/phase-2-2026-10-20/logs/17-background-relock-shield.txt) |
-| T11 | Notification Center | no reminders | no private text | "No scheduled reminders." | PASS (display); delivery NOT VERIFIED | [logs/21](evidence/phase-2-2026-10-20/logs/21-notification-center.txt) |
+| T1 | Note list / dashboard | no grants | locked title/body/file hidden; placeholder allowed | "Locked note" tiles only | PASS | [logs/13](../evidence/phase-2-2026-10-20/logs/13-cancel-denied-back-to-list.txt) |
+| T2 | Note preview (locked) | no grants | PIN prompt, no content | `Enter PIN` shown | PASS | [logs/12](../evidence/phase-2-2026-10-20/logs/12-locked-note-pin-prompt.txt) |
+| T3 | Cancel authentication | prompt open | denial, no grant, no content | back to redacted list | PASS | [logs/13](../evidence/phase-2-2026-10-20/logs/13-cancel-denied-back-to-list.txt) |
+| T4 | Wrong PIN | prompt open | rejection message, no access | "PIN not accepted..." + list | PASS | [logs/14](../evidence/phase-2-2026-10-20/logs/14-wrong-pin-denied.txt) |
+| T5 | Correct PIN | prompt open | only intended note content | `SECRET_ALPHA_9173` visible | PASS | [logs/15](../evidence/phase-2-2026-10-20/logs/15-note-a-authenticated.txt) |
+| T6 | Second locked note after authenticating the first | grant for A only | fresh prompt for B | `Enter PIN` shown again | PASS | [logs/16](../evidence/phase-2-2026-10-20/logs/16-scoped-prompt-for-note-b.txt) |
+| T7 | File Manager | no grants | no locked attachment metadata | "No attachments found", no private titles/paths | PASS (no attachment existed -> P2-04) | [logs/20](../evidence/phase-2-2026-10-20/logs/20-file-manager-no-private-metadata.txt) |
+| T8 | Search | no grants | locked content never returned | "No matches" for locked-only word | PASS | [logs/19](../evidence/phase-2-2026-10-20/logs/19-search-locked-word-empty.txt) |
+| T9 | Session timeout with preview open | authorized, 1-min timer | relock and hide cached content | root shield "Digital Memory is locked" | PASS | [logs/18](../evidence/phase-2-2026-10-20/logs/18-session-timeout-while-preview-open.txt) |
+| T10 | Background/resume | active grant | relock shield; fresh auth required | shield + "Unlock with PIN" | PASS | [logs/17](../evidence/phase-2-2026-10-20/logs/17-background-relock-shield.txt) |
+| T11 | Notification Center | no reminders | no private text | "No scheduled reminders." | PASS (display); delivery NOT VERIFIED | [logs/21](../evidence/phase-2-2026-10-20/logs/21-notification-center.txt) |
 | T12 | Public workflows | normal | public note/task/search/schedule/persistence work | public note, task and settings persisted after relaunch | PASS | session log / device-state |
 
 Automated equivalents cover the same boundaries without UI: repository summary redaction,
@@ -135,7 +135,7 @@ regression (`test/schedule_privacy_test.dart`).
 | Serial | `emulator-5556` (detected; the previous 5560 instance had stopped) |
 | OS / API | Android 15 / API 35, x86_64, 1080x2400 |
 | Build | `flutter build apk --debug`, 221,897,232 bytes, SHA-256 `A11E6B8F...26895DCC` |
-| Secure screen | `SECURE` flag on the app window; screencaps are black ([logs/22](evidence/phase-2-2026-10-20/logs/22-window-flags-secure.txt)) |
+| Secure screen | `SECURE` flag on the app window; screencaps are black ([logs/22](../evidence/phase-2-2026-10-20/logs/22-window-flags-secure.txt)) |
 
 Authentication/navigation results: locked notes prompted for a 6-digit PIN, cancellation and wrong
 PIN denied access, correct PIN opened only the requested note, a second locked note prompted again,
@@ -154,7 +154,7 @@ Infrastructure note: one integration attempt failed because the emulator went of
 | `flutter analyze` | **No issues found** (exit 0) |
 | `flutter test` | **39/39 passing** (31 existing + 1 schedule regression + 7 hardening) |
 | `flutter test test_known_failures` | **2 expected failures retained** (F02, F04 — Phase 3) |
-| Android integration suite | **8/8 passing** ([logs/09](evidence/phase-2-2026-10-20/logs/09-integration-android.txt)) |
+| Android integration suite | **8/8 passing** ([logs/09](../evidence/phase-2-2026-10-20/logs/09-integration-android.txt)) |
 | Debug APK | **PASS** |
 | Flaky/unreproduced | The integration offline failure above (environment, not product) |
 | Analyzer suppressions | None added |
