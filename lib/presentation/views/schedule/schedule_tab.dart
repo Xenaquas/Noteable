@@ -42,7 +42,6 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
   bool _hideCompletedTasks = true;
   int _rangeStartHour = _startHour;
   int _rangeEndHour = _endHour;
-  final GlobalKey _timelineKey = GlobalKey();
 
   @override
   void initState() {
@@ -223,11 +222,27 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
             spacing: 12,
             runSpacing: 8,
             children: [
-              Text(
-                'Schedule',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Schedule',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                  const SizedBox(width: 4),
+                  IconButton(
+                    tooltip: 'Create event',
+                    icon: const Icon(Icons.add_circle_outline, size: 20),
+                    onPressed: () => _showQuickAddSheet(DateTime(
+                      _selectedDay.year,
+                      _selectedDay.month,
+                      _selectedDay.day,
+                      DateTime.now().hour,
+                    )),
+                  ),
+                ],
               ),
               SegmentedButton<_ScheduleViewMode>(
                 segments: const [
@@ -432,7 +447,6 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                     key: ValueKey(_dayKey(_selectedDay)),
                     schedules: daySchedules,
                     timelineItems: timelineItems,
-                    timelineKey: _timelineKey,
                     selectedDay: _selectedDay,
                     startHour: _rangeStartHour,
                     endHour: _rangeEndHour,
@@ -447,10 +461,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     );
   }
 
-  Future<void> _handleDrop(Schedule schedule, Offset globalOffset) async {
-    final box = _timelineKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null) return;
-    final local = box.globalToLocal(globalOffset);
+  Future<void> _handleDrop(Schedule schedule, Offset local) async {
     final durationMinutes = _durationMinutes(schedule);
     final maxStartMinutes =
         max(0, ((_rangeEndHour - _rangeStartHour + 1) * 60) - durationMinutes);
@@ -675,12 +686,15 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     return 'Next: $time · ${next.title}';
   }
 
-  Future<void> _showQuickAddSheet(DateTime startLocal) async {
-    final result = await showModalBottomSheet<_QuickAddResult>(
+  Future<void> _showQuickAddSheet(DateTime startLocal, {Schedule? schedule}) async {
+    final result = await showModalBottomSheet<QuickAddResult>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _QuickAddScheduleSheet(initialStart: startLocal),
+      builder: (_) => QuickAddScheduleSheet(
+        initialStart: startLocal,
+        schedule: schedule,
+      ),
     );
     if (result == null) return;
     final startUtc = result.isAllDay
@@ -698,14 +712,18 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
           ).add(const Duration(days: 1))
         : result.start.add(result.duration).toUtc();
     await ref.read(scheduleRepoProvider).upsertSchedule(
-          title: result.title.trim(),
-          description: null,
+          id: result.id,
+          title: result.title.trim().isEmpty ? 'Schedule' : result.title.trim(),
+          description: result.description?.trim().isEmpty == true
+              ? null
+              : result.description?.trim(),
           startAtUtc: startUtc,
           endAtUtc: endUtc,
           isAllDay: result.isAllDay,
           location: result.location?.trim().isEmpty == true
               ? null
               : result.location?.trim(),
+          noteId: result.noteId ?? schedule?.noteId,
         );
     await _loadWeek(_focusedDay);
   }
@@ -797,6 +815,66 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
+                    FilledButton.tonalIcon(
+                      onPressed: () async {
+                        Navigator.of(sheetContext).pop();
+                        await _showQuickAddSheet(
+                          schedule.startAt.toLocal(),
+                          schedule: schedule,
+                        );
+                      },
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('Edit event'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: sheetContext,
+                          builder: (dialogContext) => AlertDialog(
+                            title: const Text('Delete event?'),
+                            content: Text(
+                              'Are you sure you want to delete "${schedule.title}"?',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.of(dialogContext).pop(false),
+                                child: const Text('Cancel'),
+                              ),
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor:
+                                      Theme.of(dialogContext).colorScheme.error,
+                                  foregroundColor: Theme.of(dialogContext)
+                                      .colorScheme
+                                      .onError,
+                                ),
+                                onPressed: () =>
+                                    Navigator.of(dialogContext).pop(true),
+                                child: const Text('Delete'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed == true) {
+                          if (sheetContext.mounted) {
+                            Navigator.of(sheetContext).pop();
+                          }
+                          await ref
+                              .read(scheduleRepoProvider)
+                              .deleteSchedule(schedule.id);
+                          await _loadWeek(_focusedDay);
+                          if (outerContext.mounted) {
+                            ScaffoldMessenger.of(outerContext).showSnackBar(
+                              const SnackBar(content: Text('Event deleted')),
+                            );
+                          }
+                        }
+                      },
+                      icon: Icon(Icons.delete_outline, color: colors.error),
+                      label:
+                          Text('Delete', style: TextStyle(color: colors.error)),
+                    ),
                     if (schedule.noteId != null)
                       FilledButton.icon(
                         onPressed: () {
@@ -1065,7 +1143,6 @@ class _ScheduleDayView extends StatelessWidget {
     super.key,
     required this.schedules,
     required this.timelineItems,
-    required this.timelineKey,
     required this.selectedDay,
     required this.startHour,
     required this.endHour,
@@ -1077,7 +1154,6 @@ class _ScheduleDayView extends StatelessWidget {
 
   final List<Schedule> schedules;
   final List<_AgendaItem> timelineItems;
-  final GlobalKey timelineKey;
   final DateTime selectedDay;
   final int startHour;
   final int endHour;
@@ -1096,9 +1172,49 @@ class _ScheduleDayView extends StatelessWidget {
 
     if (allDay.isEmpty && timelineItems.isEmpty) {
       return Center(
-        child: Text(
-          'No agenda for this day',
-          style: Theme.of(context).textTheme.bodyMedium,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.event_available_outlined,
+                size: 56,
+                color: Theme.of(context)
+                    .colorScheme
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.6),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'No events for this day',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Plan ahead by creating an event on your schedule.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () => onQuickAdd(DateTime(
+                  selectedDay.year,
+                  selectedDay.month,
+                  selectedDay.day,
+                  9,
+                  0,
+                )),
+                icon: const Icon(Icons.add),
+                label: const Text('Create Event'),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -1153,13 +1269,17 @@ class _ScheduleDayView extends StatelessWidget {
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onLongPressStart: (details) =>
-                          _handleQuickAdd(details.globalPosition, totalHours),
+                          _handleQuickAdd(details.localPosition, totalHours),
                       child: DragTarget<Schedule>(
-                        onAcceptWithDetails: (details) =>
-                            onDrop(details.data, details.offset),
+                        onAcceptWithDetails: (details) {
+                          final box = context.findRenderObject() as RenderBox?;
+                          final local = box != null
+                              ? box.globalToLocal(details.offset)
+                              : details.offset;
+                          onDrop(details.data, local);
+                        },
                         builder: (context, _, __) {
                           return Container(
-                            key: timelineKey,
                             decoration: BoxDecoration(
                               color: colors.surfaceContainerLowest,
                               borderRadius: BorderRadius.circular(16),
@@ -1235,10 +1355,7 @@ class _ScheduleDayView extends StatelessWidget {
     return palette[item.idSeed % palette.length];
   }
 
-  void _handleQuickAdd(Offset globalOffset, int totalHours) {
-    final box = timelineKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null) return;
-    final local = box.globalToLocal(globalOffset);
+  void _handleQuickAdd(Offset local, int totalHours) {
     final maxMinutes = max(0, (totalHours * 60) - 15);
     final rawMinutes = (local.dy / _hourHeight * 60).round();
     final snappedMinutes = (rawMinutes / 15).round() * 15;
@@ -1713,59 +1830,72 @@ class _BlockContent extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         side: borderSide,
       ),
-      child: SizedBox(
-        height: height,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final compact = constraints.maxHeight < 60;
-            final tight = constraints.maxHeight < 48;
-            final padding = compact
-                ? const EdgeInsets.symmetric(horizontal: 8, vertical: 6)
-                : const EdgeInsets.all(10);
-            final titleLines = tight ? 1 : (compact ? 2 : 2);
-            return Padding(
-              padding: padding,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!compact)
-                    Row(
-                      children: [
-                        Icon(icon, size: 14, color: textColor),
-                        const SizedBox(width: 6),
-                        Text(
-                          typeLabel,
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          height: height,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxHeight < 60;
+              final tight = constraints.maxHeight < 48;
+              final padding = compact
+                  ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4)
+                  : const EdgeInsets.symmetric(horizontal: 10, vertical: 6);
+              final titleLines = tight ? 1 : 2;
+              return Padding(
+                padding: padding,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!compact && constraints.maxHeight >= 72)
+                      Row(
+                        children: [
+                          Icon(icon, size: 14, color: textColor),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              typeLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                     color: textColor.withValues(alpha: 0.9),
                                   ),
-                        ),
-                      ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (!compact && constraints.maxHeight >= 72)
+                      const SizedBox(height: 2),
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: titleLines,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: textColor,
+                            ),
+                      ),
                     ),
-                  if (!compact) const SizedBox(height: 4),
-                  Text(
-                    title,
-                    maxLines: titleLines,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: textColor,
-                        ),
-                  ),
-                  if (!tight) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      timeLabel,
-                      style:
-                          Theme.of(context).textTheme.labelSmall?.copyWith(
+                    if (!tight && constraints.maxHeight >= 52) ...[
+                      const SizedBox(height: 2),
+                      Flexible(
+                        child: Text(
+                          timeLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                 color: textColor.withValues(alpha: 0.8),
                               ),
-                    ),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
-              ),
-            );
-          },
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -1862,48 +1992,77 @@ class _AllDayChip extends StatelessWidget {
   }
 }
 
-class _QuickAddResult {
-  const _QuickAddResult({
+class QuickAddResult {
+  const QuickAddResult({
+    this.id,
     required this.title,
+    this.description,
     required this.start,
     required this.duration,
     required this.isAllDay,
-    required this.location,
+    this.location,
+    this.noteId,
   });
 
+  final int? id;
   final String title;
+  final String? description;
   final DateTime start;
   final Duration duration;
   final bool isAllDay;
   final String? location;
+  final int? noteId;
 }
 
-class _QuickAddScheduleSheet extends StatefulWidget {
-  const _QuickAddScheduleSheet({required this.initialStart});
+typedef _QuickAddResult = QuickAddResult;
+
+class QuickAddScheduleSheet extends StatefulWidget {
+  const QuickAddScheduleSheet({
+    super.key,
+    required this.initialStart,
+    this.schedule,
+  });
 
   final DateTime initialStart;
+  final Schedule? schedule;
 
   @override
-  State<_QuickAddScheduleSheet> createState() => _QuickAddScheduleSheetState();
+  State<QuickAddScheduleSheet> createState() => _QuickAddScheduleSheetState();
 }
 
-class _QuickAddScheduleSheetState extends State<_QuickAddScheduleSheet> {
-  final TextEditingController _titleCtrl = TextEditingController();
-  final TextEditingController _locationCtrl = TextEditingController();
+typedef _QuickAddScheduleSheet = QuickAddScheduleSheet;
+
+class _QuickAddScheduleSheetState extends State<QuickAddScheduleSheet> {
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _locationCtrl;
+  late final TextEditingController _descriptionCtrl;
   late DateTime _start;
-  bool _allDay = false;
-  int _durationMinutes = 30;
+  late bool _allDay;
+  late int _durationMinutes;
+  bool _isSaving = false;
+  String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-    _start = widget.initialStart;
+    final s = widget.schedule;
+    _titleCtrl = TextEditingController(text: s?.title ?? '');
+    _locationCtrl = TextEditingController(text: s?.location ?? '');
+    _descriptionCtrl = TextEditingController(text: s?.description ?? '');
+    _start = s?.startAt.toLocal() ?? widget.initialStart;
+    _allDay = s?.isAllDay ?? false;
+    if (s?.endAt != null && s!.endAt!.isAfter(s.startAt)) {
+      _durationMinutes = s.endAt!.difference(s.startAt).inMinutes;
+    } else {
+      _durationMinutes = 30;
+    }
   }
 
   @override
   void dispose() {
     _titleCtrl.dispose();
     _locationCtrl.dispose();
+    _descriptionCtrl.dispose();
     super.dispose();
   }
 
@@ -1944,17 +2103,26 @@ class _QuickAddScheduleSheetState extends State<_QuickAddScheduleSheet> {
   }
 
   void _save() {
-    final title =
-        _titleCtrl.text.trim().isEmpty ? 'Schedule' : _titleCtrl.text.trim();
+    if (_isSaving) return;
+    final title = _titleCtrl.text.trim().isEmpty ? 'Schedule' : _titleCtrl.text.trim();
+    if (!_allDay && _durationMinutes <= 0) {
+      setState(() {
+        _errorMessage = 'Duration must be greater than zero.';
+      });
+      return;
+    }
+
+    _isSaving = true;
     Navigator.of(context).pop(
-      _QuickAddResult(
+      QuickAddResult(
+        id: widget.schedule?.id,
         title: title,
+        description: _descriptionCtrl.text.trim().isEmpty ? null : _descriptionCtrl.text.trim(),
         start: _start,
         duration: Duration(minutes: _durationMinutes),
         isAllDay: _allDay,
-        location: _locationCtrl.text.trim().isEmpty
-            ? null
-            : _locationCtrl.text.trim(),
+        location: _locationCtrl.text.trim().isEmpty ? null : _locationCtrl.text.trim(),
+        noteId: widget.schedule?.noteId,
       ),
     );
   }
@@ -1962,120 +2130,167 @@ class _QuickAddScheduleSheetState extends State<_QuickAddScheduleSheet> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isEditing = widget.schedule != null;
+
     return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 12,
-          top: 8,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Quick add',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+            top: 8,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    isEditing ? 'Edit event' : 'Create event',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                   ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _titleCtrl,
-              decoration: InputDecoration(
-                hintText: 'Title',
-                filled: true,
-                fillColor: colors.surfaceContainerHighest,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _locationCtrl,
-              decoration: InputDecoration(
-                hintText: 'Location (optional)',
-                filled: true,
-                fillColor: colors.surfaceContainerHighest,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.event_outlined),
-                    title: Text(
-                      MaterialLocalizations.of(context).formatMediumDate(_start),
-                    ),
-                    onTap: _pickDate,
+              const SizedBox(height: 8),
+              TextField(
+                controller: _titleCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Title',
+                  hintText: 'Event title',
+                  filled: true,
+                  fillColor: colors.surfaceContainerHighest,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
                   ),
                 ),
-                const SizedBox(width: 8),
-                if (!_allDay)
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _locationCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Location',
+                  hintText: 'Location (optional)',
+                  filled: true,
+                  fillColor: colors.surfaceContainerHighest,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _descriptionCtrl,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  labelText: 'Description',
+                  hintText: 'Description or notes (optional)',
+                  filled: true,
+                  fillColor: colors.surfaceContainerHighest,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
                   Expanded(
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.schedule_outlined),
+                      leading: const Icon(Icons.event_outlined),
                       title: Text(
-                        TimeOfDay.fromDateTime(_start).format(context),
+                        MaterialLocalizations.of(context).formatMediumDate(_start),
                       ),
-                      onTap: _pickTime,
+                      onTap: _pickDate,
                     ),
                   ),
-              ],
-            ),
-            Row(
-              children: [
-                Switch.adaptive(
-                  value: _allDay,
-                  onChanged: (v) => setState(() => _allDay = v),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'All day',
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            if (!_allDay) ...[
-              Text(
-                'Duration',
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final minutes in const [30, 60, 90, 120])
-                    ChoiceChip(
-                      selected: _durationMinutes == minutes,
-                      label: Text('${minutes}m'),
-                      onSelected: (_) =>
-                          setState(() => _durationMinutes = minutes),
+                  const SizedBox(width: 8),
+                  if (!_allDay)
+                    Expanded(
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.schedule_outlined),
+                        title: Text(
+                          TimeOfDay.fromDateTime(_start).format(context),
+                        ),
+                        onTap: _pickTime,
+                      ),
                     ),
                 ],
               ),
-            ],
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _save,
-                icon: const Icon(Icons.check_circle_outline),
-                label: const Text('Add schedule'),
+              Row(
+                children: [
+                  Switch.adaptive(
+                    value: _allDay,
+                    onChanged: (v) => setState(() => _allDay = v),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'All day',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ],
               ),
-            ),
-          ],
+              if (!_allDay) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Duration',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final minutes in const [15, 30, 45, 60, 90, 120])
+                      ChoiceChip(
+                        selected: _durationMinutes == minutes,
+                        label: Text('${minutes}m'),
+                        onSelected: (_) =>
+                            setState(() => _durationMinutes = minutes),
+                      ),
+                  ],
+                ),
+              ],
+              if (_errorMessage != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _errorMessage!,
+                  style: TextStyle(color: colors.error, fontSize: 13),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: _save,
+                      icon: const Icon(Icons.check_circle_outline),
+                      label: Text(isEditing ? 'Save changes' : 'Create event'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

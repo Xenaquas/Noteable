@@ -14,6 +14,13 @@ class WorkspaceAccess {
   static bool _busy = false;
   static final recoveryRequired = ValueNotifier<bool>(false);
 
+  @visibleForTesting
+  static void resetForTest() {
+    _waiting.clear();
+    _busy = false;
+    recoveryRequired.value = false;
+  }
+
   static Future<T> recover<T>(Future<T> Function() command) =>
       _run(command, recovery: true);
 

@@ -540,9 +540,47 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               backgroundColor: colors.primaryContainer,
               foregroundColor: colors.onPrimaryContainer,
               label: 'New schedule',
-              onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Schedule coming soon')),
-              ),
+              onTap: () async {
+                _tabController.animateTo(3);
+                final now = DateTime.now();
+                final result = await showModalBottomSheet<QuickAddResult>(
+                  context: context,
+                  isScrollControlled: true,
+                  showDragHandle: true,
+                  builder: (_) => QuickAddScheduleSheet(
+                    initialStart: DateTime(now.year, now.month, now.day, now.hour, 0),
+                  ),
+                );
+                if (result == null) return;
+                final startUtc = result.isAllDay
+                    ? DateTime.utc(
+                        result.start.year,
+                        result.start.month,
+                        result.start.day,
+                      )
+                    : result.start.toUtc();
+                final endUtc = result.isAllDay
+                    ? DateTime.utc(
+                        result.start.year,
+                        result.start.month,
+                        result.start.day,
+                      ).add(const Duration(days: 1))
+                    : result.start.add(result.duration).toUtc();
+                await ref.read(scheduleRepoProvider).upsertSchedule(
+                      title: result.title.trim().isEmpty
+                          ? 'Schedule'
+                          : result.title.trim(),
+                      description: result.description?.trim().isEmpty == true
+                          ? null
+                          : result.description?.trim(),
+                      startAtUtc: startUtc,
+                      endAtUtc: endUtc,
+                      isAllDay: result.isAllDay,
+                      location: result.location?.trim().isEmpty == true
+                          ? null
+                          : result.location?.trim(),
+                    );
+              },
             ),
             SpeedDialChild(
               child: const Icon(Icons.settings_outlined),
