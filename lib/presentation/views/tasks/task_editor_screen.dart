@@ -28,6 +28,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   int? _noteId;
   NoteEntity? _linkedNote;
   bool _isCompleted = false;
+  bool _initialCompleted = false;
   bool _showMore = false;
   bool _hydrating = false;
   bool _saving = false;
@@ -47,6 +48,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
       _priority = t.priority;
       _noteId = t.noteId;
       _isCompleted = t.isCompleted;
+      _initialCompleted = t.isCompleted;
       _hydrating = true;
       _loadSubtasks(t.id);
       _loadLinkedNote();
@@ -374,8 +376,11 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
               TextButton.icon(
                 onPressed: () => setState(() => _isCompleted = !_isCompleted),
@@ -386,8 +391,8 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                 ),
                 label: Text(_isCompleted ? 'Mark undone' : 'Mark done'),
               ),
-              Wrap(
-                spacing: 8,
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
                     tooltip: 'Due date',
@@ -687,6 +692,8 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                 .toList(),
             isCompleted: _isCompleted,
             sortIndex: widget.task?.sortIndex,
+            expectedUpdatedAt: widget.task?.updatedAt,
+            expectedCompleted: _initialCompleted,
           );
       if (mounted) {
         final warning = ref.read(tasksVmProvider).synchronizationWarning;
@@ -729,7 +736,16 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
         return _DatePickerSheet(
           initial: _reminderAt,
           includeTime: true,
-          onSelect: (d) => setState(() => _reminderAt = d),
+          onSelect: (d) async {
+            setState(() => _reminderAt = d);
+            if (d != null) {
+              try {
+                await ref
+                    .read(notificationSyncServiceProvider)
+                    .requestNotificationPermission();
+              } catch (_) {}
+            }
+          },
         );
       },
     );

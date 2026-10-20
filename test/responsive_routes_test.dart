@@ -1,8 +1,15 @@
+import 'package:digital_memory/core/services/notification_sync_service.dart';
 import 'package:digital_memory/data/local/databases/app_drift_database.dart';
+import 'package:digital_memory/data/repositories/reminder_repository.dart';
+import 'package:digital_memory/data/repositories/task_repository.dart';
+import 'package:digital_memory/presentation/view_models/di.dart';
 import 'package:digital_memory/presentation/views/home/home_screen.dart';
 import 'package:digital_memory/presentation/views/note_editor/note_editor_screen.dart';
 import 'package:digital_memory/presentation/views/note_preview/note_preview_screen.dart';
+import 'package:digital_memory/presentation/views/settings/notification_center_screen.dart';
+import 'package:digital_memory/presentation/views/tasks/task_editor_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/privacy_fixture.dart';
@@ -25,7 +32,10 @@ void main() {
     const Size(800, 1280),
     const Size(1280, 800),
   ]) {
-    for (final page in ['notes', 'tasks', 'schedule', 'editor', 'preview']) {
+    for (final page in [
+      'notes', 'tasks', 'schedule', 'editor', 'preview',
+      'task editor expanded', 'notification center',
+    ]) {
       testWidgets(
         '$page fits ${size.width}x${size.height} with enlarged text',
         (tester) async {
@@ -40,23 +50,42 @@ void main() {
             previous?.call(details);
           };
           addTearDown(() => FlutterError.onError = previous);
+          final notifications = page == 'notification center'
+              ? (NotificationSyncService(
+                  ReminderRepository(drift), TaskRepository(drift),
+                )..issue.value =
+                  'System notifications are disabled. Enable them here or in Android Settings; '
+                  'in-app reminders require the app to remain open. Exact alarms are unavailable, '
+                  'so Android may delay reminders using supported inexact scheduling.')
+              : null;
+          if (notifications != null) addTearDown(notifications.dispose);
           final Widget child = switch (page) {
             'notes' => const HomeScreen(initialTabIndex: 1),
             'tasks' => const HomeScreen(initialTabIndex: 2),
             'schedule' => const HomeScreen(initialTabIndex: 3),
             'editor' => const NoteEditorScreen(noteId: 1),
+            'task editor expanded' => const TaskEditorScreen(),
+            'notification center' => const NotificationCenterScreen(),
             _ => const NotePreviewScreen(noteId: 1),
           };
+          final content = Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(1.8),
+              ),
+              child: child,
+            ),
+          );
           await tester.pumpWidget(
             f.app(
-              Builder(
-                builder: (context) => MediaQuery(
-                  data: MediaQuery.of(
-                    context,
-                  ).copyWith(textScaler: TextScaler.linear(1.8)),
-                  child: child,
-                ),
-              ),
+              notifications == null
+                  ? content
+                  : ProviderScope(
+                      overrides: [
+                        notificationSyncServiceProvider.overrideWithValue(notifications),
+                      ],
+                      child: content,
+                    ),
               drift: drift,
             ),
           );
@@ -65,6 +94,24 @@ void main() {
             await tester.runAsync(
               () => Future<void>.delayed(const Duration(milliseconds: 20)),
             );
+          }
+          if (page == 'task editor expanded') {
+            FocusManager.instance.primaryFocus?.unfocus();
+            tester.testTextInput.hide();
+            await tester.ensureVisible(find.text('More'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('More'));
+            await tester.pumpAndSettle();
+            expect(find.text('Add subtask'), findsOneWidget);
+            await tester.ensureVisible(find.text('Add subtask'));
+            await tester.pumpAndSettle();
+          }
+          if (page == 'notification center') {
+            expect(find.textContaining('System notifications are disabled.'),
+                findsOneWidget);
+            await tester.ensureVisible(find.text('Retry synchronization'));
+            await tester.pumpAndSettle();
+            expect(find.text('Enable notifications'), findsOneWidget);
           }
           expect(tester.takeException(), isNull, reason: errors.join('\n'));
           await tester.pumpWidget(const SizedBox());

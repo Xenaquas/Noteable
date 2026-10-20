@@ -96,13 +96,15 @@ class NotificationSyncService {
     return result;
   }
 
-  /// Compatibility entry point; all future intent is reconciled, without a horizon.
-  Future<void> reschedulePending(DateTime untilUtc) => reconcile();
-  Future<void> reconcile() => _serialized(() async {
+  /// Compatibility entry point; honors untilUtc if passed, otherwise reconciles all future intent.
+  Future<void> reschedulePending(DateTime untilUtc) =>
+      reconcile(untilUtc: untilUtc);
+
+  Future<void> reconcile({DateTime? untilUtc}) => _serialized(() async {
     if (WorkspaceAccess.recoveryRequired.value || _disposed) return;
     try {
       await init();
-      await WorkspaceAccess.run(_reconcile);
+      await _reconcile(untilUtc: untilUtc);
     } on WorkspaceRecoveryRequired {
       // Startup recovery owns the workspace; normal lifecycle retries afterwards.
     } catch (_) {
@@ -134,7 +136,8 @@ class NotificationSyncService {
     return false;
   }
 
-  Future<void> _reconcile() async {
+  Future<void> _reconcile({DateTime? untilUtc}) async {
+    // 1. Platform checks and pending list queried OUTSIDE global workspace lease (Fix P4-02).
     final android = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -150,77 +153,88 @@ class NotificationSyncService {
             Future.value(false)) ??
         false;
     final pending = await _plugin.pendingNotificationRequests();
-    final rows = await _remindersRepo.all();
-    final expected = <int, (Reminder, ReminderTone, String)>{};
-    final reserved = <int>{...pending.map((p) => p.id)};
-    final existingMappings = <int, int>{};
-    for (final r in rows) {
-      final n = int.tryParse(r.notificationId ?? '');
-      if (n != null &&
-          n > 0 &&
-          n <= 2147483647 &&
-          !existingMappings.containsKey(n) &&
-          !pending.any(
-            (request) =>
-                request.id == n && _parsePayload(request.payload) == null,
-          )) {
-        existingMappings[n] = r.id;
-        reserved.add(n);
-      }
-    }
-    final now = DateTime.now().toUtc();
-    for (final r in rows) {
-      if (r.status != kReminderScheduled) continue;
-      if (!await _isEligible(r)) {
-        await _remindersRepo.markStatus(r.id, kReminderCanceled);
-        continue;
-      }
-      if (!r.fireAt.isAfter(now)) {
-        // Past intent is consumed, not proof of Android delivery. No catch-up alerts.
-        final foregroundDue =
-            !_allowed &&
-            _foregroundActive &&
-            _foregroundSince != null &&
-            !r.fireAt.isBefore(_foregroundSince!);
-        if (!foregroundDue) {
-          await _remindersRepo.markStatus(r.id, kReminderFired);
+
+    // 2. Authoritative database snapshot & durable IDs under a SHORT workspace lease.
+    final _IntentSnapshot snapshot = await WorkspaceAccess.run(() async {
+      final rows = await _remindersRepo.all();
+      final expected = <int, (Reminder, ReminderTone, String)>{};
+      final reserved = <int>{...pending.map((p) => p.id)};
+      final existingMappings = <int, int>{};
+      for (final r in rows) {
+        final n = int.tryParse(r.notificationId ?? '');
+        if (n != null &&
+            n > 0 &&
+            n <= 2147483647 &&
+            !existingMappings.containsKey(n) &&
+            !pending.any(
+              (request) =>
+                  request.id == n && _parsePayload(request.payload) == null,
+            )) {
+          existingMappings[n] = r.id;
+          reserved.add(n);
         }
-        continue;
       }
-      if (!_allowed) continue;
-      int id = int.tryParse(r.notificationId ?? '') ?? 0;
-      if (id <= 0 || existingMappings[id] != r.id) {
-        id = r.id > 0 && r.id <= 2147483647 && !reserved.contains(r.id)
-            ? r.id
-            : 1;
-        while (reserved.contains(id)) {
-          id++;
+      final now = DateTime.now().toUtc();
+      for (final r in rows) {
+        if (r.status != kReminderScheduled) continue;
+        if (!await _isEligible(r)) {
+          await _remindersRepo.markStatus(r.id, kReminderCanceled);
+          continue;
         }
-        if (id > 2147483647) {
-          throw StateError('Notification identifiers exhausted');
+        if (!r.fireAt.isAfter(now)) {
+          // Past intent is consumed, not proof of Android delivery. No catch-up alerts.
+          final foregroundDue =
+              !_allowed &&
+              _foregroundActive &&
+              _foregroundSince != null &&
+              !r.fireAt.isBefore(_foregroundSince!);
+          if (!foregroundDue) {
+            await _remindersRepo.markStatus(r.id, kReminderFired);
+          }
+          continue;
         }
-        reserved.add(id);
-        existingMappings[id] = r.id;
-        // Mapping is durable before the OS call; null/missing native registration retries.
-        await _remindersRepo.setNotificationId(r.id, id.toString());
+        if (untilUtc != null && r.fireAt.isAfter(untilUtc)) {
+          // P4-09: honor horizon contract if requested
+          continue;
+        }
+        if (!_allowed) continue;
+        int id = int.tryParse(r.notificationId ?? '') ?? 0;
+        if (id <= 0 || existingMappings[id] != r.id) {
+          id = r.id > 0 && r.id <= 2147483647 && !reserved.contains(r.id)
+              ? r.id
+              : 1;
+          while (reserved.contains(id)) {
+            id++;
+          }
+          if (id > 2147483647) {
+            throw StateError('Notification identifiers exhausted');
+          }
+          reserved.add(id);
+          existingMappings[id] = r.id;
+          // Mapping is durable before the OS call; null/missing native registration retries.
+          await _remindersRepo.setNotificationId(r.id, id.toString());
+        }
+        final task = r.ownerType == 'task'
+            ? await _taskRepo.getTask(r.ownerId)
+            : null;
+        final tone = task?.priority == kPriorityHigh
+            ? ReminderTone.critical
+            : ReminderTone.standard;
+        final payload =
+            'v2:${r.id}:${r.ownerType}:${r.ownerId}:${r.fireAt.millisecondsSinceEpoch}:${exact ? 1 : 0}:${tone.name}';
+        expected[id] = (r, tone, payload);
       }
-      final task = r.ownerType == 'task'
-          ? await _taskRepo.getTask(r.ownerId)
-          : null;
-      final tone = task?.priority == kPriorityHigh
-          ? ReminderTone.critical
-          : ReminderTone.standard;
-      final payload =
-          'v2:${r.id}:${r.ownerType}:${r.ownerId}:${r.fireAt.millisecondsSinceEpoch}:${exact ? 1 : 0}:${tone.name}';
-      expected[id] = (r, tone, payload);
-    }
+      return _IntentSnapshot(expected: expected, rows: rows);
+    });
+
+    // 3. Platform I/O executed OUTSIDE global workspace lease (Fix P4-02).
     for (final request in pending) {
       if (_parsePayload(request.payload) == null) continue;
-      if (expected[request.id]?.$3 != request.payload) {
+      if (snapshot.expected[request.id]?.$3 != request.payload) {
         await _plugin.cancel(request.id);
       }
     }
-    for (final entry in expected.entries) {
+    for (final entry in snapshot.expected.entries) {
       final (r, tone, payload) = entry.value;
       if (pending.any((p) => p.id == entry.key && p.payload == payload)) {
         continue;
@@ -238,47 +252,71 @@ class NotificationSyncService {
       );
     }
     final active = await _plugin.getActiveNotifications();
-    final retainedActiveIds = <int>{};
-    for (final row in rows) {
-      final id = int.tryParse(row.notificationId ?? '');
-      if (id != null &&
-          row.status != kReminderCanceled &&
-          await _isEligible(row) &&
-          active.any((a) => a.id == id)) {
-        retainedActiveIds.add(id);
+
+    // 4. Reacquire workspace lease briefly to verify current intent and clean up.
+    final List<int> toCancel = await WorkspaceAccess.run(() async {
+      final cancellations = <int>[];
+      final currentRows = await _remindersRepo.all();
+      final currentMap = {for (final r in currentRows) r.id: r};
+
+      // If a task/reminder was canceled or completed while native I/O ran, cancel native registration:
+      for (final entry in snapshot.expected.entries) {
+        final current = currentMap[entry.value.$1.id];
+        if (current == null ||
+            current.status != kReminderScheduled ||
+            !await _isEligible(current)) {
+          cancellations.add(entry.key);
+        }
       }
-    }
-    for (final notification in active) {
-      final id = notification.id;
-      final owned =
-          {
-            _criticalChannelId,
-            _standardChannelId,
-          }.contains(notification.channelId) ||
-          _parsePayload(notification.payload) != null;
-      if (id != null &&
-          owned &&
-          !retainedActiveIds.contains(id) &&
-          !expected.containsKey(id)) {
-        await _plugin.cancel(id);
+
+      final retainedActiveIds = <int>{};
+      for (final row in currentRows) {
+        final id = int.tryParse(row.notificationId ?? '');
+        if (id != null &&
+            row.status != kReminderCanceled &&
+            await _isEligible(row) &&
+            active.any((a) => a.id == id)) {
+          retainedActiveIds.add(id);
+        }
       }
-    }
-    final expectedReminderIds = expected.values
-        .map((entry) => entry.$1.id)
-        .toSet();
-    for (final r in rows) {
-      if (expectedReminderIds.contains(r.id)) continue;
-      final id = int.tryParse(r.notificationId ?? '');
-      if (id == null || retainedActiveIds.contains(id)) continue;
-      final unrelated = pending.any(
-        (request) => request.id == id && _parsePayload(request.payload) == null,
-      );
-      if (!expected.containsKey(id) && !unrelated) {
-        // Cancel also dismisses an already displayed stale owned notification.
-        await _plugin.cancel(id);
+      for (final notification in active) {
+        final id = notification.id;
+        final owned =
+            {
+              _criticalChannelId,
+              _standardChannelId,
+            }.contains(notification.channelId) ||
+            _parsePayload(notification.payload) != null;
+        if (id != null &&
+            owned &&
+            !retainedActiveIds.contains(id) &&
+            !snapshot.expected.containsKey(id)) {
+          cancellations.add(id);
+        }
       }
-      await _remindersRepo.setNotificationId(r.id, '');
+      final expectedReminderIds = snapshot.expected.values
+          .map((entry) => entry.$1.id)
+          .toSet();
+      for (final r in currentRows) {
+        if (expectedReminderIds.contains(r.id)) continue;
+        final id = int.tryParse(r.notificationId ?? '');
+        if (id == null || retainedActiveIds.contains(id)) continue;
+        final unrelated = pending.any(
+          (request) =>
+              request.id == id && _parsePayload(request.payload) == null,
+        );
+        if (!snapshot.expected.containsKey(id) && !unrelated) {
+          cancellations.add(id);
+        }
+        await _remindersRepo.setNotificationId(r.id, '');
+      }
+      return cancellations;
+    });
+
+    for (final id in toCancel) {
+      await _plugin.cancel(id);
     }
+
     issue.value = !_allowed
         ? 'System notifications are disabled. Enable them here or in Android Settings; in-app reminders require the app to remain open.'
         : !exact
@@ -494,3 +532,13 @@ class NotificationTap {
 }
 
 enum ReminderTone { critical, standard }
+
+
+class _IntentSnapshot {
+  const _IntentSnapshot({
+    required this.expected,
+    required this.rows,
+  });
+  final Map<int, (Reminder, ReminderTone, String)> expected;
+  final List<Reminder> rows;
+}

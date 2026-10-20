@@ -30,11 +30,10 @@ class _NotificationCenterScreenState
   Future<List<_NotificationItem>> _loadItems() async {
     final reminderRepo = ref.read(reminderRepoProvider);
     final nowUtc = DateTime.now().toUtc();
-    final reminders = await reminderRepo.dueUntilUtc(
-      nowUtc.add(const Duration(days: 30)),
-    );
+    // P4-07: Lift 30-day cap so all long-horizon scheduled reminders are visible.
+    final reminders = await reminderRepo.all();
     final upcoming = reminders
-        .where((r) => !r.fireAt.isBefore(nowUtc))
+        .where((r) => r.status == kReminderScheduled && !r.fireAt.isBefore(nowUtc))
         .toList();
     if (upcoming.isEmpty) return [];
 
@@ -121,52 +120,60 @@ class _NotificationCenterScreenState
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             children: [
-              _InfoCard(),
               ValueListenableBuilder<String?>(
                 valueListenable: ref
                     .read(notificationSyncServiceProvider)
                     .issue,
-                builder: (context, issue, _) => Column(
-                  children: [
-                    if (issue != null) Text(issue),
-                    Wrap(
-                      spacing: 8,
+                builder: (context, issue, _) {
+                  if (issue == null) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        TextButton(
-                          onPressed: () async {
-                            try {
-                              await ref
-                                  .read(notificationSyncServiceProvider)
-                                  .requestNotificationPermission();
-                            } catch (_) {
-                              /* status remains visible */
-                            }
-                            if (mounted) {
-                              setState(() => _itemsFuture = _loadItems());
-                            }
-                          },
-                          child: const Text('Enable notifications'),
-                        ),
-                        TextButton(
-                          onPressed: () async {
-                            try {
-                              await ref
-                                  .read(notificationSyncServiceProvider)
-                                  .reconcile();
-                            } catch (_) {
-                              /* status remains visible */
-                            }
-                            if (mounted) {
-                              setState(() => _itemsFuture = _loadItems());
-                            }
-                          },
-                          child: const Text('Retry synchronization'),
+                        Text(issue),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            TextButton(
+                              onPressed: () async {
+                                try {
+                                  await ref
+                                      .read(notificationSyncServiceProvider)
+                                      .requestNotificationPermission();
+                                } catch (_) {
+                                  /* status remains visible */
+                                }
+                                if (mounted) {
+                                  setState(() => _itemsFuture = _loadItems());
+                                }
+                              },
+                              child: const Text('Enable notifications'),
+                            ),
+                            TextButton(
+                              onPressed: () async {
+                                try {
+                                  await ref
+                                      .read(notificationSyncServiceProvider)
+                                      .reconcile();
+                                } catch (_) {
+                                  /* status remains visible */
+                                }
+                                if (mounted) {
+                                  setState(() => _itemsFuture = _loadItems());
+                                }
+                              },
+                              child: const Text('Retry synchronization'),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
+              _InfoCard(),
               const SizedBox(height: 12),
               Text(
                 'Upcoming reminders',

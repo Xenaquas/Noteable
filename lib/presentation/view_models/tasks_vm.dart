@@ -198,18 +198,26 @@ class TasksViewModel extends ChangeNotifier {
     List<SubtaskEdit>? subtasks,
     bool isCompleted = false,
     int? sortIndex,
+    DateTime? expectedUpdatedAt,
+    bool? expectedCompleted,
   }) async {
+    bool completionConflict = false;
     if (id != null) {
       final previous = await _repo.getTask(id);
-      if (previous?.dueAt != null &&
-          dueAt != null &&
-          previous!.reminderAt != null &&
-          reminderAt != null &&
-          reminderAt.isAtSameMomentAs(previous.reminderAt!) &&
-          !dueAt.isAtSameMomentAs(previous.dueAt!)) {
-        reminderAt = dueAt.add(
-          previous.reminderAt!.difference(previous.dueAt!),
-        );
+      if (previous != null) {
+        if (previous.isCompleted && !isCompleted && expectedCompleted != true) {
+          completionConflict = true;
+        }
+        if (previous.dueAt != null &&
+            dueAt != null &&
+            previous.reminderAt != null &&
+            reminderAt != null &&
+            reminderAt.isAtSameMomentAs(previous.reminderAt!) &&
+            !dueAt.isAtSameMomentAs(previous.dueAt!)) {
+          reminderAt = dueAt.add(
+            previous.reminderAt!.difference(previous.dueAt!),
+          );
+        }
       }
     }
     final savedId = await _repo.saveTask(
@@ -228,12 +236,19 @@ class TasksViewModel extends ChangeNotifier {
         updatedAt: Value(DateTime.now().toUtc()),
       ),
       subtasks: subtasks,
+      expectedUpdatedAt: expectedUpdatedAt,
+      expectedCompleted: expectedCompleted,
     );
 
     await _synchronize();
 
     try {
       await load();
+      if (completionConflict) {
+        synchronizationWarning =
+            'Task was completed elsewhere. Your edits were saved and completion was preserved.';
+        notifyListeners();
+      }
     } catch (_) {
       _loading = false;
       synchronizationWarning =

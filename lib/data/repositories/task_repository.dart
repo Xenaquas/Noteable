@@ -133,18 +133,38 @@ class TaskRepository {
       });
 
   /// Null edits leave children unchanged; an empty list explicitly deletes them.
-  Future<int> saveTask(TasksCompanion data, {List<SubtaskEdit>? subtasks}) =>
+  Future<int> saveTask(
+    TasksCompanion data, {
+    List<SubtaskEdit>? subtasks,
+    DateTime? expectedUpdatedAt,
+    bool? expectedCompleted,
+  }) =>
       WorkspaceAccess.run(
         () => _db.transaction(() async {
           final int id;
           if (data.id.present) {
             id = data.id.value;
-            if (await getTask(id) == null) {
+            final existing = await getTask(id);
+            if (existing == null) {
               throw StateError('Task no longer exists');
+            }
+            var effectiveData = data;
+            final attemptingToReopen =
+                data.isCompleted.present && !data.isCompleted.value;
+            final wasLoadedAsCompleted = expectedCompleted == true;
+            final isStaleCompletionOverwrite = existing.isCompleted &&
+                attemptingToReopen &&
+                !wasLoadedAsCompleted;
+
+            if (isStaleCompletionOverwrite) {
+              // Preserve newer completion: do not allow stale editor snapshot to clear completion
+              effectiveData = effectiveData.copyWith(
+                isCompleted: const Value(true),
+              );
             }
             await (_db.update(
               _db.tasks,
-            )..where((t) => t.id.equals(id))).write(data);
+            )..where((t) => t.id.equals(id))).write(effectiveData);
           } else {
             id = await _dao.insertTask(data);
           }
@@ -174,11 +194,15 @@ class TaskRepository {
       }
     }
     for (final row in rows) {
-      final status = row.id == keep?.id
-          ? kReminderScheduled
-          : kReminderCanceled;
-      if (row.status != status) {
-        await _db.remindersDao.markStatus(row.id, status);
+      if (row.id == keep?.id) {
+        if (row.status != kReminderScheduled) {
+          await _db.remindersDao.markStatus(row.id, kReminderScheduled);
+        }
+      } else {
+        // Fix P4-08: Only cancel active/scheduled reminders. Do not rewrite fired history to canceled.
+        if (row.status == kReminderScheduled) {
+          await _db.remindersDao.markStatus(row.id, kReminderCanceled);
+        }
       }
     }
     if (wanted && keep == null) {

@@ -60,6 +60,8 @@ class _EditorViewModel extends TasksViewModel {
     List<SubtaskEdit>? subtasks,
     bool isCompleted = false,
     int? sortIndex,
+    DateTime? expectedUpdatedAt,
+    bool? expectedCompleted,
   }) async {
     saves++;
     if (saveGate != null) await saveGate!.future;
@@ -77,6 +79,8 @@ class _EditorViewModel extends TasksViewModel {
         sortIndex: sortIndex == null ? const Value.absent() : Value(sortIndex),
       ),
       subtasks: subtasks,
+      expectedUpdatedAt: expectedUpdatedAt,
+      expectedCompleted: expectedCompleted,
     );
   }
 }
