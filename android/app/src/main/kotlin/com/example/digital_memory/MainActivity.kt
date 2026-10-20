@@ -4,6 +4,9 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.StatFs
+import android.system.Os
+import android.system.OsConstants
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -31,6 +34,30 @@ class MainActivity: FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "noteable/backup_io")
             .setMethodCallHandler { call, result ->
+                if (call.method == "syncDirectory" || call.method == "availableBytes") {
+                    backupWorker.execute {
+                    try {
+                        val directory = File(call.argument<String>("path") ?: throw IOException()).canonicalFile
+                        val root = File(applicationInfo.dataDir, "app_flutter").canonicalFile
+                        if (!directory.isDirectory || (directory != root && !directory.path.startsWith(root.path + File.separator))) { throw IOException() }
+                        if (call.method == "availableBytes") {
+                            val available = StatFs(directory.path).availableBytes
+                            runOnUiThread { result.success(available) }
+                        }
+                        else {
+                            val fd = Os.open(directory.path, OsConstants.O_RDONLY, 0)
+                            try {
+                                if (!OsConstants.S_ISDIR(Os.fstat(fd).st_mode)) { throw IOException() }
+                                Os.fsync(fd)
+                            } finally { Os.close(fd) }
+                            runOnUiThread { result.success(null) }
+                        }
+                    } catch (_: Exception) {
+                        runOnUiThread { result.error("durability_unavailable", "Workspace storage durability check failed.", null) }
+                    }
+                    }
+                    return@setMethodCallHandler
+                }
                 if (call.method != "saveEncryptedBackup") { result.notImplemented(); return@setMethodCallHandler }
                 if (pendingBackup != null) { result.error("busy", "A backup save is already active.", null); return@setMethodCallHandler }
                 try {

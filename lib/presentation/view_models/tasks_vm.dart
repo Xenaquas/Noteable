@@ -1,3 +1,4 @@
+import '../../core/services/workspace_access.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -79,7 +80,7 @@ class TasksViewModel extends ChangeNotifier {
     if (_focusSort == sort) return;
     _focusSort = sort;
     _prefs ??= await SharedPreferences.getInstance();
-    await _prefs!.setString(_focusSortKey, sort.name);
+    await WorkspaceAccess.run(() => _prefs!.setString(_focusSortKey, sort.name));
     notifyListeners();
   }
 

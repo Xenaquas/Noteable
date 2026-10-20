@@ -1,5 +1,11 @@
 # Digital Memory — Verification Record
 
+## 20 October 2026 — Phase 3 evidence
+
+The [Phase 3 execution report](reports/PHASE_03_BACKUP_RECOVERY_REPORT.md) and its [dated Markdown evidence](evidence/phase-3-2026-10-20/) record current results. Checkpoint 3.3 passed 66 host tests, zero-diagnostic analysis and the normal debug build. Subsequent focused checks passed 18 restore tests and 27 editor/cancellation/session/sharing/layout tests. Latest analysis after the recovery and responsiveness changes reports zero diagnostics. One full run was interrupted at a fake-frame/SQLite test-helper deadlock and is not counted as passing; the helper was corrected and its five affected tests then passed. Fresh full-suite and native A-to-B/process-death verification remain pending. No installation, reset or uninstall of the existing data-bearing emulator is authorized for this phase.
+
+The sections below preserve the **original 19 October review**. Its failed gate counts describe that historical checkout.
+
 > Review date: **19 October 2026 · Asia/Kolkata**. Commands ran in the project workspace. A failure is retained as a result, not relabeled as a pass.
 
 ## 1. Environment

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:animations/animations.dart';
@@ -27,6 +28,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
   static const double _hourHeight = 64;
   static const double _minBlockHeight = 44;
 
+  StreamSubscription<void>? _workspaceChanges;
   late DateTime _focusedDay;
   late DateTime _selectedDay;
   Map<DateTime, List<Schedule>> _weekSchedules = {};
@@ -48,7 +50,13 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     _focusedDay = DateTime.now();
     _selectedDay = _dayKey(_focusedDay);
     _loadWeek(_focusedDay);
+    _workspaceChanges=ref.read(noteRepoProvider).changes.listen((_) {
+      if(mounted) { _loadWeek(_focusedDay); }
+    });
   }
+
+  @override
+  void dispose() { _workspaceChanges?.cancel();super.dispose(); }
 
   Future<void> _loadWeek(DateTime day) async {
     setState(() => _loading = true);
@@ -206,11 +214,14 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
       return events;
     }
 
-    return Column(
-      children: [
+    return CustomScrollView(
+      slivers: [SliverToBoxAdapter(child:Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Row(
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            runSpacing: 8,
             children: [
               Text(
                 'Schedule',
@@ -218,7 +229,6 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                       fontWeight: FontWeight.w700,
                     ),
               ),
-              const Spacer(),
               SegmentedButton<_ScheduleViewMode>(
                 segments: const [
                   ButtonSegment(
@@ -311,6 +321,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
             firstDay: DateTime.utc(2020),
             lastDay: DateTime.utc(2030),
             calendarFormat: CalendarFormat.week,
+            daysOfWeekHeight: max(24, MediaQuery.textScalerOf(context).scale(14) + 8),
             availableGestures: _viewMode == _ScheduleViewMode.week
                 ? AvailableGestures.horizontalSwipe
                 : AvailableGestures.none,
@@ -402,7 +413,9 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
             ),
           ),
         ),
-        Expanded(
+      ])),
+        SliverFillRemaining(
+          hasScrollBody: true,
           child: PageTransitionSwitcher(
             duration: const Duration(milliseconds: 240),
             transitionBuilder: (child, animation, secondaryAnimation) {
@@ -1364,13 +1377,13 @@ class _CountChip extends StatelessWidget {
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
-          Text(
+          Flexible(child:Text(
             '$label $count',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: color,
                   fontWeight: FontWeight.w700,
                 ),
-          ),
+          )),
         ],
       ),
     );

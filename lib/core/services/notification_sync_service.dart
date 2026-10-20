@@ -7,6 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../data/local/databases/app_drift_database.dart';
 import '../../data/repositories/reminder_repository.dart';
 import '../../data/repositories/task_repository.dart';
+import 'workspace_access.dart';
 
 /// Bridges stored reminders with the notification plugin.
 class NotificationSyncService {
@@ -80,7 +81,7 @@ class NotificationSyncService {
   }
 
   /// Reschedule all pending reminders up to [untilUtc].
-  Future<void> reschedulePending(DateTime untilUtc) async {
+  Future<void> reschedulePending(DateTime untilUtc) => _whenWorkspaceReady(() async {
     if (_foregroundActive) return;
     final due = await _remindersRepo.dueUntilUtc(untilUtc);
     for (final r in due) {
@@ -89,17 +90,23 @@ class NotificationSyncService {
       await _remindersRepo.markStatus(r.id, kReminderScheduled);
       await _remindersRepo.setNotificationId(r.id, notifId.toString());
     }
-  }
+  });
 
-  Future<void> enterForeground() async {
+  Future<void> enterForeground() => _whenWorkspaceReady(() async {
     await init();
     if (_foregroundActive) return;
     _foregroundActive = true;
     await _cancelScheduledReminders();
     _startForegroundTimer();
-  }
+  });
 
   Future<void> enterBackground() async {
+    if (WorkspaceAccess.recoveryRequired.value) {
+      _foregroundActive = false;
+      _foregroundTimer?.cancel();
+      _foregroundTimer = null;
+      return;
+    }
     await init();
     if (!_foregroundActive) return;
     _foregroundActive = false;
@@ -143,7 +150,7 @@ class NotificationSyncService {
     _checkDueReminders();
   }
 
-  Future<void> _checkDueReminders() async {
+  Future<void> _checkDueReminders() => _whenWorkspaceReady(() async {
     final nowUtc = DateTime.now().toUtc();
     final due = await _remindersRepo.dueUntilUtc(nowUtc);
     for (final r in due) {
@@ -155,6 +162,15 @@ class NotificationSyncService {
           fireAt: r.fireAt,
         ),
       );
+    }
+  });
+
+  Future<void> _whenWorkspaceReady(Future<void> Function() command) async {
+    if (WorkspaceAccess.recoveryRequired.value) return;
+    try {
+      await command();
+    } on WorkspaceRecoveryRequired {
+      // Recovery can become blocked while a queued repository call is waiting.
     }
   }
 

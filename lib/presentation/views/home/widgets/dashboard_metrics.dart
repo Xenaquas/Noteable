@@ -191,13 +191,13 @@ class _DashboardMetricCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Text(
+                    Expanded(child: Text(
                       data.label,
                       style: theme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: colors.onSurface,
                       ),
-                    ),
+                    )),
                     if (data.onTap != null) ...[
                       const SizedBox(width: 4),
                       Icon(Icons.chevron_right,

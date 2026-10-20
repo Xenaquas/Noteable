@@ -4,6 +4,8 @@
 
 ## Start here
 
+**20 October 2026 update:** [Phase 3 execution and recovery report](reports/PHASE_03_BACKUP_RECOVERY_REPORT.md) is the current implementation ledger. [Backup format and recovery specification](architecture/BACKUP_FORMAT_SPEC.md) defines the new encrypted snapshot. [Phase 3 evidence](evidence/phase-3-2026-10-20/) distinguishes completed host checks from pending native/device gates. Earlier audit reports and screenshots remain historical evidence; no cloud copies are updated in this phase.
+
 | Read | What it answers |
 |---|---|
 | [Phase A privacy repair](PHASE_A_SECURITY_REVIEW.md) | Security changes, regression results, preservation incident and release gate after the original audit |

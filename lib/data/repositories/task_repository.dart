@@ -1,3 +1,4 @@
+import '../../core/services/workspace_access.dart';
 import 'package:drift/drift.dart';
 
 import '../local/databases/app_drift_database.dart';
@@ -42,10 +43,10 @@ class TaskRepository {
 
   Future<List<Task>> allTasks() => _dao.allTasks();
 
-  Future<Task?> getTask(int id) {
+  Future<Task?> getTask(int id) => WorkspaceAccess.run(() async {
     return (_db.select(_db.tasks)..where((t) => t.id.equals(id)))
         .getSingleOrNull();
-  }
+  });
 
   Future<void> reorderTasks(List<int> orderedIds) =>
       _dao.updateTasksOrder(orderedIds);

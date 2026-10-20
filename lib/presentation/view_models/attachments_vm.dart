@@ -1,3 +1,4 @@
+import '../../core/services/workspace_access.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -145,11 +146,11 @@ class AttachmentsViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> _persistPrefs() async {
+  Future<void> _persistPrefs() => WorkspaceAccess.run(() async {
     _prefs ??= await SharedPreferences.getInstance();
     await _prefs!.setString(_prefFilterKey, _filter.name);
     await _prefs!.setString(_prefSortKey, _sort.name);
-  }
+  });
 
   @override
   void dispose() {

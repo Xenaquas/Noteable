@@ -90,7 +90,12 @@ void main() {
       tester,
       () => find.byType(quill.QuillEditor).evaluate().isNotEmpty,
     );
-    if (id != null) await tester.runAsync(() => observed.listAttachments(id));
+    if (id != null) {
+      var ready = false;
+      observed.listAttachments(id).then((_) => ready = true);
+      // Drain fake frame microtasks as well as real SQLite completion events.
+      await pumpUntil(tester, () => ready);
+    }
     await tester.pump();
     return id ?? 0;
   }

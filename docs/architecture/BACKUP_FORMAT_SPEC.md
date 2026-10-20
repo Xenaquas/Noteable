@@ -25,7 +25,7 @@ The backup passphrase requires at least 12 Unicode code points and at most 1024 
 ```text
 {
   manifest: { format, formatVersion, appVersion, schemas, createdUtc,
-              entities, dataSha256, files, mediaBytes, scope },
+              entities, dataSha256, files, mediaBytes, preferenceCount, scope },
   data: { tables: { notes, attachments, tasks, task_subtasks, schedules,
                     reminders, task_labels, task_label_links }, preferences },
   media: { "media/<uuid>.<safe-extension>": "<base64 bytes>" }
@@ -38,7 +38,7 @@ The backup passphrase requires at least 12 Unicode code points and at most 1024 
 
 Exact row fields and types are defined in `WorkspaceSnapshot.schemas`, a strict allowlist. Notes preserve IDs, title/category, Quill document JSON, plain text, lock/pin/deletion flags and millisecond timestamps. Attachments preserve IDs, note IDs, type, display name, MIME, order and creation time; their path becomes a portable media key. Tasks, subtasks, schedules, reminders, labels and label links preserve all persisted supported fields, with UTC integer seconds for Drift timestamps. Device notification IDs are omitted and must be recreated locally. Missing references, duplicate IDs/links/label names, invalid flags/enums/dates and invalid rich documents are errors.
 
-Portable preferences: `theme_mode`, `locale`, `font_family`, `font_size_scale`, `canvas_color`, `text_color`, `highlight_color`, `home_sort`, `home_view_mode`. Values have explicit enum/type/range validation. PIN settings, secure-storage records, biometric state, session grants, auto-lock/device wake settings and device credentials are excluded.
+Portable preferences: `theme_mode`, `locale`, `font_family`, `font_size_scale`, `canvas_color`, `text_color`, `highlight_color`, `home_sort`, `home_view_mode`, `focus_sort`, `attachments_filter`, `attachments_sort`. Values have explicit enum/type/range validation. Font scale must be a double from 0.8 through 1.4, matching Settings; supported font families are Inter, Roboto, Open Sans, Lato, Montserrat, Poppins and Merriweather. PIN settings, secure-storage records, biometric state, session grants, auto-lock/device wake settings and device credentials are excluded. New exports include the exact `preferenceCount`; the importer also accepts the earlier v1 manifest without this additive field.
 
 ## Bounds and file safety
 
@@ -66,9 +66,31 @@ Android export uses the system document picker, requires non-null streams, close
 
 ## Restore activation and legacy compatibility
 
-Checkpoint 3.3 keeps restore unavailable. Checkpoint 3.4 must validate everything before mutation, remap IDs across both databases and media, stage changes, persist a durable journal, preserve verified pre-import database copies, recover interrupted operations before normal DB use, and verify final state. The two SQLite databases and filesystem are separate resources; no cross-database atomicity is claimed.
+`WorkspaceRestore` validates everything before mutation, assigns fresh IDs and filenames, and remaps every supported relationship. Clean mode requires both databases to have zero records; it never clears a workspace. Merge appends copies and retains existing data and display preferences. Identical name/color labels are reused with a skipped count; conflicting label names receive unique imported names. Allocation reserves current IDs, SQLite sequence values and existing dangling references, preventing accidental binding to unrelated records. Device notification handles are cleared for local reconciliation.
 
-Fresh-device private records must remain inaccessible until an authenticated target-device credential enrollment is established. Original PINs/keys are never imported. Legacy list/single-object notes-only ZIPs require a bounded, separately identified importer with explicit omissions; unknown or unsafe variants must fail. This compatibility path must not label a legacy archive a complete snapshot.
+Staging uses `restore-work/<operation UUID>/`, a marker, verified media and SQLite `VACUUM INTO` pre-import copies. Both copies pass integrity checks and size/SHA-256 verification. A separate operational SQLite journal, `noteable_restore_journal.db`, uses `synchronous=FULL` and records intent before activation. Android directory fsync and a free-storage preflight support durable publication. Journal states are `prepared`, `notes_written`, `productivity_written`, `media_published`, `committed`, `rolled_back`. The two SQLite databases and filesystem are separate resources; no cross-database atomicity is claimed.
+
+On failure, compensation checks all reserved-row and promoted-file ownership hashes before deleting only imported additions, restores portable preferences, and verifies pre-import counts. Recovery is idempotent across interruptions; retained pre-import copies support investigation if ownership or storage checks fail. It does not replace or reset databases. SQLite sequence counters may advance after rollback; semantic workspace contents are restored, not byte-identical database files. Startup recovery runs before normal providers and media cleanup. A failed recovery blocks repository reads/writes and hides cached UI until retry succeeds. A durable committed marker remains authoritative even if its acknowledgement fails. Cleanup after a verified commit is retryable and cannot turn a completed import into a false failure.
+
+Results distinguish completed, canceled, failed and recovery-required, with imported/updated/skipped/failed counts and explicit warnings. Canceling before commitment compensates any activated additions. It cannot report restore success. The Settings release switch remains disabled until the Android acceptance gate passes; service tests are not permission to claim a completed release gate.
+
+Fresh-device private records require a configured target PIN and a validated restore session before staging/activation, rechecked through final verification. Imported note IDs receive no read/attachment grants. Original PINs/keys are never imported. Legacy list/single-object notes-only ZIPs are bounded to 8 MiB and exactly one safe JSON member. Central/local metadata, compression type, inflated length and CRC must agree; an incremental output limit stops declared-size lies. Absolute/traversal paths, symlinks, encryption, multiple members, unsupported fields and invalid records fail before import. Legacy ZIPs explicitly omit rich text when absent, all media, productivity records and preferences, and never count as full snapshots. Zone-less legacy dates retain local-time interpretation with an explicit warning.
+
+```mermaid
+flowchart TD
+  A[Authenticate and validate complete input] --> B[Hold workspace access gate]
+  B --> C[Verified pre-import copies and staged media]
+  C --> D[Durable prepared journal]
+  D --> E[Commit notes then productivity then publish media]
+  E --> F[Apply preferences and verify rows files relationships]
+  F --> G[Durable committed marker]
+  G --> H[Refresh UI and retryable cleanup]
+  E -->|Failure or cancellation| I[Ownership-checked compensation]
+  I --> J{Pre-import state verified?}
+  J -->|Yes| K[Report failed or canceled]
+  J -->|No| L[Block workspace and retain recovery copies]
+  L --> M[Retry before normal startup]
+```
 
 ```mermaid
 flowchart TD

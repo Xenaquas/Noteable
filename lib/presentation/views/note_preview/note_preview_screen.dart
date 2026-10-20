@@ -10,7 +10,7 @@ import 'package:open_file/open_file.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:archive/archive_io.dart';
+import '../../../core/services/note_share_archive.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:video_player/video_player.dart';
@@ -256,10 +256,16 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
               title: const Text('Share with attachments (ZIP)'),
               onTap: () async {
                 Navigator.pop(ctx);
+                try {
                 final file = await _buildZip();
                 if (file != null && mounted && await _authorize(NoteOperation.share)) {
                   // ignore: deprecated_member_use
                   await Share.shareXFiles([XFile(file.path)], subject: _note!.title);
+                }
+                } catch (_) {
+                  if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Sharing failed. Check that all attachments are available.')));
+                  }
                 }
               },
             ),
@@ -309,28 +315,17 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
     if (_note == null) return null;
     final pdfFile = await _buildPdf();
     if (pdfFile == null) return null;
-    final archive = Archive();
-    archive.addFile(
-      ArchiveFile(
-        pdfFile.uri.pathSegments.last,
-        pdfFile.lengthSync(),
-        pdfFile.readAsBytesSync(),
-      ),
-    );
-
-    for (final a in _attachments) {
-      if (a.localPath.isEmpty || !File(a.localPath).existsSync()) continue;
-      final data = File(a.localPath).readAsBytesSync();
-      archive.addFile(ArchiveFile(a.name, data.length, data));
-    }
-
-    final bytes = ZipEncoder().encode(archive);
     final dir = await getTemporaryDirectory();
     if (!await _authorize(NoteOperation.share)) return null;
     final nameSafe =
         (_note!.title.isEmpty ? 'note' : _note!.title).replaceAll(RegExp(r'[^a-zA-Z0-9-_ ]'), '_');
-    final zipFile = File('${dir.path}/$nameSafe-${DateTime.now().millisecondsSinceEpoch}.zip')
-      ..writeAsBytesSync(bytes);
+    final zipFile = await NoteShareArchive.create(pdf:pdfFile,
+      attachments:[for (final a in _attachments) (path:a.localPath,name:a.name)],
+      destination:File('${dir.path}/$nameSafe-${DateTime.now().millisecondsSinceEpoch}.zip'));
+    if (!await _authorize(NoteOperation.share)) {
+      await zipFile.delete();
+      return null;
+    }
     return zipFile;
   }
 
@@ -607,16 +602,16 @@ class _PreviewShell extends StatelessWidget {
                   color: colors.onSurfaceVariant,
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 12),
               Icon(Icons.schedule, size: 16, color: colors.onSurfaceVariant),
               const SizedBox(width: 6),
-              Text(
+              Flexible(child: Text(
                 dateLabel,
                 style: textTheme.labelSmall?.copyWith(
                   color: colors.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
                 ),
-              ),
+              )),
             ],
           ),
           const SizedBox(height: 14),
@@ -1076,7 +1071,7 @@ class _PreviewSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
-    return Padding(
+    return SingleChildScrollView(child: Padding(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1108,6 +1103,6 @@ class _PreviewSkeleton extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 }

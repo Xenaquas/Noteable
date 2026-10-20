@@ -1,5 +1,22 @@
 # Digital Memory — Feature Status
 
+## 20 October 2026 implementation update
+
+The [Phase 3 report](reports/PHASE_03_BACKUP_RECOVERY_REPORT.md) supersedes the audit rows below for fixes with named evidence.
+
+| Feature | Current implementation | Verification limit |
+|---|---|---|
+| Rich-text autosave | Tracks loaded controllers, revisions, failures and pending navigation saves | Focused real-SQLite widget regressions pass; native gate tracked separately |
+| Durable media | Copies picker/legacy sources into verified owned storage before committing references | Source deletion, checksum and migration tests pass |
+| Delete Undo | Retains soft-deleted note identity, media and relationships | Repository regression tests pass; no silent purge |
+| Workspace backup | Versioned encrypted snapshot includes all eight tables, media and twelve allowlisted preferences | Explicit size limits; export fails on missing media |
+| Workspace restore | Validates, stages, maps IDs, compensates failures and recovers before normal startup | Settings release switch remains off pending Android acceptance |
+| Privacy | Existing centralized access policy plus distinct import authorization and target PIN enrollment | Imported IDs receive no automatic reading grants |
+| Responsiveness | Background Drift SQL, one File Manager filter/sort per build, bounded thumbnails, streamed ZIP sharing | Regression and bounded layout tests; physical performance still unverified |
+| MVP readiness | Not yet approved | Remaining task/reminder integrity and physical-device checks are tracked, not assumed complete |
+
+The following matrix is the **19 October historical audit baseline**.
+
 > **19 October 2026.** “Implemented” means code exists. “Verified” requires a named runtime check. No completion percentages are invented.
 
 ## 1. Status legend

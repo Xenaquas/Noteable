@@ -3,6 +3,7 @@ import '../entities/note_entity.dart';
 import '../../core/services/note_authorization.dart';
 
 abstract class NoteRepository {
+  void notifyWorkspaceChanged();
   Future<int> createEmptyNote({String category = 'Personal'});
   Future<bool> isNoteLocked(int id);
   Future<NoteEntity?> getNote(

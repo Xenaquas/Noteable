@@ -33,6 +33,9 @@ class WorkspaceSnapshot {
     'highlight_color',
     'home_sort',
     'home_view_mode',
+    'focus_sort',
+    'attachments_filter',
+    'attachments_sort',
   };
   static const schemas = <String, Map<String, String>>{
     'notes': {
@@ -148,6 +151,7 @@ class WorkspaceSnapshot {
         'dataSha256': await sha(utf8.encode(jsonEncode(data))),
         'files': files,
         'mediaBytes': mediaBytes,
+        'preferenceCount': preferences.length,
         'scope': scope,
       },
       'data': data,
@@ -162,7 +166,10 @@ class WorkspaceSnapshot {
       }
       final manifest = payload['manifest'] as Map<String, dynamic>;
       final schema = manifest['schemas'] as Map<String, dynamic>;
-      if (manifest['format'] != 'noteable.workspace' ||
+      if (!{10, 11}.contains(manifest.length) ||
+          (manifest.length == 11 && !manifest.containsKey('preferenceCount')) ||
+          manifest['mediaBytes'] is! int ||
+          manifest['format'] != 'noteable.workspace' ||
           manifest['formatVersion'] != 1 ||
           schema.length != 2 ||
           schema['notes'] != 2 ||
@@ -227,9 +234,16 @@ class WorkspaceSnapshot {
         scope: manifest['scope'] as String,
       );
       snapshot.validateRecords();
+      if (manifest.containsKey('preferenceCount') &&
+          (manifest['preferenceCount'] is! int ||
+              manifest['preferenceCount'] != snapshot.preferences.length)) {
+        throw const FormatException('Preference count mismatch.');
+      }
       final counts = manifest['entities'] as Map<String, dynamic>;
       if (counts.length != schemas.length ||
-          snapshot.counts.entries.any((e) => counts[e.key] != e.value) ||
+          snapshot.counts.entries.any(
+            (e) => counts[e.key] is! int || counts[e.key] != e.value,
+          ) ||
           total != manifest['mediaBytes']) {
         throw const FormatException('Snapshot count or byte total mismatch.');
       }
@@ -391,16 +405,39 @@ class WorkspaceSnapshot {
   static void validatePreferences(Map<String, dynamic> preferences) {
     for (final e in preferences.entries) {
       final valid = switch (e.key) {
+        'focus_sort' => ['priority', 'due', 'updated'].contains(e.value),
+        'attachments_filter' => [
+          'all',
+          'images',
+          'pdf',
+          'audio',
+          'video',
+          'other',
+        ].contains(e.value),
+        'attachments_sort' => [
+          'newest',
+          'oldest',
+          'nameAz',
+          'nameZa',
+        ].contains(e.value),
         'home_sort' => ['updated', 'created', 'title'].contains(e.value),
         'home_view_mode' => ['grid', 'list'].contains(e.value),
         'theme_mode' => e.value is int && [0, 1, 2].contains(e.value),
         'locale' => ['en', 'es', 'fr', 'de', 'zh', 'hi'].contains(e.value),
-        'font_family' => e.value is String && (e.value as String).length <= 100,
+        'font_family' => {
+          'Inter',
+          'Roboto',
+          'Open Sans',
+          'Lato',
+          'Montserrat',
+          'Poppins',
+          'Merriweather',
+        }.contains(e.value),
         'font_size_scale' =>
-          e.value is num &&
-              (e.value as num).isFinite &&
-              (e.value as num) >= 0.5 &&
-              (e.value as num) <= 3,
+          e.value is double &&
+              (e.value as double).isFinite &&
+              (e.value as double) >= 0.8 &&
+              (e.value as double) <= 1.4,
         'canvas_color' || 'text_color' || 'highlight_color' =>
           e.value is int &&
               (e.value as int) >= 0 &&

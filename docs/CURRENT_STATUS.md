@@ -1,5 +1,11 @@
 # Digital Memory — Current Status
 
+## 20 October 2026 — Phase 3 checkpoint
+
+**Development preview; full MVP/release approval remains pending.** See the [canonical Phase 3 report](reports/PHASE_03_BACKUP_RECOVERY_REPORT.md) for actual test outcomes and the [snapshot format](architecture/BACKUP_FORMAT_SPEC.md) for recovery guarantees and limits. Autosave, owned attachment persistence and identity-preserving Undo have focused committed fixes. Complete passphrase-encrypted snapshots and collision-safe, journaled restore are implemented; native clean-device/process-death verification is still a release gate. SQLite/media remain unencrypted at rest. Settings restore stays disabled until Android verification passes. Performance work moves Drift SQL off the UI isolate and reduces repeated File Manager work; layout coverage is explicitly bounded by recorded tests. No GitHub or cloud publication occurs.
+
+The following sections retain the **original audit baseline**, not the status of each subsequently repaired finding.
+
 > **Review baseline: 19 October 2026 · Asia/Kolkata**
 
 ## 1. Verdict

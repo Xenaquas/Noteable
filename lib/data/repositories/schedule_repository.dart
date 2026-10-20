@@ -1,3 +1,4 @@
+import '../../core/services/workspace_access.dart';
 import 'package:drift/drift.dart';
 
 import '../local/databases/app_drift_database.dart';
@@ -41,10 +42,10 @@ class ScheduleRepository {
   Future<List<Schedule>> betweenUtc(DateTime startUtc, DateTime endUtc) =>
       _dao.schedulesBetween(startUtc, endUtc);
 
-  Future<Schedule?> getSchedule(int id) {
+  Future<Schedule?> getSchedule(int id) => WorkspaceAccess.run(() async {
     return (_db.select(_db.schedules)..where((s) => s.id.equals(id)))
         .getSingleOrNull();
-  }
+  });
 
   Future<void> deleteSchedule(int id) => _dao.deleteSchedule(id);
 }

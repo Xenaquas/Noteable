@@ -1,3 +1,6 @@
+import 'package:file_picker/file_picker.dart';
+import '../../../core/services/workspace_restore.dart';
+import '../../view_models/tasks_vm.dart';
 import '../../../core/services/encrypted_backup_destination.dart';
 import 'dart:io';
 import 'dart:async';
@@ -271,7 +274,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     _ActionTile(
                       icon: Icons.info_outline,
                       title: 'App Version',
-                      trailing: const Text('1.4.0 (142)'),
+                      trailing: const Text('1.0.0 (1) · Phase 3 preview'),
                     ),
                     _ActionTile(
                       icon: Icons.system_update_alt_outlined,
@@ -342,7 +345,176 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _handleExportAll() => _exportEncrypted();
 
   Future<void> _handleRestore() async {
-    _showSnack('Workspace restore is unavailable until recovery verification passes.');
+    if (_backupBusy) {
+      return;
+    }
+    if (!ref.read(workspaceRestoreReleaseEnabledProvider)) {
+      _showSnack(
+        'Workspace restore is disabled until Android recovery verification passes.',
+      );
+      return;
+    }
+    setState(() => _backupBusy = true);
+    try {
+      final selected = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['nblbackup', 'zip'],
+      );
+      if (selected == null || selected.files.isEmpty) {
+        _showSnack('Restore canceled.');
+        return;
+      }
+      final path = selected.files.single.path;
+      if (path == null) {
+        _showSnack('This provider did not supply a readable backup file.');
+        return;
+      }
+      if (!mounted) {
+        return;
+      }
+      final lock = ref.read(lockServiceProvider);
+      if (ref.read(noteAuthorizationProvider).blocked &&
+          !await lock.configureAppProtection(context)) {
+        _showSnack('Restore canceled.');
+        return;
+      }
+      if (!mounted) {
+        return;
+      }
+      final file = File(path);
+      final input = await file.open();
+      final List<int> prefix;
+      try {
+        prefix = await input.read(2);
+      } finally {
+        await input.close();
+      }
+      String? password;
+      if (prefix.length != 2 || prefix[0] != 0x50 || prefix[1] != 0x4b) {
+        if (!mounted) {
+          return;
+        }
+        password = await _backupPassphrase(confirm: false);
+        if (password == null) {
+          _showSnack('Restore canceled.');
+          return;
+        }
+      }
+      final service = ref.read(workspaceRestoreProvider);
+      final inspection = await service.inspect(file, passphrase: password);
+      if (!mounted) {
+        return;
+      }
+      if (inspection.requiresProtection &&
+          !await lock.authorizeRestore(context)) {
+        _showSnack('Restore canceled. Private records were not activated.');
+        return;
+      }
+      if (!mounted) {
+        return;
+      }
+      final mode = await showDialog<RestoreMode>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Choose restore mode'),
+          content: Text(
+            '${inspection.legacy
+                ? 'Legacy notes-only archive. Media, productivity records and settings are absent.'
+                : inspection.scope == 'note'
+                ? 'Single note and its media only.'
+                : 'Complete encrypted workspace snapshot.'}\n\nClean restore requires an empty workspace. Merge adds copies and retains existing display settings. Existing records are never overwritten.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, RestoreMode.clean),
+              child: const Text('Clean workspace'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, RestoreMode.merge),
+              child: const Text('Merge'),
+            ),
+          ],
+        ),
+      );
+      if (mode == null || !mounted) {
+        _showSnack('Restore canceled.');
+        return;
+      }
+      final result = await _backupProgress(
+        (token, progress) => service.restore(
+          file,
+          passphrase: password,
+          mode: mode,
+          cancellation: token,
+          onProgress: progress,
+        ),
+      );
+      if (!mounted) {
+        return;
+      }
+      if (result.status == RestoreStatus.completed) {
+        ref.invalidate(appSettingsProvider);
+        await ref.read(tasksVmProvider).load();
+      }
+      if (!mounted) {
+        return;
+      }
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(switch (result.status) {
+            RestoreStatus.completed => 'Restore verified',
+            RestoreStatus.canceled => 'Restore canceled',
+            RestoreStatus.failed => 'Restore failed',
+            RestoreStatus.recoveryRequired => 'Recovery required',
+          }),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Imported: ${result.importedTotal} · Updated: ${result.updated.values.fold<int>(0, (a, b) => a + b)} · Skipped: ${result.skipped.values.fold<int>(0, (a, b) => a + b)} · Failed: ${result.failed.values.fold<int>(0, (a, b) => a + b)}',
+                ),
+                Text(
+                  'Media: ${result.mediaCount} files, ${result.mediaBytes} bytes',
+                ),
+                if (result.error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(result.error!),
+                  ),
+                for (final warning in result.warnings)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(warning),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } on FormatException catch (error) {
+      _showSnack(error.message);
+    } catch (_) {
+      _showSnack(
+        'Restore could not complete. No successful import was confirmed.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _backupBusy = false);
+      }
+    }
   }
 
   Future<void> _handleExportSingleNote() async {
@@ -389,6 +561,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final generation=authorization.generation;
     final navigator=Navigator.of(context,rootNavigator:true);
     final route=DialogRoute<String>(context:context,builder:(ctx)=>AlertDialog(
+      scrollable:true,
       title:Text(confirm?'Create backup passphrase':'Unlock backup'),
       content:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,children:[
         const Text('Use a separate passphrase of at least 12 characters. Keep it safe: it cannot be recovered with your app PIN.'),
@@ -415,13 +588,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         builder:(_,value,child)=>Column(mainAxisSize:MainAxisSize.min,children:[const LinearProgressIndicator(),const SizedBox(height:16),Text(value)])),
         actions:[TextButton(onPressed:(){token.cancel();status.value='Canceling safely';},child:const Text('Cancel'))])));
     unawaited(navigator.push(route));
-    try { return await operation(token,(value)=>status.value=value); }
+    try { return await operation(token,(value)=>status.value=switch(value){
+      'before validation' => 'Checking backup',
+      'before staging' || 'during media staging' => 'Preparing media',
+      'after validation' => 'Preparing import',
+      'during note writes' || 'between databases' => 'Restoring records',
+      'before media publication' => 'Restoring media',
+      'before verification' => 'Verifying restored data',
+      'after completion journal commit' || 'before completion-journal cleanup' => 'Finishing',
+      _ => value,
+    }); }
     finally { if(route.isActive) { navigator.removeRoute(route); } WidgetsBinding.instance.addPostFrameCallback((_)=>status.dispose()); }
   }
 
   Future<NoteEntity?> _pickNote(List<NoteEntity> notes) async {
     return showModalBottomSheet<NoteEntity>(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -452,7 +635,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
-                SizedBox(
+                Flexible(child: SizedBox(
                   height: height.clamp(220.0, 420.0).toDouble(),
                   child: ListView.separated(
                     itemCount: notes.length,
@@ -477,7 +660,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       );
                     },
                   ),
-                ),
+                )),
                 const SizedBox(height: 12),
               ],
             ),
@@ -791,7 +974,7 @@ class _ActionTile extends StatelessWidget {
             ),
             if (trailing != null) ...[
               const SizedBox(width: 10),
-              trailing!,
+              Flexible(child: trailing!),
             ],
             if (onTap != null)
               const Padding(

@@ -1,5 +1,13 @@
 # Digital Memory — Application Architecture
 
+## 20 October 2026 — current persistence changes
+
+The [Phase 3 report](reports/PHASE_03_BACKUP_RECOVERY_REPORT.md) and [backup/recovery specification](architecture/BACKUP_FORMAT_SPEC.md) define the current implementation. Riverpod/repository boundaries remain in place. Note writes and attachment references commit together after verified owned-media copying. Notes use a nondestructive v1→v2 migration adding soft deletion. Drift retains schema v3 and now executes native SQLite work in a background isolate. A workspace access gate coordinates repositories and portable preferences during snapshots/imports.
+
+Encrypted snapshots cover all eight supported tables and referenced media. Restore uses validated staging, fresh ID maps, independent database commits, verified pre-import copies and an operational SQLite journal. Startup recovery precedes normal providers and media cleanup; incomplete recovery blocks access and hides cached content. No cross-database transaction or local encryption-at-rest guarantee is claimed. The diagram in the format specification describes these boundaries without external diagram-tool changes.
+
+The architecture below is the **original audit baseline**.
+
 > **As implemented · 19 October 2026.** Architecture conclusions are based on source, not folder names alone.
 
 ## 1. Assessment

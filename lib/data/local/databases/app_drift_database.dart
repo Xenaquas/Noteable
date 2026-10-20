@@ -22,7 +22,7 @@ LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final dir = await getApplicationDocumentsDirectory();
     final file = File(p.join(dir.path, 'second_brain_drift.db'));
-    return NativeDatabase(file);
+    return NativeDatabase.createInBackground(file);
   });
 }
 
@@ -167,7 +167,7 @@ class TaskLabelLinks extends Table {
 class AppDriftDatabase extends _$AppDriftDatabase {
   AppDriftDatabase() : super(_openConnection());
   AppDriftDatabase.inDirectory(String directory)
-      : super(NativeDatabase(File(p.join(directory, 'second_brain_drift.db'))));
+      : super(NativeDatabase.createInBackground(File(p.join(directory, 'second_brain_drift.db'))));
 
   @override
   int get schemaVersion => 3;
@@ -203,18 +203,18 @@ class TasksDao extends DatabaseAccessor<AppDriftDatabase> with _$TasksDaoMixin {
   Future<int> upsertTask(TasksCompanion task) => WorkspaceAccess.run(() =>
       into(tasks).insertOnConflictUpdate(task));
 
-  Future<List<Task>> allTasks() {
+  Future<List<Task>> allTasks() => WorkspaceAccess.run(() async {
     return (select(tasks)..orderBy([(t) => OrderingTerm.asc(t.sortIndex)])).get();
-  }
+  });
 
-  Future<List<Task>> tasksForDay(DateTime dayUtc) {
+  Future<List<Task>> tasksForDay(DateTime dayUtc) => WorkspaceAccess.run(() async {
     final start = DateTime.utc(dayUtc.year, dayUtc.month, dayUtc.day);
     final end = start.add(const Duration(days: 1));
     return (select(tasks)
           ..where((t) => t.dueAt.isBiggerOrEqualValue(start) &
               t.dueAt.isSmallerThanValue(end)))
         .get();
-  }
+  });
 
   Future<void> toggleComplete(int id, bool value) => WorkspaceAccess.run(() async {
     await (update(tasks)..where((t) => t.id.equals(id))).write(
@@ -269,12 +269,12 @@ class TasksDao extends DatabaseAccessor<AppDriftDatabase> with _$TasksDaoMixin {
     );
   });
 
-  Future<List<TaskSubtask>> subtasksFor(int taskId) {
+  Future<List<TaskSubtask>> subtasksFor(int taskId) => WorkspaceAccess.run(() async {
     return (select(taskSubtasks)
           ..where((s) => s.taskId.equals(taskId))
           ..orderBy([(s) => OrderingTerm.asc(s.sortIndex)]))
         .get();
-  }
+  });
 }
 
 @DriftAccessor(tables: [Schedules])
@@ -288,13 +288,13 @@ class SchedulesDao extends DatabaseAccessor<AppDriftDatabase>
   Future<int> upsertSchedule(SchedulesCompanion data) => WorkspaceAccess.run(() =>
       into(schedules).insertOnConflictUpdate(data));
 
-  Future<List<Schedule>> schedulesBetween(DateTime startUtc, DateTime endUtc) {
+  Future<List<Schedule>> schedulesBetween(DateTime startUtc, DateTime endUtc) => WorkspaceAccess.run(() async {
     return (select(schedules)
           ..where((s) =>
               s.startAt.isSmallerOrEqualValue(endUtc) &
               s.endAt.isBiggerOrEqualValue(startUtc)))
         .get();
-  }
+  });
 
   Future<void> deleteSchedule(int id) => WorkspaceAccess.run(() async =>
       (delete(schedules)..where((s) => s.id.equals(id))).go());
@@ -326,23 +326,23 @@ class RemindersDao extends DatabaseAccessor<AppDriftDatabase>
     );
   });
 
-  Future<List<Reminder>> byOwner(String ownerType, int ownerId) {
+  Future<List<Reminder>> byOwner(String ownerType, int ownerId) => WorkspaceAccess.run(() async {
     return (select(reminders)
           ..where((r) =>
               r.ownerType.equals(ownerType) & r.ownerId.equals(ownerId)))
         .get();
-  }
+  });
 
   Future<void> deleteReminder(int id) => WorkspaceAccess.run(() async =>
       (delete(reminders)..where((r) => r.id.equals(id))).go());
 
-  Future<List<Reminder>> dueUntil(DateTime untilUtc) {
+  Future<List<Reminder>> dueUntil(DateTime untilUtc) => WorkspaceAccess.run(() async {
     return (select(reminders)
           ..where((r) =>
               r.status.equals(kReminderScheduled) &
               r.fireAt.isSmallerOrEqualValue(untilUtc)))
         .get();
-  }
+  });
 }
 
 @DriftAccessor(tables: [TaskLabels, TaskLabelLinks])
@@ -369,5 +369,5 @@ class TaskLabelsDao extends DatabaseAccessor<AppDriftDatabase>
         .go();
   });
 
-  Future<List<TaskLabel>> allLabels() => select(taskLabels).get();
+  Future<List<TaskLabel>> allLabels() => WorkspaceAccess.run(() => select(taskLabels).get());
 }

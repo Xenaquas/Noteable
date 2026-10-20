@@ -10,7 +10,7 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:archive/archive_io.dart';
+import '../../../core/services/note_share_archive.dart';
 // ignore: depend_on_referenced_packages
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
@@ -999,7 +999,14 @@ class _NotesPane extends ConsumerWidget {
                 title: const Text('Share note + attachments as ZIP'),
                 onTap: () async {
                   Navigator.pop(ctx);
-                  await _shareNoteAsZip(note, attachments, ref);
+                  try {
+                    await _shareNoteAsZip(note, attachments, ref);
+                  } catch (_) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text('Sharing failed. Check that all attachments are available.')));
+                    }
+                  }
                 },
               ),
             ],
@@ -1069,23 +1076,7 @@ class _NotesPane extends ConsumerWidget {
     List<AttachmentEntity> attachments,
     WidgetRef ref,
   ) async {
-    final archive = Archive();
     final pdfFile = await _buildNotePdf(note, ref);
-    archive.addFile(
-      ArchiveFile(
-        pdfFile.uri.pathSegments.last,
-        pdfFile.lengthSync(),
-        pdfFile.readAsBytesSync(),
-      ),
-    );
-
-    for (final a in attachments) {
-      if (a.localPath.isEmpty || !File(a.localPath).existsSync()) continue;
-      final data = File(a.localPath).readAsBytesSync();
-      archive.addFile(ArchiveFile(a.name, data.length, data));
-    }
-
-    final bytes = ZipEncoder().encode(archive);
     final dir = await getTemporaryDirectory();
     final nameSafe = (note.title.isEmpty ? 'note' : note.title).replaceAll(
       RegExp(r'[^a-zA-Z0-9-_ ]'),
@@ -1093,10 +1084,13 @@ class _NotesPane extends ConsumerWidget {
     );
     final zipPath =
         '${dir.path}/$nameSafe-${DateTime.now().millisecondsSinceEpoch}.zip';
-    final zipFile = File(zipPath)..writeAsBytesSync(bytes);
+    final zipFile = await NoteShareArchive.create(pdf: pdfFile,
+      attachments: [for (final a in attachments) (path:a.localPath,name:a.name)],
+      destination:File(zipPath));
 
     if (!ref.context.mounted || !await ref.read(lockServiceProvider).authorizeNote(
         context: ref.context, noteId: note.id!, operation: NoteOperation.share)) {
+      await zipFile.delete();
       return;
     }
     // ignore: deprecated_member_use
@@ -1446,8 +1440,10 @@ class _AllPaneState extends ConsumerState<_AllPane> {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 12,
+                      runSpacing: 8,
                       children: [
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1465,7 +1461,8 @@ class _AllPaneState extends ConsumerState<_AllPane> {
                             ),
                           ],
                         ),
-                        Row(
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             IconButton(
                               tooltip: 'Mark all done',
@@ -1882,7 +1879,7 @@ class _FocusEmpty extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
       child: Container(
-        height: 150,
+        constraints: const BoxConstraints(minHeight: 150),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: colors.surfaceContainerHighest,
@@ -1906,6 +1903,7 @@ class _FocusEmpty extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     'No focus tasks',

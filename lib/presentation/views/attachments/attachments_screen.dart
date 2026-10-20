@@ -15,6 +15,7 @@ class AttachmentsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final vm = ref.watch(attachmentsVmProvider);
+    final items = vm.items;
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -86,7 +87,7 @@ class AttachmentsScreen extends ConsumerWidget {
                   ),
                 ),
               )
-            else if (vm.items.isEmpty)
+            else if (items.isEmpty)
               const SliverFillRemaining(
                 hasScrollBody: false,
                 child: _AttachmentEmpty(),
@@ -97,7 +98,7 @@ class AttachmentsScreen extends ConsumerWidget {
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
-                      final attachment = vm.items[index];
+                      final attachment = items[index];
                       final note = vm.noteFor(attachment.noteId);
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -117,7 +118,7 @@ class AttachmentsScreen extends ConsumerWidget {
                         ),
                       );
                     },
-                    childCount: vm.items.length,
+                    childCount: items.length,
                   ),
                 ),
               ),
@@ -199,9 +200,10 @@ class _AttachmentTile extends StatelessWidget {
                   width: 56,
                   height: 56,
                   color: colors.surfaceContainerLow,
-                  child: isImage && file.existsSync()
+                  child: isImage
                       ? Image.file(
                           file,
+                          cacheWidth: (56 * MediaQuery.devicePixelRatioOf(context)).ceil(),
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => Icon(icon, color: colors.primary),
                         )

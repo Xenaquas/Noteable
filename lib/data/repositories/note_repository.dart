@@ -24,7 +24,7 @@ class NoteRepository implements domain.NoteRepository {
   );
 
   @override
-  Future<bool> isNoteLocked(int id) async {
+  Future<bool> isNoteLocked(int id) => WorkspaceAccess.run(() async {
     final rows = await (await _db.db).query(
       'notes',
       columns: ['is_locked'],
@@ -36,7 +36,7 @@ class NoteRepository implements domain.NoteRepository {
       throw StateError('Note not found');
     }
     return rows.single['is_locked'] == 1;
-  }
+  });
 
   Future<void> _require(int id, NoteOperation operation) async {
     final rows = await (await _db.db).query(
@@ -99,7 +99,7 @@ class NoteRepository implements domain.NoteRepository {
         );
 
   @override
-  Future<NoteEntity?> getNoteSummary(int id) async {
+  Future<NoteEntity?> getNoteSummary(int id) => WorkspaceAccess.run(() async {
     final rows = await (await _db.db).query(
       'notes',
       where: 'id = ? AND is_deleted = 0',
@@ -109,7 +109,7 @@ class NoteRepository implements domain.NoteRepository {
     return rows.isEmpty
         ? null
         : _summary(_noteFromModel(NoteModel.fromMap(rows.single)));
-  }
+  });
 
   final StreamController<void> _changeController = StreamController.broadcast();
 
@@ -121,6 +121,9 @@ class NoteRepository implements domain.NoteRepository {
       _changeController.add(null);
     }
   }
+
+  @override
+  void notifyWorkspaceChanged() => _emitChange();
 
   @override
   Future<int> createEmptyNote({String category = 'Personal'}) => insertNote(
@@ -141,7 +144,7 @@ class NoteRepository implements domain.NoteRepository {
   Future<NoteEntity?> getNote(
     int id, {
     NoteOperation operation = NoteOperation.read,
-  }) async {
+  }) => WorkspaceAccess.run(() async {
     final Database db = await _db.db;
     final rows = await db.query(
       'notes',
@@ -157,10 +160,10 @@ class NoteRepository implements domain.NoteRepository {
       _authorization.require(id, NoteOperation.read);
     }
     return _noteFromModel(NoteModel.fromMap(rows.first));
-  }
+  });
 
   @override
-  Future<List<NoteEntity>> listNotes({bool includeDeleted = false}) async {
+  Future<List<NoteEntity>> listNotes({bool includeDeleted = false}) => WorkspaceAccess.run(() async {
     final Database db = await _db.db;
     final rows = await db.query(
       'notes',
@@ -172,10 +175,10 @@ class NoteRepository implements domain.NoteRepository {
         .map(_noteFromModel)
         .map(_summary)
         .toList();
-  }
+  });
 
   @override
-  Future<List<NoteEntity>> searchNotes(String q) async {
+  Future<List<NoteEntity>> searchNotes(String q) => WorkspaceAccess.run(() async {
     final Database db = await _db.db;
     final query = '%$q%';
     final rows = await db.query(
@@ -186,7 +189,7 @@ class NoteRepository implements domain.NoteRepository {
       orderBy: 'updated_at DESC',
     );
     return rows.map(NoteModel.fromMap).map(_noteFromModel).toList();
-  }
+  });
 
   @override
   Future<int> upsert(NoteEntity note) => _store(note);
@@ -445,7 +448,7 @@ class NoteRepository implements domain.NoteRepository {
 
   // Attachments (Phase 1 reorderable)
   @override
-  Future<List<AttachmentEntity>> listAttachments(int noteId) async {
+  Future<List<AttachmentEntity>> listAttachments(int noteId) => WorkspaceAccess.run(() async {
     await _require(noteId, NoteOperation.attachment);
     final Database db = await _db.db;
     final rows = await db.query(
@@ -459,12 +462,12 @@ class NoteRepository implements domain.NoteRepository {
         .map(AttachmentModel.fromMap)
         .map((m) => _attachmentFromModel(m))
         .toList();
-  }
+  });
 
   @override
   Future<Map<int, List<AttachmentEntity>>> getAttachmentsForNotes(
     List<int> noteIds,
-  ) async {
+  ) => WorkspaceAccess.run(() async {
     if (noteIds.isEmpty) {
       return {};
     }
@@ -508,7 +511,7 @@ class NoteRepository implements domain.NoteRepository {
           !_authorization.allows(id, NoteOperation.attachment),
     );
     return result;
-  }
+  });
 
   @override
   Future<void> replaceAttachments({
@@ -573,7 +576,7 @@ class NoteRepository implements domain.NoteRepository {
   }
 
   @override
-  Future<List<AttachmentEntity>> listAllAttachments() async {
+  Future<List<AttachmentEntity>> listAllAttachments() => WorkspaceAccess.run(() async {
     final db = await _db.db;
     final rows = await db.rawQuery(
       'SELECT a.*, n.is_locked AS owner_locked FROM attachments a '
@@ -591,7 +594,7 @@ class NoteRepository implements domain.NoteRepository {
         .map(AttachmentModel.fromMap)
         .map((m) => _attachmentFromModel(m))
         .toList();
-  }
+  });
 
   NoteEntity _noteFromModel(NoteModel m) {
     return NoteEntity(

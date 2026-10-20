@@ -1,3 +1,4 @@
+import '../../core/services/workspace_access.dart';
 import 'package:drift/drift.dart';
 
 import '../local/databases/app_drift_database.dart';
@@ -37,7 +38,7 @@ class ReminderRepository {
     required DateTime startUtc,
     required DateTime endUtc,
     String? ownerType,
-  }) {
+  }) => WorkspaceAccess.run(() async {
     final query = _db.select(_db.reminders)
       ..where((r) =>
           r.status.equals(kReminderScheduled) &
@@ -47,7 +48,7 @@ class ReminderRepository {
       query.where((r) => r.ownerType.equals(ownerType));
     }
     return query.get();
-  }
+  });
 
   Future<List<Reminder>> forOwner({
     required String ownerType,

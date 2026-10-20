@@ -61,6 +61,9 @@ class LockService {
     } catch (_) { return false; }
   }
 
+  Future<bool> authorizeRestore(BuildContext context) =>
+      authorization.authorizeRestore(() => ensureProtection(context));
+
   /// Existing protected data without a PIN requires device authentication
   /// before enrollment. Setup is never a replacement for an existing PIN.
   Future<bool> ensureProtection(BuildContext context) async {

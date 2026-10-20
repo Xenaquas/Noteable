@@ -1,8 +1,16 @@
-# Digital Memory
+# Noteable / Digital Memory
 
 **A Flutter workspace for rich notes, tasks, attachments, and personal schedules.**
 
-Capture ideas, connect tasks to notes, and review commitments in a local calendar. Core data is stored on the device. The project is a **development prototype with known privacy and recovery defects**; read the review before relying on locks or backups.
+Capture ideas, connect tasks to notes, and review commitments in a local calendar. Core data is stored on the device. This is a **development preview, not an approved MVP release**. The [Phase 3 report](docs/reports/PHASE_03_BACKUP_RECOVERY_REPORT.md) records the current fixes, actual verification and remaining gates.
+
+## Phase 3 progress — 20 October 2026
+
+Autosave now tracks committed rich-text revisions. Attachments are copied into verified owned storage, and deletion Undo retains note identity and relationships. Complete encrypted workspace snapshots include notes, media, tasks/subtasks, schedules/reminders, labels/links and portable preferences. Restore validates input, maps IDs, stages changes and uses durable recovery records across the two databases and files. See the [format and recovery specification](docs/architecture/BACKUP_FORMAT_SPEC.md) for limits and compatibility. Settings restore stays disabled until Android verification passes.
+
+Responsiveness changes move Drift SQL into a background isolate, avoid repeated File Manager filtering and synchronous image checks, bound thumbnail decoding and stream ZIP sharing off the UI isolate. Core layout checks cover phone, landscape and tablet sizes with enlarged text. Physical-device performance and complete MVP functionality are not assumed from host tests.
+
+The current branch is `phase-3/recovery`; changes remain local. No GitHub push, Drive update or tldraw change is made. A device-preview APK and its exact verification/build details will be linked here after the build succeeds. Existing screenshots below show the original review build.
 
 ## Application review
 
@@ -10,6 +18,7 @@ The **19 October 2026** review includes all 65 Dart files, static analysis, the 
 
 | Report | Purpose |
 |---|---|
+| [Phase 3 recovery and responsiveness](docs/reports/PHASE_03_BACKUP_RECOVERY_REPORT.md) | Current implementation ledger, test evidence, APK identity and release gate |
 | [Phase A privacy repair](docs/PHASE_A_SECURITY_REVIEW.md) | Current privacy changes, test evidence, preservation incident and release gate |
 | [Documentation index](docs/INDEX.md) | Navigate the complete review |
 | [Current status](docs/CURRENT_STATUS.md) | Run outcome and release blockers |
@@ -32,7 +41,7 @@ The **19 October 2026** review includes all 65 Dart files, static analysis, the 
 |---|---|
 | <img src="docs/evidence/screenshots/09-note-preview.png" width="280" alt="Note preview with synthetic attachment"> | <img src="docs/evidence/screenshots/35-cold-start-persistence.png" width="280" alt="Dark dashboard after restart"> |
 
-These are current debug-build captures using synthetic review content. See [Workflow](docs/APP_WORKFLOW.md) for defects and evidence limits.
+These are historical debug-build captures from the 19 October audit using synthetic review content. See [Workflow](docs/APP_WORKFLOW.md) for defects and evidence limits.
 
 - Rich text notes with categories, reading/editing modes, autosave, pin and lock flags.
 - Local image, audio, video, PDF, and file attachment paths and viewers.
@@ -41,7 +50,7 @@ These are current debug-build captures using synthetic review content. See [Work
 - Material 3 themes, dynamic colors, font preferences, and partial localization.
 - Local notification integration and note JSON ZIP export.
 
-**Known limitations:** Phase A adds centralized privacy enforcement; its verification limits and an emulator data-loss incident are recorded in the [security report](docs/PHASE_A_SECURITY_REVIEW.md). Backups omit most app data and restore remains defective; task/subtask/reminder integrity needs fixes. SQLite/media are not encrypted at rest. Some settings and schedule entry points are placeholders. See the original [feature matrix](docs/FEATURE_STATUS.md) for the audit baseline.
+**Known limitations:** Phase A's verification limits and historical emulator data-loss incident remain recorded in the [security report](docs/PHASE_A_SECURITY_REVIEW.md). New backups are complete only within the documented size limits; unavailable source media prevents a complete export. Legacy ZIPs are notes-only. Native recovery gates and task/reminder integrity still determine release readiness. SQLite/media are not encrypted at rest. Some settings and schedule entry points are placeholders. See the [feature matrix](docs/FEATURE_STATUS.md) and current Phase 3 report.
 
 ## Run on Android
 
@@ -67,7 +76,7 @@ flutter analyze
 flutter test
 ```
 
-Review result: **29 analyzer issues — 6 warnings, 23 informational diagnostics**. The sole widget test fails because its bootstrap omits required dependencies. These gates are not passing.
+The original audit recorded 29 analyzer diagnostics and a failing test bootstrap. Subsequent work repaired the bootstrap and added permanent privacy/persistence/recovery regressions. Latest Phase 3 analysis reports zero diagnostics; fresh full-suite, Android and APK results are recorded in the [verification ledger](docs/VERIFICATION.md). Do not substitute the old audit counts for the current checkout or treat an unexecuted gate as passed.
 
 After intentional Drift schema edits, regenerate output:
 
