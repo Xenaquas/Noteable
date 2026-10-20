@@ -106,9 +106,7 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
           MaterialPageRoute(builder: (_) => TaskEditorScreen(task: task)),
         );
       } else {
-        navigator.push(
-          MaterialPageRoute(builder: (_) => const TasksScreen()),
-        );
+        navigator.push(MaterialPageRoute(builder: (_) => const TasksScreen()));
       }
       return;
     }
@@ -116,19 +114,13 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
       final note = await _findNote(tap.ownerId);
       if (note == null) return;
       navigator.push(
-        MaterialPageRoute(
-          builder: (_) => NotePreviewScreen(
-            noteId: note.id!,
-          ),
-        ),
+        MaterialPageRoute(builder: (_) => NotePreviewScreen(noteId: note.id!)),
       );
       return;
     }
     if (tap.ownerType == 'schedule') {
       navigator.push(
-        MaterialPageRoute(
-          builder: (_) => const HomeScreen(initialTabIndex: 3),
-        ),
+        MaterialPageRoute(builder: (_) => const HomeScreen(initialTabIndex: 3)),
       );
     }
   }
@@ -194,7 +186,9 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     if (alert.ownerType == 'task') {
       final task = _activeTask;
       if (task == null) return;
-      await ref.read(tasksVmProvider).saveTask(
+      await ref
+          .read(tasksVmProvider)
+          .saveTask(
             id: task.id,
             title: task.title,
             description: task.description,
@@ -202,7 +196,6 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
             reminderAt: snoozeAt,
             priority: task.priority,
             noteId: task.noteId,
-            subtasks: const [],
             isCompleted: task.isCompleted,
             sortIndex: task.sortIndex,
           );
@@ -219,7 +212,9 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     } else if (alert.ownerType == 'schedule') {
       final schedule = _activeSchedule;
       if (schedule == null) return;
-      await ref.read(scheduleRepoProvider).upsertSchedule(
+      await ref
+          .read(scheduleRepoProvider)
+          .upsertSchedule(
             id: schedule.id,
             title: schedule.title,
             description: schedule.description,
@@ -258,12 +253,16 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     required String title,
     required String body,
   }) async {
-    final reminderId = await ref.read(reminderRepoProvider).insert(
+    final reminderId = await ref
+        .read(reminderRepoProvider)
+        .insert(
           ownerType: ownerType,
           ownerId: ownerId,
           fireAtUtc: fireAt.toUtc(),
         );
-    await ref.read(notificationSyncServiceProvider).scheduleReminder(
+    await ref
+        .read(notificationSyncServiceProvider)
+        .scheduleReminder(
           Reminder(
             id: reminderId,
             ownerType: ownerType,
@@ -320,8 +319,10 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.notifications_active_outlined,
-                                color: colors.primary),
+                            Icon(
+                              Icons.notifications_active_outlined,
+                              color: colors.primary,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -377,15 +378,9 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     if (_activeAlert!.ownerType == 'task') {
       return Row(
         children: [
-          TextButton(
-            onPressed: _markDone,
-            child: const Text('Mark Done'),
-          ),
+          TextButton(onPressed: _markDone, child: const Text('Mark Done')),
           const SizedBox(width: 8),
-          TextButton(
-            onPressed: _snooze,
-            child: const Text('Snooze'),
-          ),
+          TextButton(onPressed: _snooze, child: const Text('Snooze')),
         ],
       );
     }
@@ -393,15 +388,9 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
         _activeAlert!.ownerType == 'schedule') {
       return Row(
         children: [
-          TextButton(
-            onPressed: _openFromBanner,
-            child: const Text('Open'),
-          ),
+          TextButton(onPressed: _openFromBanner, child: const Text('Open')),
           const SizedBox(width: 8),
-          TextButton(
-            onPressed: _snooze,
-            child: const Text('Snooze'),
-          ),
+          TextButton(onPressed: _snooze, child: const Text('Snooze')),
         ],
       );
     }
@@ -416,16 +405,12 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     if (alert.ownerType == 'note' && _activeNote?.id != null) {
       navigator.push(
         MaterialPageRoute(
-          builder: (_) => NotePreviewScreen(
-            noteId: _activeNote!.id!,
-          ),
+          builder: (_) => NotePreviewScreen(noteId: _activeNote!.id!),
         ),
       );
     } else if (alert.ownerType == 'schedule') {
       navigator.push(
-        MaterialPageRoute(
-          builder: (_) => const HomeScreen(initialTabIndex: 3),
-        ),
+        MaterialPageRoute(builder: (_) => const HomeScreen(initialTabIndex: 3)),
       );
     }
     _dismissBanner();

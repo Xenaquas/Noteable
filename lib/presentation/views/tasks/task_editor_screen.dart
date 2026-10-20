@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/local/databases/app_drift_database.dart';
 import '../../../domain/entities/note_entity.dart';
+import '../../../data/repositories/task_repository.dart';
 import '../../view_models/tasks_vm.dart';
 import '../../widgets/canvas_scaffold.dart';
 import '../note_preview/note_preview_screen.dart';
@@ -28,6 +29,10 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   NoteEntity? _linkedNote;
   bool _isCompleted = false;
   bool _showMore = false;
+  bool _hydrating = false;
+  bool _saving = false;
+  bool _loadFailed = false;
+  int? _savedId;
   final List<_SubtaskDraft> _subtasks = [];
 
   @override
@@ -42,6 +47,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
       _priority = t.priority;
       _noteId = t.noteId;
       _isCompleted = t.isCompleted;
+      _hydrating = true;
       _loadSubtasks(t.id);
       _loadLinkedNote();
     }
@@ -49,20 +55,27 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
 
   Future<void> _loadSubtasks(int taskId) async {
     final repo = ref.read(taskRepoProvider);
-    final list = await repo.subtasksFor(taskId);
-    if (mounted) {
-      setState(() {
-        _subtasks
-          ..clear()
-          ..addAll(
-            list.map(
-              (e) => _SubtaskDraft(
-                title: e.title,
-                completed: e.isCompleted,
+    try {
+      final list = await repo.subtasksFor(taskId);
+      if (mounted) {
+        setState(() {
+          _subtasks
+            ..clear()
+            ..addAll(
+              list.map(
+                (e) => _SubtaskDraft(
+                  id: e.id,
+                  title: e.title,
+                  completed: e.isCompleted,
+                ),
               ),
-            ),
-          );
-      });
+            );
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadFailed = true);
+    } finally {
+      if (mounted) setState(() => _hydrating = false);
     }
   }
 
@@ -86,7 +99,8 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.check),
-            onPressed: _save,
+            tooltip: 'Save task',
+            onPressed: _hydrating || _loadFailed || _saving ? null : _save,
           ),
         ],
       ),
@@ -97,6 +111,10 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (_loadFailed)
+                  const Text(
+                    'Subtasks could not load. Reopen this task before saving.',
+                  ),
                 TextField(
                   controller: _titleCtrl,
                   decoration: _pillInputDecoration(context, label: 'Title'),
@@ -118,48 +136,39 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                   minLines: 3,
                 ),
                 const SizedBox(height: 16),
-                Text(
-                  'Schedule',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
+                Text('Schedule', style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: 8),
-                Text(
-                  'Due date',
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
+                Text('Due date', style: Theme.of(context).textTheme.labelLarge),
                 const SizedBox(height: 6),
-                _actionChipRow(
-                  context,
-                  [
-                    _dateActionChip(
-                      context,
-                      label: 'Today',
-                      selected: _presetFor(_dueAt) == _DatePreset.today,
-                      onPressed: () => _setDuePreset(_DatePreset.today),
+                _actionChipRow(context, [
+                  _dateActionChip(
+                    context,
+                    label: 'Today',
+                    selected: _presetFor(_dueAt) == _DatePreset.today,
+                    onPressed: () => _setDuePreset(_DatePreset.today),
+                  ),
+                  _dateActionChip(
+                    context,
+                    label: 'Tomorrow',
+                    selected: _presetFor(_dueAt) == _DatePreset.tomorrow,
+                    onPressed: () => _setDuePreset(_DatePreset.tomorrow),
+                  ),
+                  _dateActionChip(
+                    context,
+                    label: 'Next Week',
+                    selected: _presetFor(_dueAt) == _DatePreset.nextWeek,
+                    onPressed: () => _setDuePreset(_DatePreset.nextWeek),
+                  ),
+                  _dateActionChip(
+                    context,
+                    label: _customChipLabel(
+                      _presetFor(_dueAt) == _DatePreset.custom ? _dueAt : null,
+                      includeTime: false,
                     ),
-                    _dateActionChip(
-                      context,
-                      label: 'Tomorrow',
-                      selected: _presetFor(_dueAt) == _DatePreset.tomorrow,
-                      onPressed: () => _setDuePreset(_DatePreset.tomorrow),
-                    ),
-                    _dateActionChip(
-                      context,
-                      label: 'Next Week',
-                      selected: _presetFor(_dueAt) == _DatePreset.nextWeek,
-                      onPressed: () => _setDuePreset(_DatePreset.nextWeek),
-                    ),
-                    _dateActionChip(
-                      context,
-                      label: _customChipLabel(
-                        _presetFor(_dueAt) == _DatePreset.custom ? _dueAt : null,
-                        includeTime: false,
-                      ),
-                      selected: _presetFor(_dueAt) == _DatePreset.custom,
-                      onPressed: _pickDueSheet,
-                    ),
-                  ],
-                ),
+                    selected: _presetFor(_dueAt) == _DatePreset.custom,
+                    onPressed: _pickDueSheet,
+                  ),
+                ]),
                 const SizedBox(height: 12),
                 InkWell(
                   borderRadius: BorderRadius.circular(12),
@@ -177,9 +186,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                         ),
                         const Spacer(),
                         Icon(
-                          _showMore
-                              ? Icons.expand_less
-                              : Icons.expand_more,
+                          _showMore ? Icons.expand_less : Icons.expand_more,
                           color: colors.onSurfaceVariant,
                         ),
                       ],
@@ -199,55 +206,48 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                               style: Theme.of(context).textTheme.labelLarge,
                             ),
                             const SizedBox(height: 6),
-                            _actionChipRow(
-                              context,
-                              [
-                                _dateActionChip(
-                                  context,
-                                  label: 'Today',
-                                  selected:
-                                      _presetFor(_reminderAt) ==
-                                          _DatePreset.today,
-                                  onPressed: () => _setReminderPreset(
-                                    _DatePreset.today,
-                                  ),
-                                ),
-                                _dateActionChip(
-                                  context,
-                                  label: 'Tomorrow',
-                                  selected:
-                                      _presetFor(_reminderAt) ==
-                                          _DatePreset.tomorrow,
-                                  onPressed: () => _setReminderPreset(
-                                    _DatePreset.tomorrow,
-                                  ),
-                                ),
-                                _dateActionChip(
-                                  context,
-                                  label: 'Next Week',
-                                  selected:
-                                      _presetFor(_reminderAt) ==
-                                          _DatePreset.nextWeek,
-                                  onPressed: () => _setReminderPreset(
-                                    _DatePreset.nextWeek,
-                                  ),
-                                ),
-                                _dateActionChip(
-                                  context,
-                                  label: _customChipLabel(
+                            _actionChipRow(context, [
+                              _dateActionChip(
+                                context,
+                                label: 'Today',
+                                selected:
                                     _presetFor(_reminderAt) ==
-                                            _DatePreset.custom
-                                        ? _reminderAt
-                                        : null,
-                                    includeTime: true,
-                                  ),
-                                  selected:
-                                      _presetFor(_reminderAt) ==
-                                          _DatePreset.custom,
-                                  onPressed: _pickReminderSheet,
+                                    _DatePreset.today,
+                                onPressed: () =>
+                                    _setReminderPreset(_DatePreset.today),
+                              ),
+                              _dateActionChip(
+                                context,
+                                label: 'Tomorrow',
+                                selected:
+                                    _presetFor(_reminderAt) ==
+                                    _DatePreset.tomorrow,
+                                onPressed: () =>
+                                    _setReminderPreset(_DatePreset.tomorrow),
+                              ),
+                              _dateActionChip(
+                                context,
+                                label: 'Next Week',
+                                selected:
+                                    _presetFor(_reminderAt) ==
+                                    _DatePreset.nextWeek,
+                                onPressed: () =>
+                                    _setReminderPreset(_DatePreset.nextWeek),
+                              ),
+                              _dateActionChip(
+                                context,
+                                label: _customChipLabel(
+                                  _presetFor(_reminderAt) == _DatePreset.custom
+                                      ? _reminderAt
+                                      : null,
+                                  includeTime: true,
                                 ),
-                              ],
-                            ),
+                                selected:
+                                    _presetFor(_reminderAt) ==
+                                    _DatePreset.custom,
+                                onPressed: _pickReminderSheet,
+                              ),
+                            ]),
                             const SizedBox(height: 16),
                             Text(
                               'Priority',
@@ -293,7 +293,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                               itemBuilder: (context, index) {
                                 final sub = _subtasks[index];
                                 return Dismissible(
-                                  key: ValueKey('sub-${sub.title}-$index'),
+                                  key: ObjectKey(sub.key),
                                   direction: DismissDirection.endToStart,
                                   background: Container(
                                     alignment: Alignment.centerRight,
@@ -317,15 +317,25 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                                     leading: Checkbox(
                                       value: sub.completed,
                                       onChanged: (v) => setState(
-                                        () => _subtasks[index] =
-                                            sub.copyWith(
+                                        () => _subtasks[index] = sub.copyWith(
                                           completed: v ?? false,
                                         ),
                                       ),
                                     ),
                                     title: Text(sub.title),
-                                    trailing:
-                                        const Icon(Icons.drag_handle),
+                                    onTap: () async {
+                                      final title = await _promptSubtask();
+                                      if (mounted &&
+                                          title != null &&
+                                          title.trim().isNotEmpty) {
+                                        setState(
+                                          () => _subtasks[index] = sub.copyWith(
+                                            title: title.trim(),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    trailing: const Icon(Icons.drag_handle),
                                   ),
                                 );
                               },
@@ -333,13 +343,10 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                             TextButton.icon(
                               onPressed: () async {
                                 final title = await _promptSubtask();
-                                if (title != null &&
-                                    title.trim().isNotEmpty) {
+                                if (title != null && title.trim().isNotEmpty) {
                                   setState(
                                     () => _subtasks.add(
-                                      _SubtaskDraft(
-                                        title: title.trim(),
-                                      ),
+                                      _SubtaskDraft(title: title.trim()),
                                     ),
                                   );
                                 }
@@ -366,7 +373,9 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
               TextButton.icon(
                 onPressed: () => setState(() => _isCompleted = !_isCompleted),
                 icon: Icon(
-                  _isCompleted ? Icons.check_circle : Icons.radio_button_unchecked,
+                  _isCompleted
+                      ? Icons.check_circle
+                      : Icons.radio_button_unchecked,
                 ),
                 label: Text(_isCompleted ? 'Mark undone' : 'Mark done'),
               ),
@@ -437,9 +446,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
             : () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => NotePreviewScreen(
-                      noteId: _noteId!,
-                    ),
+                    builder: (_) => NotePreviewScreen(noteId: _noteId!),
                   ),
                 );
               },
@@ -447,9 +454,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: colors.primary.withValues(alpha: 0.5),
-            ),
+            border: Border.all(color: colors.primary.withValues(alpha: 0.5)),
           ),
           child: Row(
             children: [
@@ -458,9 +463,9 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
               Expanded(
                 child: Text(
                   title,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -645,25 +650,48 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   }
 
   Future<void> _save() async {
+    if (_hydrating || _loadFailed || _saving) return;
     if (_titleCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Title required')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Title required')));
       return;
     }
-    await ref.read(tasksVmProvider).saveTask(
-          id: widget.task?.id,
-          title: _titleCtrl.text,
-          description: _descCtrl.text.isEmpty ? null : _descCtrl.text,
-          dueAt: _dueAt,
-          reminderAt: _reminderAt,
-          priority: _priority,
-          noteId: _noteId,
-          subtasks: _subtasks.map((s) => s.title).toList(),
-          isCompleted: _isCompleted,
-          sortIndex: widget.task?.sortIndex,
+    setState(() => _saving = true);
+    try {
+      _savedId = await ref
+          .read(tasksVmProvider)
+          .saveTask(
+            id: _savedId ?? widget.task?.id,
+            title: _titleCtrl.text,
+            description: _descCtrl.text.isEmpty ? null : _descCtrl.text,
+            dueAt: _dueAt,
+            reminderAt: _reminderAt,
+            priority: _priority,
+            noteId: _noteId,
+            subtasks: _subtasks
+                .map(
+                  (s) => SubtaskEdit(
+                    id: s.id,
+                    title: s.title,
+                    completed: s.completed,
+                  ),
+                )
+                .toList(),
+            isCompleted: _isCompleted,
+            sortIndex: widget.task?.sortIndex,
+          );
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Task could not be saved. Your edits are retained.'),
+          ),
         );
-    if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _pickDueSheet() async {
@@ -741,7 +769,10 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
           decoration: const InputDecoration(hintText: 'Subtask title'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text),
             child: const Text('Add'),
@@ -797,7 +828,9 @@ class _NotePickerSheetState extends ConsumerState<_NotePickerSheet> {
     final colors = Theme.of(context).colorScheme;
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: SizedBox(
           height: MediaQuery.of(context).size.height * 0.75,
           child: Column(
@@ -997,7 +1030,8 @@ class _DatePickerSheetState extends State<_DatePickerSheet> {
   }
 
   Widget _quickChip(String label, DateTime date) {
-    final selected = _selected != null &&
+    final selected =
+        _selected != null &&
         _selected!.year == date.year &&
         _selected!.month == date.month &&
         _selected!.day == date.day;

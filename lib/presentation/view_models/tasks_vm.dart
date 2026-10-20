@@ -2,6 +2,7 @@ import '../../core/services/workspace_access.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,14 +13,11 @@ import '../../data/repositories/task_repository.dart';
 import 'di.dart';
 
 enum TaskFilter { all, active, done, priority }
+
 enum FocusSort { priority, due, updated }
 
 class TasksViewModel extends ChangeNotifier {
-  TasksViewModel(
-    this._repo,
-    this._reminderRepo,
-    this._notificationSyncService,
-  );
+  TasksViewModel(this._repo, this._reminderRepo, this._notificationSyncService);
 
   final TaskRepository _repo;
   final ReminderRepository _reminderRepo;
@@ -53,8 +51,10 @@ class TasksViewModel extends ChangeNotifier {
     _prefs ??= await SharedPreferences.getInstance();
     final savedSort = _prefs!.getString(_focusSortKey);
     if (savedSort != null) {
-      _focusSort = FocusSort.values
-          .firstWhere((v) => v.name == savedSort, orElse: () => FocusSort.priority);
+      _focusSort = FocusSort.values.firstWhere(
+        (v) => v.name == savedSort,
+        orElse: () => FocusSort.priority,
+      );
     } else {
       _focusSort = FocusSort.priority;
     }
@@ -82,7 +82,9 @@ class TasksViewModel extends ChangeNotifier {
     if (_focusSort == sort) return;
     _focusSort = sort;
     _prefs ??= await SharedPreferences.getInstance();
-    await WorkspaceAccess.run(() => _prefs!.setString(_focusSortKey, sort.name));
+    await WorkspaceAccess.run(
+      () => _prefs!.setString(_focusSortKey, sort.name),
+    );
     notifyListeners();
   }
 
@@ -116,8 +118,7 @@ class TasksViewModel extends ChangeNotifier {
           final bRank = _dueRank(b.dueAt);
           if (aRank != bRank) return aRank.compareTo(bRank);
           if (a.dueAt != null && b.dueAt != null) {
-            final dueCompare =
-                a.dueAt!.toLocal().compareTo(b.dueAt!.toLocal());
+            final dueCompare = a.dueAt!.toLocal().compareTo(b.dueAt!.toLocal());
             if (dueCompare != 0) return dueCompare;
           }
           final pr = a.priority.compareTo(b.priority);
@@ -139,11 +140,7 @@ class TasksViewModel extends ChangeNotifier {
     final local = dueAt.toLocal();
     final today = DateTime.now();
     final todayDate = DateTime(today.year, today.month, today.day);
-    final target = DateTime(
-      local.year,
-      local.month,
-      local.day,
-    );
+    final target = DateTime(local.year, local.month, local.day);
     final diff = target.difference(todayDate).inDays;
     if (diff < 0) return 0; // overdue
     if (diff == 0) return 1; // today
@@ -194,20 +191,26 @@ class TasksViewModel extends ChangeNotifier {
     DateTime? reminderAt,
     int priority = kPriorityMedium,
     int? noteId,
-    List<String> subtasks = const [],
+    List<SubtaskEdit>? subtasks,
     bool isCompleted = false,
     int? sortIndex,
   }) async {
-    final savedId = await _repo.upsertTask(
-      id: id,
-      title: title.trim(),
-      description: description?.trim(),
-      isCompleted: isCompleted,
-      dueAtUtc: dueAt?.toUtc(),
-      reminderAtUtc: reminderAt?.toUtc(),
-      priority: priority,
-      noteId: noteId,
-      sortIndex: sortIndex ?? (id == null ? _tasks.length : 0),
+    final savedId = await _repo.saveTask(
+      TasksCompanion(
+        id: id == null ? const Value.absent() : Value(id),
+        title: Value(title.trim()),
+        description: Value(description?.trim()),
+        isCompleted: Value(isCompleted),
+        dueAt: Value(dueAt?.toUtc()),
+        reminderAt: Value(reminderAt?.toUtc()),
+        priority: Value(priority),
+        noteId: Value(noteId),
+        sortIndex: sortIndex == null && id != null
+            ? const Value.absent()
+            : Value(sortIndex ?? _tasks.length),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+      subtasks: subtasks,
     );
 
     // Manage reminders
@@ -235,10 +238,6 @@ class TasksViewModel extends ChangeNotifier {
             ? ReminderTone.critical
             : ReminderTone.standard,
       );
-    }
-
-    if (subtasks.isNotEmpty) {
-      await _repo.replaceSubtasks(savedId, subtasks);
     }
 
     await load();
@@ -269,7 +268,10 @@ class TasksViewModel extends ChangeNotifier {
   }
 
   Future<void> _cancelReminders(int taskId) async {
-    final reminders = await _reminderRepo.forOwner(ownerType: 'task', ownerId: taskId);
+    final reminders = await _reminderRepo.forOwner(
+      ownerType: 'task',
+      ownerId: taskId,
+    );
     for (final r in reminders) {
       final idInt = int.tryParse(r.notificationId ?? '') ?? r.id;
       await _notificationSyncService.cancelReminder(idInt);
