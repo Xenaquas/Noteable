@@ -68,10 +68,10 @@ void main() {
       await tester.pumpWidget(buildSettingsApp());
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(find.text('Export Backup Archive'), 200);
-      expect(find.text('Export Backup Archive'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Encrypted Workspace Backup'), 200);
+      expect(find.text('Encrypted Workspace Backup'), findsOneWidget);
       expect(find.text('Export Single Note'), findsOneWidget);
-      expect(find.text('Restore Backup Archive'), findsOneWidget);
+      expect(find.text('Restore from File'), findsOneWidget);
       expect(find.text('Local Storage'), findsOneWidget);
 
       // Misleading "Auto Backup: Unavailable" is replaced

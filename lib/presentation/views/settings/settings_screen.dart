@@ -260,20 +260,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   children: [
                     _ActionTile(
                       icon: Icons.file_upload_outlined,
-                      title: 'Export Backup Archive',
-                      subtitle: 'Encrypted backup of notes, media, tasks, schedules and settings',
+                      title: 'Encrypted Workspace Backup',
+                      subtitle: 'Notes, media, tasks, schedules and settings',
                       onTap: _backupBusy ? null : () => _handleExportAll(),
                     ),
                     _ActionTile(
                       icon: Icons.note_alt_outlined,
                       title: 'Export Single Note',
-                      subtitle: 'Export one note as plain text or JSON',
                       onTap: _backupBusy ? null : () => _handleExportSingleNote(),
                     ),
                     _ActionTile(
                       icon: Icons.file_download_outlined,
-                      title: 'Restore Backup Archive',
-                      subtitle: 'Restore workspace from an encrypted backup archive',
+                      title: 'Restore from File',
                       onTap: _backupBusy ? null : () => _handleRestore(),
                     ),
                     const _ActionTile(
