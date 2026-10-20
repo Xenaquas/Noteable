@@ -53,6 +53,7 @@ dependencies:
   path_provider: ^2.1.5 
   path: ^1.9.1
   shared_preferences: ^2.5.3
+  package_info_plus: ^9.0.0
   
   # Rich Text Editor
   quill_delta: 3.0.0-nullsafety.2

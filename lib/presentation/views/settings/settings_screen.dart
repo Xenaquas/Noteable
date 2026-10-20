@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../../../core/services/workspace_restore.dart';
 import '../../view_models/tasks_vm.dart';
 import '../../../core/services/encrypted_backup_destination.dart';
@@ -41,8 +42,27 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  String _voice = 'Ryan (US)';
+  String _versionString = '1.0.0+1';
   bool _backupBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAppInfo();
+  }
+
+  Future<void> _loadAppInfo() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (mounted) {
+        setState(() {
+          _versionString = '${info.version}+${info.buildNumber}';
+        });
+      }
+    } catch (_) {
+      // Retain fallback version string in testing/unsupported environments
+    }
+  }
 
   void _showNotificationChannelsSheet(BuildContext context) {
     showModalBottomSheet<void>(
@@ -186,12 +206,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                       onTap: () => _showThemeSheet(context, vm, settings),
                     ),
-                    _ActionTile(
-                      icon: Icons.record_voice_over_outlined,
-                      title: 'Voice',
-                      trailing: Text(_voice),
-                      onTap: () => _showVoiceSheet(context),
-                    ),
+
                     _ActionTile(
                       icon: Icons.font_download_outlined,
                       title: 'Font Family',
@@ -245,25 +260,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   children: [
                     _ActionTile(
                       icon: Icons.file_upload_outlined,
-                      title: 'Encrypted Workspace Backup',
-                      subtitle: 'Notes, media, tasks, schedules and settings',
+                      title: 'Export Backup Archive',
+                      subtitle: 'Encrypted backup of notes, media, tasks, schedules and settings',
                       onTap: _backupBusy ? null : () => _handleExportAll(),
                     ),
                     _ActionTile(
                       icon: Icons.note_alt_outlined,
                       title: 'Export Single Note',
+                      subtitle: 'Export one note as plain text or JSON',
                       onTap: _backupBusy ? null : () => _handleExportSingleNote(),
                     ),
                     _ActionTile(
                       icon: Icons.file_download_outlined,
-                      title: 'Restore from File',
+                      title: 'Restore Backup Archive',
+                      subtitle: 'Restore workspace from an encrypted backup archive',
                       onTap: _backupBusy ? null : () => _handleRestore(),
                     ),
-                    _ActionTile(
-                      icon: Icons.backup_outlined,
-                      title: 'Auto Backup',
-                      trailing: const Text('Unavailable'),
-                      onTap: () => _showSnack('Automatic backups are unavailable. Create encrypted backups manually.'),
+                    const _ActionTile(
+                      icon: Icons.shield_outlined,
+                      title: 'Local Storage',
+                      subtitle: 'All data is stored strictly on device. Backups are created on demand.',
                     ),
                   ],
                 ),
@@ -274,23 +290,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     _ActionTile(
                       icon: Icons.info_outline,
                       title: 'App Version',
-                      trailing: const Text('1.0.0 (1) · Phase 3 preview'),
+                      trailing: Text(_versionString),
                     ),
-                    _ActionTile(
-                      icon: Icons.system_update_alt_outlined,
-                      title: 'Check for Updates',
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _showSnack('You are up to date'),
-                    ),
-                    _ActionTile(
-                      icon: Icons.star_rate_outlined,
-                      title: 'Rate on Play Store',
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _showSnack('Opening store soon'),
-                    ),
-                    _ActionTile(
+                    const _ActionTile(
                       icon: Icons.favorite_outline,
-                      title: 'Made with ?? in Flutter',
+                      title: 'Digital Memory',
+                      subtitle: 'Offline-first notes, tasks & schedule',
                     ),
                     _ActionTile(
                       icon: Icons.article_outlined,
@@ -299,21 +304,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onTap: () => showLicensePage(context: context),
                     ),
                   ],
-                ),
-                const SizedBox(height: 20),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.error,
-                    foregroundColor:
-                        Theme.of(context).colorScheme.onErrorContainer,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  onPressed: () => _showSnack('Logged out'),
-                  icon: const Icon(Icons.logout),
-                  label: const Text('Log Out'),
                 ),
                 const SizedBox(height: 24),
               ],
@@ -715,25 +705,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (selected != null) vm.setThemeMode(selected);
   }
 
-  Future<void> _showVoiceSheet(BuildContext context) async {
-    final voices = ['Ryan (US)', 'Ava (UK)', 'Mira (IN)', 'Alex (System)'];
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => _RadioSheet<String>(
-        title: 'Voice',
-        options: voices,
-        selected: _voice,
-        labelBuilder: (s) => s,
-      ),
-    );
-    if (selected != null) {
-      setState(() => _voice = selected);
-      _showSnack('Voice set to $selected');
-    }
-  }
+
 
   Future<void> _showFontFamilySheet(
     BuildContext context,
