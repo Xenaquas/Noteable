@@ -39,6 +39,7 @@ class SearchViewModel extends ChangeNotifier {
   SearchFilter filter = SearchFilter.all;
 
   Timer? _debounce;
+  int _generation = 0;
 
   void setFilter(SearchFilter f) {
     if (filter == f) return;
@@ -47,11 +48,26 @@ class SearchViewModel extends ChangeNotifier {
   }
 
   void onQueryChanged(String v) {
+    if (query == v) return;
     query = v;
     _debounce?.cancel();
+    if (v.trim().isEmpty) {
+      clear();
+      return;
+    }
+    notifyListeners();
     _debounce = Timer(const Duration(milliseconds: 320), () async {
       await searchNow();
     });
+  }
+
+  void clear() {
+    _debounce?.cancel();
+    _generation++;
+    query = '';
+    results = [];
+    loading = false;
+    notifyListeners();
   }
 
   List<SearchResultItem> get filtered {
@@ -66,41 +82,59 @@ class SearchViewModel extends ChangeNotifier {
   }
 
   Future<void> searchNow() async {
+    final currentGen = ++_generation;
     loading = true;
     notifyListeners();
 
     final q = query.trim();
     if (q.isEmpty) {
-      results = [];
-      loading = false;
-      notifyListeners();
+      if (currentGen == _generation) {
+        results = [];
+        loading = false;
+        notifyListeners();
+      }
       return;
     }
 
-    final notesFuture = _noteRepo.searchNotes(q);
-    final tasksFuture = _taskRepo.allTasks();
+    try {
+      final notesFuture = _noteRepo.searchNotes(q);
+      final tasksFuture = _taskRepo.allTasks();
 
-    final notes = (await notesFuture).where((n) => !n.isLocked).toList();
-    final tasks = (await tasksFuture)
-        .where((t) =>
-            t.title.toLowerCase().contains(q.toLowerCase()) ||
-            (t.description ?? '').toLowerCase().contains(q.toLowerCase()))
-        .toList();
+      final notesRaw = await notesFuture;
+      final tasksRaw = await tasksFuture;
 
-    final combined = <SearchResultItem>[
-      ...notes.map(SearchResultItem.note),
-      ...tasks.map(SearchResultItem.task),
-    ];
+      if (currentGen != _generation) {
+        // Discard stale out-of-order response
+        return;
+      }
 
-    combined.sort((a, b) {
-      final aTime = a.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      final bTime = b.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      return bTime.compareTo(aTime);
-    });
+      final notes = notesRaw.where((n) => !n.isLocked).toList();
+      final tasks = tasksRaw
+          .where((t) =>
+              t.title.toLowerCase().contains(q.toLowerCase()) ||
+              (t.description ?? '').toLowerCase().contains(q.toLowerCase()))
+          .toList();
 
-    results = combined;
-    loading = false;
-    notifyListeners();
+      final combined = <SearchResultItem>[
+        ...notes.map(SearchResultItem.note),
+        ...tasks.map(SearchResultItem.task),
+      ];
+
+      combined.sort((a, b) {
+        final aTime = a.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bTime = b.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        return bTime.compareTo(aTime);
+      });
+
+      results = combined;
+      loading = false;
+      notifyListeners();
+    } catch (_) {
+      if (currentGen == _generation) {
+        loading = false;
+        notifyListeners();
+      }
+    }
   }
 
   @override

@@ -15,75 +15,121 @@ final searchVmProvider = ChangeNotifierProvider<SearchViewModel>((ref) {
   );
 });
 
-class SearchScreen extends ConsumerWidget {
+class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SearchScreen> createState() => _SearchScreenState();
+}
+
+class _SearchScreenState extends ConsumerState<SearchScreen> {
+  late final TextEditingController _controller;
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    final initialQuery = ref.read(searchVmProvider).query;
+    _controller = TextEditingController(text: initialQuery);
+    _focusNode = FocusNode();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final vm = ref.watch(searchVmProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: TextField(
-            autofocus: true,
-            decoration: InputDecoration(
-              hintText: 'Search notes and tasks...',
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
+    ref.listen<SearchViewModel>(searchVmProvider, (previous, next) {
+      if (next.query.isEmpty && _controller.text.isNotEmpty) {
+        _controller.clear();
+      }
+    });
+
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          ref.read(searchVmProvider).clear();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          titleSpacing: 0,
+          leading: IconButton(
+            tooltip: 'Back',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () {
+              ref.read(searchVmProvider).clear();
+              Navigator.of(context).pop();
+            },
+          ),
+          title: Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: TextField(
+              controller: _controller,
+              focusNode: _focusNode,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: 'Search notes and tasks...',
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                contentPadding:
+                    const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+                suffixIcon: vm.query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.close),
+                        onPressed: () {
+                          _controller.clear();
+                          ref.read(searchVmProvider).clear();
+                        },
+                      ),
               ),
-              suffixIcon: vm.query.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => ref.read(searchVmProvider).onQueryChanged(''),
-                    ),
+              onChanged: (text) => ref.read(searchVmProvider).onQueryChanged(text),
             ),
-            onChanged: vm.onQueryChanged,
           ),
         ),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _filterChip(context, ref, SearchFilter.all, 'All'),
-                _filterChip(context, ref, SearchFilter.notes, 'Notes'),
-                _filterChip(context, ref, SearchFilter.tasks, 'Tasks'),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: vm.loading
-                  ? const _SearchSkeleton()
-                  : vm.filtered.isEmpty && vm.query.trim().isNotEmpty
-                      ? const _EmptyState()
-                      : ListView.separated(
-                          itemCount: vm.filtered.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 8),
-                          itemBuilder: (_, i) {
-                            final item = vm.filtered[i];
-                            return _SearchTile(item: item);
-                          },
-                        ),
-            ),
-          ],
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _filterChip(context, SearchFilter.all, 'All'),
+                  _filterChip(context, SearchFilter.notes, 'Notes'),
+                  _filterChip(context, SearchFilter.tasks, 'Tasks'),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: vm.loading
+                    ? const _SearchSkeleton()
+                    : vm.filtered.isEmpty && vm.query.trim().isNotEmpty
+                        ? const _EmptyState()
+                        : ListView.separated(
+                            itemCount: vm.filtered.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 8),
+                            itemBuilder: (_, i) {
+                              final item = vm.filtered[i];
+                              return _SearchTile(item: item);
+                            },
+                          ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -91,7 +137,6 @@ class SearchScreen extends ConsumerWidget {
 
   Widget _filterChip(
     BuildContext context,
-    WidgetRef ref,
     SearchFilter value,
     String label,
   ) {
