@@ -49,10 +49,10 @@ final reminderRepoProvider = Provider<ReminderRepository>((ref) {
 
 final notificationSyncServiceProvider =
     Provider<NotificationSyncService>((ref) {
-  return NotificationSyncService(
-    ref.read(reminderRepoProvider),
-    ref.read(taskRepoProvider),
-  );
+  final service = NotificationSyncService(
+    ref.read(reminderRepoProvider),ref.read(taskRepoProvider));
+  ref.onDispose(service.dispose);
+  return service;
 });
 
 final lockServiceProvider = Provider<LockService>((ref) {

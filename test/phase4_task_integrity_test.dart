@@ -1,8 +1,23 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:digital_memory/core/services/notification_sync_service.dart';
+import 'package:digital_memory/presentation/view_models/tasks_vm.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:digital_memory/data/repositories/task_repository.dart';
 import 'package:digital_memory/data/local/databases/app_drift_database.dart';
 import 'support/phase1_fixtures.dart';
+
+class _RefreshFailureRepo extends TaskRepository {
+  _RefreshFailureRepo(super.db);
+  @override
+  Future<List<Task>> allTasks() =>
+      Future.error(StateError('injected refresh error'));
+}
+
+class _QuietSync extends NotificationSyncService {
+  _QuietSync(super.reminders, super.tasks);
+  @override
+  Future<void> reschedulePending(DateTime untilUtc) async {}
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -130,32 +145,112 @@ void main() {
     );
     expect((await f.tasks.subtasksFor(id)).single.id, a.id);
   });
-  test('future-only reopen, changed/removed reminder and task deletion have durable intent', () async {
-    final at=DateTime.now().toUtc().add(const Duration(days:10));
-    final id=await f.addTask(reminderAt:at,subtasks:['A']);
-    final original=(await f.reminders.forOwner(ownerType:'task',ownerId:id)).single;
-    await f.tasks.toggleComplete(id,true);
-    expect((await f.reminders.forOwner(ownerType:'task',ownerId:id)).single.status,kReminderCanceled);
-    await f.tasks.toggleComplete(id,false);
-    expect((await f.reminders.forOwner(ownerType:'task',ownerId:id)).single.id,original.id);
-    expect((await f.reminders.forOwner(ownerType:'task',ownerId:id)).single.status,kReminderScheduled);
-    await f.tasks.saveTask(TasksCompanion(id:Value(id),reminderAt:Value(at.add(const Duration(days:1)))));
-    var rows=await f.reminders.forOwner(ownerType:'task',ownerId:id);
-    expect(rows.where((r)=>r.status==kReminderScheduled).length,1);
-    expect(rows.firstWhere((r)=>r.id==original.id).status,kReminderCanceled);
-    await f.tasks.saveTask(TasksCompanion(id:Value(id),reminderAt:const Value(null)));
-    rows=await f.reminders.forOwner(ownerType:'task',ownerId:id);
-    expect(rows.every((r)=>r.status==kReminderCanceled),isTrue);
-    await f.tasks.deleteTask(id);
-    expect(await f.tasks.getTask(id),isNull);
-    expect(await f.tasks.subtasksFor(id),isEmpty);
-    expect(await f.reminders.forOwner(ownerType:'task',ownerId:id),isEmpty);
-  });
+  test(
+    'future-only reopen, changed/removed reminder and task deletion have durable intent',
+    () async {
+      final at = DateTime.now().toUtc().add(const Duration(days: 10));
+      final id = await f.addTask(reminderAt: at, subtasks: ['A']);
+      final original = (await f.reminders.forOwner(
+        ownerType: 'task',
+        ownerId: id,
+      )).single;
+      await f.tasks.toggleComplete(id, true);
+      expect(
+        (await f.reminders.forOwner(
+          ownerType: 'task',
+          ownerId: id,
+        )).single.status,
+        kReminderCanceled,
+      );
+      await f.tasks.toggleComplete(id, false);
+      expect(
+        (await f.reminders.forOwner(ownerType: 'task', ownerId: id)).single.id,
+        original.id,
+      );
+      expect(
+        (await f.reminders.forOwner(
+          ownerType: 'task',
+          ownerId: id,
+        )).single.status,
+        kReminderScheduled,
+      );
+      await f.tasks.saveTask(
+        TasksCompanion(
+          id: Value(id),
+          reminderAt: Value(at.add(const Duration(days: 1))),
+        ),
+      );
+      var rows = await f.reminders.forOwner(ownerType: 'task', ownerId: id);
+      expect(rows.where((r) => r.status == kReminderScheduled).length, 1);
+      expect(
+        rows.firstWhere((r) => r.id == original.id).status,
+        kReminderCanceled,
+      );
+      await f.tasks.saveTask(
+        TasksCompanion(id: Value(id), reminderAt: const Value(null)),
+      );
+      rows = await f.reminders.forOwner(ownerType: 'task', ownerId: id);
+      expect(rows.every((r) => r.status == kReminderCanceled), isTrue);
+      await f.tasks.deleteTask(id);
+      expect(await f.tasks.getTask(id), isNull);
+      expect(await f.tasks.subtasksFor(id), isEmpty);
+      expect(
+        await f.reminders.forOwner(ownerType: 'task', ownerId: id),
+        isEmpty,
+      );
+    },
+  );
   test('overdue reopened tasks never recreate overdue alerts', () async {
-    final id=await f.addTask(reminderAt:DateTime.utc(2020));
-    await f.tasks.toggleComplete(id,true);
-    await f.tasks.toggleComplete(id,false);
-    expect((await f.reminders.forOwner(ownerType:'task',ownerId:id)).every((r)=>r.status==kReminderCanceled),isTrue);
+    final id = await f.addTask(reminderAt: DateTime.utc(2020));
+    await f.tasks.toggleComplete(id, true);
+    await f.tasks.toggleComplete(id, false);
+    expect(
+      (await f.reminders.forOwner(
+        ownerType: 'task',
+        ownerId: id,
+      )).every((r) => r.status == kReminderCanceled),
+      isTrue,
+    );
   });
 
+  test('bulk completion failure rolls back every task and reminder', () async {
+    final at = DateTime.now().toUtc().add(const Duration(days: 2));
+    final one = await f.addTask(reminderAt: at),
+        two = await f.addTask(reminderAt: at);
+    await f.drift.customStatement(
+      "CREATE TRIGGER fail_bulk BEFORE UPDATE ON tasks WHEN NEW.id=$two BEGIN SELECT RAISE(ABORT,'injected bulk failure'); END",
+    );
+    final service = NotificationSyncService(f.reminders, f.tasks);
+    final vm = TasksViewModel(f.tasks, f.reminders, service);
+    await expectLater(
+      vm.markTasksComplete([
+        (await f.tasks.getTask(one))!,
+        (await f.tasks.getTask(two))!,
+      ]),
+      throwsA(anything),
+    );
+    expect((await f.tasks.getTask(one))!.isCompleted, isFalse);
+    expect(
+      (await f.reminders.all()).every((r) => r.status == kReminderScheduled),
+      isTrue,
+    );
+    vm.dispose();
+    service.dispose();
+  });
+
+  test(
+    'post-commit refresh failure returns saved identity without duplicate retry',
+    () async {
+      final repo = _RefreshFailureRepo(f.drift),
+          sync = _QuietSync(f.reminders, f.tasks);
+      final vm = TasksViewModel(repo, f.reminders, sync);
+      final id = await vm.saveTask(title: 'committed once');
+      expect((await f.tasks.getTask(id))!.title, 'committed once');
+      expect(await f.tasks.allTasks(), hasLength(1));
+      expect(vm.synchronizationWarning, contains('Saved'));
+      expect(vm.isLoading, isFalse);
+      vm.dispose();
+      sync.dispose();
+    },
+  );
 }

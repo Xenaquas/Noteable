@@ -1,0 +1,7 @@
+# Checkpoint 4.3 host verification
+
+Initial fake-plugin test harness could not subclass the plugin factory; corrected to an interface fake before behavioral reproduction. Then concurrent initialization and retry both failed for the expected premature-ready/no-retry defects. Later focused tests reproduced stale mapped-ID cleanup overwriting/canceling an unrelated request, reconciliation swallowing an imminent foreground fallback, and task deletion leaving an owned active notification behind. All were fixed centrally; actual native platform evidence follows separately.
+
+Final focused run: **23/23 PASS**, task persistence9 + notification9 + editor4 + recovery-boundary1. This includes real SQL-trigger rollback of bulk operations and post-commit refresh failure returning the committed identity. Four widget cases pass after correcting test-zone hydration gates, IconButton lookup and keyboard/scroll settlement; failed fixture runs were not passing results. Notification tests inject only the native boundary; they do not prove Android delivery.
+
+Reconciliation retains mappings until acknowledgement, compares versioned generic pending payloads, schedules all future UTC intent with a checked exact/inexact mode, preserves native registrations in foreground, and protects unrelated pending IDs. Active cleanup uses owned channels because Android ActiveNotification has no payload. Permission state/error feedback is available in Notification Center and task-save warnings. Startup never requests exact-alarm access. No Drift schema change occurs.

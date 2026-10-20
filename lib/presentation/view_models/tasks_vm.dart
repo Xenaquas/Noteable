@@ -17,7 +17,11 @@ enum TaskFilter { all, active, done, priority }
 enum FocusSort { priority, due, updated }
 
 class TasksViewModel extends ChangeNotifier {
-  TasksViewModel(this._repo, ReminderRepository reminderRepo, this._notificationSyncService);
+  TasksViewModel(
+    this._repo,
+    ReminderRepository reminderRepo,
+    this._notificationSyncService,
+  );
 
   final TaskRepository _repo;
   final NotificationSyncService _notificationSyncService;
@@ -197,10 +201,15 @@ class TasksViewModel extends ChangeNotifier {
   }) async {
     if (id != null) {
       final previous = await _repo.getTask(id);
-      if (previous?.dueAt != null && dueAt != null && previous!.reminderAt != null &&
-          reminderAt != null && reminderAt.isAtSameMomentAs(previous.reminderAt!) &&
+      if (previous?.dueAt != null &&
+          dueAt != null &&
+          previous!.reminderAt != null &&
+          reminderAt != null &&
+          reminderAt.isAtSameMomentAs(previous.reminderAt!) &&
           !dueAt.isAtSameMomentAs(previous.dueAt!)) {
-        reminderAt = dueAt.add(previous.reminderAt!.difference(previous.dueAt!));
+        reminderAt = dueAt.add(
+          previous.reminderAt!.difference(previous.dueAt!),
+        );
       }
     }
     final savedId = await _repo.saveTask(
@@ -223,7 +232,14 @@ class TasksViewModel extends ChangeNotifier {
 
     await _synchronize();
 
-    await load();
+    try {
+      await load();
+    } catch (_) {
+      _loading = false;
+      synchronizationWarning =
+          'Saved on device; task list refresh failed. Reopen the list to retry.';
+      notifyListeners();
+    }
     return savedId;
   }
 
@@ -243,10 +259,9 @@ class TasksViewModel extends ChangeNotifier {
   }
 
   Future<void> markTasksComplete(List<Task> tasks) async {
-    for (final t in tasks) {
-      if (t.isCompleted) continue;
-      await _repo.toggleComplete(t.id, true);
-    }
+    await _repo.completeTasks(
+      tasks.where((t) => !t.isCompleted).map((t) => t.id).toList(),
+    );
     await _synchronize();
     await load();
   }
@@ -256,12 +271,12 @@ class TasksViewModel extends ChangeNotifier {
   Future<void> _synchronize() async {
     try {
       await _notificationSyncService.reschedulePending(DateTime.utc(9999));
-      synchronizationWarning = null;
+      synchronizationWarning = _notificationSyncService.issue.value;
     } catch (_) {
-      synchronizationWarning = 'Saved on device; notification synchronization needs retry.';
+      synchronizationWarning =
+          'Saved on device; notification synchronization needs retry.';
     }
   }
-
 }
 
 final tasksVmProvider = ChangeNotifierProvider<TasksViewModel>((ref) {

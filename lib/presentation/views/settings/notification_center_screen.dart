@@ -30,9 +30,12 @@ class _NotificationCenterScreenState
   Future<List<_NotificationItem>> _loadItems() async {
     final reminderRepo = ref.read(reminderRepoProvider);
     final nowUtc = DateTime.now().toUtc();
-    final reminders =
-        await reminderRepo.dueUntilUtc(nowUtc.add(const Duration(days: 30)));
-    final upcoming = reminders.where((r) => !r.fireAt.isBefore(nowUtc)).toList();
+    final reminders = await reminderRepo.dueUntilUtc(
+      nowUtc.add(const Duration(days: 30)),
+    );
+    final upcoming = reminders
+        .where((r) => !r.fireAt.isBefore(nowUtc))
+        .toList();
     if (upcoming.isEmpty) return [];
 
     final taskRepo = ref.read(taskRepoProvider);
@@ -46,7 +49,7 @@ class _NotificationCenterScreenState
     for (final r in upcoming) {
       if (r.ownerType == 'task') {
         final task = tasksById[r.ownerId];
-        if (task == null) continue;
+        if (task == null || task.isCompleted) continue;
         items.add(
           _NotificationItem(
             ownerType: 'task',
@@ -100,9 +103,9 @@ class _NotificationCenterScreenState
   @override
   Widget build(BuildContext context) {
     final headline = Theme.of(context).textTheme.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.2,
-        );
+      fontWeight: FontWeight.w800,
+      letterSpacing: -0.2,
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text('Notification Center', style: headline),
@@ -119,6 +122,51 @@ class _NotificationCenterScreenState
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             children: [
               _InfoCard(),
+              ValueListenableBuilder<String?>(
+                valueListenable: ref
+                    .read(notificationSyncServiceProvider)
+                    .issue,
+                builder: (context, issue, _) => Column(
+                  children: [
+                    if (issue != null) Text(issue),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        TextButton(
+                          onPressed: () async {
+                            try {
+                              await ref
+                                  .read(notificationSyncServiceProvider)
+                                  .requestNotificationPermission();
+                            } catch (_) {
+                              /* status remains visible */
+                            }
+                            if (mounted) {
+                              setState(() => _itemsFuture = _loadItems());
+                            }
+                          },
+                          child: const Text('Enable notifications'),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            try {
+                              await ref
+                                  .read(notificationSyncServiceProvider)
+                                  .reconcile();
+                            } catch (_) {
+                              /* status remains visible */
+                            }
+                            if (mounted) {
+                              setState(() => _itemsFuture = _loadItems());
+                            }
+                          },
+                          child: const Text('Retry synchronization'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 12),
               Text(
                 'Upcoming reminders',
@@ -126,10 +174,12 @@ class _NotificationCenterScreenState
               ),
               const SizedBox(height: 8),
               if (snapshot.connectionState == ConnectionState.waiting)
-                const Center(child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: CircularProgressIndicator(),
-                ))
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: CircularProgressIndicator(),
+                  ),
+                )
               else if (items.isEmpty)
                 Text(
                   'No scheduled reminders.',
@@ -214,7 +264,9 @@ class _ReminderTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: colors.surfaceContainerLowest,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
+          border: Border.all(
+            color: colors.outlineVariant.withValues(alpha: 0.5),
+          ),
         ),
         child: Row(
           children: [
@@ -233,15 +285,15 @@ class _ReminderTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     time,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+                      color: colors.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -257,12 +309,14 @@ class _ReminderTile extends StatelessWidget {
     if (item.ownerType == 'task') {
       final task = item.task;
       if (task != null) {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => TaskEditorScreen(task: task)),
-        );
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => TaskEditorScreen(task: task)));
       } else {
         Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const HomeScreen(initialTabIndex: 2)),
+          MaterialPageRoute(
+            builder: (_) => const HomeScreen(initialTabIndex: 2),
+          ),
         );
       }
       return;
@@ -270,18 +324,14 @@ class _ReminderTile extends StatelessWidget {
     if (item.ownerType == 'note') {
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => NotePreviewScreen(
-            noteId: item.ownerId,
-          ),
+          builder: (_) => NotePreviewScreen(noteId: item.ownerId),
         ),
       );
       return;
     }
     if (item.ownerType == 'schedule') {
       Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => const HomeScreen(initialTabIndex: 3),
-        ),
+        MaterialPageRoute(builder: (_) => const HomeScreen(initialTabIndex: 3)),
       );
     }
   }

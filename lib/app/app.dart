@@ -5,7 +5,6 @@ import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/themes/app_theme.dart';
-import '../presentation/view_models/di.dart';
 import '../presentation/view_models/app_settings_vm.dart';
 import '../presentation/views/home/home_screen.dart';
 import '../presentation/widgets/in_app_reminder_host.dart';
@@ -27,8 +26,6 @@ class App extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(appSettingsProvider);
-    // Initialize notification sync once (idempotent).
-    ref.read(notificationSyncServiceProvider).init();
 
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {

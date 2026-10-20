@@ -55,18 +55,40 @@ class TaskRepository {
   Future<List<Task>> tasksForDayUtc(DateTime dayUtc) =>
       _dao.tasksForDay(dayUtc);
 
-  Future<void> toggleComplete(int id, bool complete) => WorkspaceAccess.run(() => _db.transaction(() async {
-    if (await getTask(id) == null) throw StateError('Task no longer exists');
-    await _dao.toggleComplete(id, complete);
-    await _syncReminderIntent(id);
-  }));
+  Future<void> toggleComplete(int id, bool complete) => WorkspaceAccess.run(
+    () => _db.transaction(() async {
+      if (await getTask(id) == null) throw StateError('Task no longer exists');
+      await _dao.toggleComplete(id, complete);
+      await _syncReminderIntent(id);
+    }),
+  );
 
-  Future<void> deleteTask(int id) => WorkspaceAccess.run(() => _db.transaction(() async {
-    await (_db.delete(_db.reminders)..where((r) => r.ownerType.equals('task') & r.ownerId.equals(id))).go();
-    await (_db.delete(_db.taskSubtasks)..where((s) => s.taskId.equals(id))).go();
-    await (_db.delete(_db.taskLabelLinks)..where((l) => l.taskId.equals(id))).go();
-    await _dao.deleteTask(id);
-  }));
+  Future<void> completeTasks(List<int> ids) => WorkspaceAccess.run(
+    () => _db.transaction(() async {
+      for (final id in ids.toSet()) {
+        if (await getTask(id) == null) {
+          throw StateError('Task no longer exists');
+        }
+        await _dao.toggleComplete(id, true);
+        await _syncReminderIntent(id);
+      }
+    }),
+  );
+
+  Future<void> deleteTask(int id) => WorkspaceAccess.run(
+    () => _db.transaction(() async {
+      await (_db.delete(
+        _db.reminders,
+      )..where((r) => r.ownerType.equals('task') & r.ownerId.equals(id))).go();
+      await (_db.delete(
+        _db.taskSubtasks,
+      )..where((s) => s.taskId.equals(id))).go();
+      await (_db.delete(
+        _db.taskLabelLinks,
+      )..where((l) => l.taskId.equals(id))).go();
+      await _dao.deleteTask(id);
+    }),
+  );
 
   Future<int> addSubtask({required int taskId, required String title}) {
     return _dao.insertSubtask(
@@ -90,8 +112,9 @@ class TaskRepository {
               List.generate(
                 current.length,
                 (i) => current[i].title == titles[i],
-              ).every((v) => v))
+              ).every((v) => v)) {
             return;
+          }
           throw StateError(
             'Existing subtasks require identity-preserving edits',
           );
@@ -116,8 +139,9 @@ class TaskRepository {
           final int id;
           if (data.id.present) {
             id = data.id.value;
-            if (await getTask(id) == null)
+            if (await getTask(id) == null) {
               throw StateError('Task no longer exists');
+            }
             await (_db.update(
               _db.tasks,
             )..where((t) => t.id.equals(id))).write(data);
@@ -125,16 +149,21 @@ class TaskRepository {
             id = await _dao.insertTask(data);
           }
           if (subtasks != null) await _saveSubtasks(id, subtasks);
-          if (data.reminderAt.present || data.isCompleted.present) await _syncReminderIntent(id);
+          if (data.reminderAt.present || data.isCompleted.present) {
+            await _syncReminderIntent(id);
+          }
           return id;
         }),
       );
 
   Future<void> _syncReminderIntent(int id) async {
     final task = (await getTask(id))!;
-    final rows = await (_db.select(_db.reminders)..where((r) => r.ownerType.equals('task') & r.ownerId.equals(id))).get();
+    final rows = await (_db.select(
+      _db.reminders,
+    )..where((r) => r.ownerType.equals('task') & r.ownerId.equals(id))).get();
     final at = task.reminderAt;
-    final wanted = !task.isCompleted && at != null && at.isAfter(DateTime.now().toUtc());
+    final wanted =
+        !task.isCompleted && at != null && at.isAfter(DateTime.now().toUtc());
     Reminder? keep;
     if (wanted) {
       for (final row in rows) {
@@ -145,11 +174,21 @@ class TaskRepository {
       }
     }
     for (final row in rows) {
-      final status = row.id == keep?.id ? kReminderScheduled : kReminderCanceled;
-      if (row.status != status) await _db.remindersDao.markStatus(row.id, status);
+      final status = row.id == keep?.id
+          ? kReminderScheduled
+          : kReminderCanceled;
+      if (row.status != status) {
+        await _db.remindersDao.markStatus(row.id, status);
+      }
     }
     if (wanted && keep == null) {
-      await _db.remindersDao.insertReminder(RemindersCompanion(ownerType: const Value('task'), ownerId: Value(id), fireAt: Value(at)));
+      await _db.remindersDao.insertReminder(
+        RemindersCompanion(
+          ownerType: const Value('task'),
+          ownerId: Value(id),
+          fireAt: Value(at),
+        ),
+      );
     }
   }
 
@@ -158,8 +197,9 @@ class TaskRepository {
     final retained = <int>{};
     for (var i = 0; i < edits.length; i++) {
       final edit = edits[i];
-      if (edit.title.trim().isEmpty)
+      if (edit.title.trim().isEmpty) {
         throw ArgumentError('Subtask title is required');
+      }
       final id = edit.id;
       if (id != null && (!current.containsKey(id) || !retained.add(id))) {
         throw StateError('Unknown, duplicate or foreign subtask identity');

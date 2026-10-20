@@ -91,6 +91,13 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   }
 
   @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _descCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return CanvasScaffold(
@@ -683,16 +690,19 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
           );
       if (mounted) {
         final warning = ref.read(tasksVmProvider).synchronizationWarning;
-        if (warning != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(warning)));
+        if (warning != null) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(warning)));
+        }
         Navigator.of(context).pop();
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Task could not be saved. Your edits are retained.'),
           ),
         );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

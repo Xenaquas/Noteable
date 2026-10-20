@@ -176,7 +176,9 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
           ownerId: note.id!,
           fireAtUtc: fireAt.toUtc(),
         );
-    await ref.read(notificationSyncServiceProvider).scheduleReminder(
+    final sync = ref.read(notificationSyncServiceProvider);
+    try {
+    await sync.scheduleReminder(
           Reminder(
             id: reminderId,
             ownerType: 'note',
@@ -190,11 +192,15 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
           title: 'Note reminder',
           body: 'A note reminder is due. Open the app to view it.',
         );
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Reminder saved; notification synchronization needs retry in Notification Center.')));
+      return;
+    }
     if (!mounted) return;
     final label =
         '${fireAt.month}/${fireAt.day} ${TimeOfDay.fromDateTime(fireAt).format(context)}';
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Reminder set for $label.')),
+      SnackBar(content: Text(sync.issue.value ?? 'Reminder saved for $label.')),
     );
   }
 

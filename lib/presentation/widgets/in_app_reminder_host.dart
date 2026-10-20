@@ -75,7 +75,7 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     Schedule? schedule;
     if (alert.ownerType == 'task') {
       task = await _findTask(alert.ownerId);
-      if (task == null) return;
+      if (task == null || task.isCompleted) return;
     } else if (alert.ownerType == 'note') {
       note = await _findNote(alert.ownerId);
       if (note == null) return;
@@ -126,24 +126,7 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
   }
 
   Future<Task?> _findTask(int id) async {
-    final vm = ref.read(tasksVmProvider);
-    Task? task;
-    for (final t in vm.allTasks) {
-      if (t.id == id) {
-        task = t;
-        break;
-      }
-    }
-    if (task == null) {
-      await vm.load();
-      for (final t in vm.allTasks) {
-        if (t.id == id) {
-          task = t;
-          break;
-        }
-      }
-    }
-    return task;
+    return ref.read(taskRepoProvider).getTask(id);
   }
 
   Future<NoteEntity?> _findNote(int id) {
