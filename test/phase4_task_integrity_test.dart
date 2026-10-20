@@ -130,4 +130,32 @@ void main() {
     );
     expect((await f.tasks.subtasksFor(id)).single.id, a.id);
   });
+  test('future-only reopen, changed/removed reminder and task deletion have durable intent', () async {
+    final at=DateTime.now().toUtc().add(const Duration(days:10));
+    final id=await f.addTask(reminderAt:at,subtasks:['A']);
+    final original=(await f.reminders.forOwner(ownerType:'task',ownerId:id)).single;
+    await f.tasks.toggleComplete(id,true);
+    expect((await f.reminders.forOwner(ownerType:'task',ownerId:id)).single.status,kReminderCanceled);
+    await f.tasks.toggleComplete(id,false);
+    expect((await f.reminders.forOwner(ownerType:'task',ownerId:id)).single.id,original.id);
+    expect((await f.reminders.forOwner(ownerType:'task',ownerId:id)).single.status,kReminderScheduled);
+    await f.tasks.saveTask(TasksCompanion(id:Value(id),reminderAt:Value(at.add(const Duration(days:1)))));
+    var rows=await f.reminders.forOwner(ownerType:'task',ownerId:id);
+    expect(rows.where((r)=>r.status==kReminderScheduled).length,1);
+    expect(rows.firstWhere((r)=>r.id==original.id).status,kReminderCanceled);
+    await f.tasks.saveTask(TasksCompanion(id:Value(id),reminderAt:const Value(null)));
+    rows=await f.reminders.forOwner(ownerType:'task',ownerId:id);
+    expect(rows.every((r)=>r.status==kReminderCanceled),isTrue);
+    await f.tasks.deleteTask(id);
+    expect(await f.tasks.getTask(id),isNull);
+    expect(await f.tasks.subtasksFor(id),isEmpty);
+    expect(await f.reminders.forOwner(ownerType:'task',ownerId:id),isEmpty);
+  });
+  test('overdue reopened tasks never recreate overdue alerts', () async {
+    final id=await f.addTask(reminderAt:DateTime.utc(2020));
+    await f.tasks.toggleComplete(id,true);
+    await f.tasks.toggleComplete(id,false);
+    expect((await f.reminders.forOwner(ownerType:'task',ownerId:id)).every((r)=>r.status==kReminderCanceled),isTrue);
+  });
+
 }

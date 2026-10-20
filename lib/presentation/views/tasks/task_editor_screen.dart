@@ -681,7 +681,11 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
             isCompleted: _isCompleted,
             sortIndex: widget.task?.sortIndex,
           );
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) {
+        final warning = ref.read(tasksVmProvider).synchronizationWarning;
+        if (warning != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(warning)));
+        Navigator.of(context).pop();
+      }
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(

@@ -17,10 +17,9 @@ enum TaskFilter { all, active, done, priority }
 enum FocusSort { priority, due, updated }
 
 class TasksViewModel extends ChangeNotifier {
-  TasksViewModel(this._repo, this._reminderRepo, this._notificationSyncService);
+  TasksViewModel(this._repo, ReminderRepository reminderRepo, this._notificationSyncService);
 
   final TaskRepository _repo;
-  final ReminderRepository _reminderRepo;
   final NotificationSyncService _notificationSyncService;
   SharedPreferences? _prefs;
   static const _focusSortKey = 'focus_sort';
@@ -161,6 +160,7 @@ class TasksViewModel extends ChangeNotifier {
 
   Future<void> toggleComplete(Task task) async {
     await _repo.toggleComplete(task.id, !task.isCompleted);
+    await _synchronize();
     await load();
   }
 
@@ -178,8 +178,8 @@ class TasksViewModel extends ChangeNotifier {
   }
 
   Future<void> delete(Task task) async {
-    await _cancelReminders(task.id);
     await _repo.deleteTask(task.id);
+    await _synchronize();
     await load();
   }
 
@@ -195,6 +195,14 @@ class TasksViewModel extends ChangeNotifier {
     bool isCompleted = false,
     int? sortIndex,
   }) async {
+    if (id != null) {
+      final previous = await _repo.getTask(id);
+      if (previous?.dueAt != null && dueAt != null && previous!.reminderAt != null &&
+          reminderAt != null && reminderAt.isAtSameMomentAs(previous.reminderAt!) &&
+          !dueAt.isAtSameMomentAs(previous.dueAt!)) {
+        reminderAt = dueAt.add(previous.reminderAt!.difference(previous.dueAt!));
+      }
+    }
     final savedId = await _repo.saveTask(
       TasksCompanion(
         id: id == null ? const Value.absent() : Value(id),
@@ -213,32 +221,7 @@ class TasksViewModel extends ChangeNotifier {
       subtasks: subtasks,
     );
 
-    // Manage reminders
-    await _cancelReminders(savedId);
-    if (reminderAt != null) {
-      final reminderId = await _reminderRepo.insert(
-        ownerType: 'task',
-        ownerId: savedId,
-        fireAtUtc: reminderAt.toUtc(),
-      );
-      await _notificationSyncService.scheduleReminder(
-        Reminder(
-          id: reminderId,
-          ownerType: 'task',
-          ownerId: savedId,
-          fireAt: reminderAt.toUtc(),
-          status: kReminderScheduled,
-          notificationId: null,
-          createdAt: DateTime.now().toUtc(),
-          updatedAt: DateTime.now().toUtc(),
-        ),
-        title: 'Task due now',
-        body: "Task '${title.trim()}' is due now!",
-        tone: priority == kPriorityHigh
-            ? ReminderTone.critical
-            : ReminderTone.standard,
-      );
-    }
+    await _synchronize();
 
     await load();
     return savedId;
@@ -264,20 +247,21 @@ class TasksViewModel extends ChangeNotifier {
       if (t.isCompleted) continue;
       await _repo.toggleComplete(t.id, true);
     }
+    await _synchronize();
     await load();
   }
 
-  Future<void> _cancelReminders(int taskId) async {
-    final reminders = await _reminderRepo.forOwner(
-      ownerType: 'task',
-      ownerId: taskId,
-    );
-    for (final r in reminders) {
-      final idInt = int.tryParse(r.notificationId ?? '') ?? r.id;
-      await _notificationSyncService.cancelReminder(idInt);
-      await _reminderRepo.delete(r.id);
+  // Database commit is authoritative even if native work needs retry.
+  String? synchronizationWarning;
+  Future<void> _synchronize() async {
+    try {
+      await _notificationSyncService.reschedulePending(DateTime.utc(9999));
+      synchronizationWarning = null;
+    } catch (_) {
+      synchronizationWarning = 'Saved on device; notification synchronization needs retry.';
     }
   }
+
 }
 
 final tasksVmProvider = ChangeNotifierProvider<TasksViewModel>((ref) {

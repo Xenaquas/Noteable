@@ -55,10 +55,18 @@ class TaskRepository {
   Future<List<Task>> tasksForDayUtc(DateTime dayUtc) =>
       _dao.tasksForDay(dayUtc);
 
-  Future<void> toggleComplete(int id, bool complete) =>
-      _dao.toggleComplete(id, complete);
+  Future<void> toggleComplete(int id, bool complete) => WorkspaceAccess.run(() => _db.transaction(() async {
+    if (await getTask(id) == null) throw StateError('Task no longer exists');
+    await _dao.toggleComplete(id, complete);
+    await _syncReminderIntent(id);
+  }));
 
-  Future<void> deleteTask(int id) => _dao.deleteTask(id);
+  Future<void> deleteTask(int id) => WorkspaceAccess.run(() => _db.transaction(() async {
+    await (_db.delete(_db.reminders)..where((r) => r.ownerType.equals('task') & r.ownerId.equals(id))).go();
+    await (_db.delete(_db.taskSubtasks)..where((s) => s.taskId.equals(id))).go();
+    await (_db.delete(_db.taskLabelLinks)..where((l) => l.taskId.equals(id))).go();
+    await _dao.deleteTask(id);
+  }));
 
   Future<int> addSubtask({required int taskId, required String title}) {
     return _dao.insertSubtask(
@@ -117,9 +125,33 @@ class TaskRepository {
             id = await _dao.insertTask(data);
           }
           if (subtasks != null) await _saveSubtasks(id, subtasks);
+          if (data.reminderAt.present || data.isCompleted.present) await _syncReminderIntent(id);
           return id;
         }),
       );
+
+  Future<void> _syncReminderIntent(int id) async {
+    final task = (await getTask(id))!;
+    final rows = await (_db.select(_db.reminders)..where((r) => r.ownerType.equals('task') & r.ownerId.equals(id))).get();
+    final at = task.reminderAt;
+    final wanted = !task.isCompleted && at != null && at.isAfter(DateTime.now().toUtc());
+    Reminder? keep;
+    if (wanted) {
+      for (final row in rows) {
+        if (row.fireAt.isAtSameMomentAs(at)) {
+          keep = row;
+          if (row.status == kReminderScheduled) break;
+        }
+      }
+    }
+    for (final row in rows) {
+      final status = row.id == keep?.id ? kReminderScheduled : kReminderCanceled;
+      if (row.status != status) await _db.remindersDao.markStatus(row.id, status);
+    }
+    if (wanted && keep == null) {
+      await _db.remindersDao.insertReminder(RemindersCompanion(ownerType: const Value('task'), ownerId: Value(id), fireAt: Value(at)));
+    }
+  }
 
   Future<void> _saveSubtasks(int taskId, List<SubtaskEdit> edits) async {
     final current = {for (final s in await subtasksFor(taskId)) s.id: s};
