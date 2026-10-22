@@ -47,6 +47,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   bool _isSaving = false;
   bool _isLocking = false;
   bool _isLocked = false;
+  bool _isPinned = false;
+  bool _sheetOpen = false;
   bool _isLoadingAttachments = false;
   bool _attachmentsReady = true;
   bool _saveFailed = false;
@@ -136,6 +138,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _titleController.text = note.title;
     _selectedCategory = note.category.isNotEmpty ? note.category : "Personal";
     _isLocked = note.isLocked;
+    _isPinned = note.isPinned;
 
     final doc = await _loadDocumentAsync(note.contentJson);
     if (!mounted) return;
@@ -235,13 +238,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           children: [
             Icon(icon, size: 16, color: fg),
             const SizedBox(width: 6),
-            Text(
+            Flexible(child: Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: textTheme.labelMedium?.copyWith(
                 color: fg,
                 fontWeight: FontWeight.w700,
               ),
-            ),
+            )),
           ],
         ),
       ),
@@ -718,7 +723,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
               title: _titleController.text.trim(),
               category: _selectedCategory,
               isLocked: _isLocked,
-              isPinned: false,
+              isPinned: _isPinned,
               contentJson: deltaJson,
               contentPlain: plain,
               updatedAt: now,
@@ -728,7 +733,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
               title: _titleController.text.trim(),
               category: _selectedCategory,
               isLocked: _isLocked,
-              isPinned: _loadedNote!.isPinned,
+              isPinned: _isPinned,
               contentJson: deltaJson,
               contentPlain: plain,
               updatedAt: now,
@@ -821,6 +826,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: TextField(
                   controller: _titleController,
+                  autofocus: widget.noteId == null,
                   textInputAction: TextInputAction.next,
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w700,
@@ -967,11 +973,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           icon: const Icon(Icons.arrow_back),
           onPressed: _handleBackButton,
         ),
-        title: Text(widget.noteId == null ? 'New Note' : 'Edit Note'),
+        title: _buildSaveStatus(colors, theme.textTheme),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: _buildSaveStatus(colors, theme.textTheme),
+          IconButton(
+            tooltip: _isPinned ? 'Unpin note' : 'Pin note',
+            icon: Icon(_isPinned ? Icons.push_pin : Icons.push_pin_outlined),
+            onPressed: _isLoading || _isLocked ? null : () {
+              setState(() => _isPinned = !_isPinned);
+              _handleEdited();
+            },
           ),
           IconButton(
             tooltip: _isLocked ? 'Unlock' : 'Lock',
@@ -979,14 +989,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             onPressed: _toggleLock,
           ),
           IconButton(
+            tooltip: 'Note options',
+            icon: const Icon(Icons.more_vert),
+            onPressed: _isLoading ? null : _showNoteOptions,
+          ),
+          IconButton(
             tooltip: 'Save',
-            icon: _isSaving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.check),
+            icon: const Icon(Icons.check),
             onPressed: _isSaving ? null : () => _save(fromAuto: false),
           ),
         ],
@@ -997,6 +1006,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           : _BottomToolbar(
               controller: _quillController,
               onMore: _showMoreToolbar,
+              onInsert: _showAttachmentSourceSheet,
               onLink: _addLink,
             ),
     );
@@ -1219,10 +1229,54 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     }
   }
 
-  void _showMoreToolbar() {
-    showModalBottomSheet<void>(
+  Future<void> _showNoteOptions() async {
+    if (_sheetOpen) return;
+    _sheetOpen = true;
+    final action = await showModalBottomSheet<String>(
+      context: context, useSafeArea: true, isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SingleChildScrollView(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom + 16),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(title: const Text('Note options'), subtitle: Text(
+            _loadedNote == null ? 'New note' : 'Edited ${_loadedNote!.updatedAt.toLocal()}')),
+          ListTile(leading: const Icon(Icons.check), title: const Text('Save'),
+            onTap: () => Navigator.pop(ctx, 'save')),
+          if (!_isLocked) ListTile(leading: const Icon(Icons.category_outlined),
+            title: const Text('Change category'), subtitle: Text(_selectedCategory),
+            onTap: () => Navigator.pop(ctx, 'category')),
+          ListTile(leading: const Icon(Icons.lock_outline),
+            title: Text(_isLocked ? 'Unlock' : 'Lock'),
+            onTap: () => Navigator.pop(ctx, 'lock')),
+        ]),
+      ),
+    );
+    _sheetOpen = false;
+    if (!mounted) return;
+    if (action == 'save') await _save(fromAuto: false);
+    if (action == 'lock') await _toggleLock();
+    if (action == 'category') {
+      final category = await showModalBottomSheet<String>(
+        context: context, useSafeArea: true, showDragHandle: true,
+        builder: (ctx) => SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
+          children: [for (final c in _categories) ListTile(title: Text(c),
+            selected: c == _selectedCategory, onTap: () => Navigator.pop(ctx, c))])),
+      );
+      if (category != null && mounted) {
+        setState(() => _selectedCategory = category);
+        _handleEdited();
+      }
+    }
+  }
+
+  Future<void> _showMoreToolbar() async {
+    if (_sheetOpen) return;
+    _sheetOpen = true;
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -1254,70 +1308,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     ),
                     controller: _quillController,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Divider(),
-                        const SizedBox(height: 10),
-                        Text(
-                          'Insert',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: [
-                            _QuickInsertButton(
-                              icon: Icons.image_outlined,
-                              label: 'Image',
-                              onTap: () {
-                                Navigator.pop(context);
-                                _pickImage();
-                              },
-                            ),
-                            _QuickInsertButton(
-                              icon: Icons.videocam_outlined,
-                              label: 'Video',
-                              onTap: () {
-                                Navigator.pop(context);
-                                _pickVideo();
-                              },
-                            ),
-                            _QuickInsertButton(
-                              icon: Icons.audiotrack_outlined,
-                              label: 'Audio',
-                              onTap: () {
-                                Navigator.pop(context);
-                                _recordAudioFlow();
-                              },
-                            ),
-                            _QuickInsertButton(
-                              icon: Icons.insert_drive_file_outlined,
-                              label: 'File',
-                              onTap: () {
-                                Navigator.pop(context);
-                                _pickAttachments();
-                              },
-                            ),
-                            _QuickInsertButton(
-                              icon: Icons.link,
-                              label: 'Link',
-                              onTap: () {
-                                Navigator.pop(context);
-                                _addLink();
-                              },
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
+
                 ],
               ),
             );
@@ -1325,6 +1316,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         );
       },
     );
+    _sheetOpen = false;
   }
 }
 
@@ -1758,40 +1750,17 @@ class _AttachmentTile extends StatelessWidget {
   }
 }
 
-class _QuickInsertButton extends StatelessWidget {
-  const _QuickInsertButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      icon: Icon(icon, size: 18),
-      label: Text(label),
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
-  }
-}
-
 class _BottomToolbar extends StatelessWidget {
   const _BottomToolbar({
     required this.controller,
     required this.onMore,
+    required this.onInsert,
     required this.onLink,
   });
 
   final quill.QuillController controller;
   final VoidCallback onMore;
+  final VoidCallback onInsert;
   final VoidCallback onLink;
 
   @override
@@ -1810,9 +1779,12 @@ class _BottomToolbar extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
+            _ToolbarButton(icon: Icons.add, tooltip: 'Insert', color: color, onTap: onInsert),
             _ToolbarButton(
               icon: Icons.format_bold,
               tooltip: 'Bold',
@@ -1855,11 +1827,12 @@ class _BottomToolbar extends StatelessWidget {
             ),
             _ToolbarButton(
               icon: Icons.more_horiz,
-              tooltip: 'More',
+              tooltip: 'Format',
               color: color,
               onTap: onMore,
             ),
           ],
+        ),
         ),
       ),
     );
