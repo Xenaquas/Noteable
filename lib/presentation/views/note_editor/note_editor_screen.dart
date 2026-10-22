@@ -581,14 +581,19 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     return '$minutes:$seconds';
   }
 
-  void _showAttachmentSourceSheet() {
-    showModalBottomSheet<void>(
+  Future<void> _showAttachmentSourceSheet() async {
+    if (_sheetOpen || _isLocked) return;
+    _sheetOpen = true;
+    await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
-      builder: (ctx) => SafeArea(
+      builder: (ctx) => SingleChildScrollView(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom + 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -640,6 +645,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         ),
       ),
     );
+    _sheetOpen = false;
   }
 
 
