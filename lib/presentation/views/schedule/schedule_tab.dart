@@ -14,7 +14,10 @@ import '../note_preview/note_preview_screen.dart';
 import '../tasks/task_editor_screen.dart';
 
 class ScheduleTab extends ConsumerStatefulWidget {
-  const ScheduleTab({super.key});
+  const ScheduleTab({super.key, this.initialDay});
+
+  /// Local calendar day to display; defaults to today for normal navigation.
+  final DateTime? initialDay;
 
   @override
   ConsumerState<ScheduleTab> createState() => _ScheduleTabState();
@@ -46,7 +49,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
   @override
   void initState() {
     super.initState();
-    _focusedDay = DateTime.now();
+    _focusedDay = widget.initialDay ?? DateTime.now();
     _selectedDay = _dayKey(_focusedDay);
     _loadWeek(_focusedDay);
     _workspaceChanges=ref.read(noteRepoProvider).changes.listen((_) {

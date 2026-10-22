@@ -120,10 +120,10 @@ class NoteCard extends StatelessWidget {
                               padding: const EdgeInsets.only(left: 6),
                               child: Icon(Icons.push_pin, size: 16, color: accent),
                             ),
-                          const SizedBox(width: 6),
-                          _CategoryChip(label: category, compact: true),
                         ],
                       ),
+                      const SizedBox(height: 6),
+                      _CategoryChip(label: category, compact: true),
                       const SizedBox(height: 10),
                       _AttachmentRow(
                         attachments: attachments,

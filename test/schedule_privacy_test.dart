@@ -15,6 +15,7 @@ import 'support/privacy_fixture.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final fixture = PrivacyFixture();
+  final localDay = DateTime(2026, 10, 23, 10);
   late AppDriftDatabase drift;
   late TaskRepository tasks;
   late ScheduleRepository schedules;
@@ -29,7 +30,7 @@ void main() {
     await reminders.insert(
       ownerType: 'note',
       ownerId: 2,
-      fireAtUtc: DateTime.now().toUtc().add(const Duration(hours: 2)),
+      fireAtUtc: localDay.toUtc(),
     );
   });
 
@@ -48,7 +49,7 @@ void main() {
 
       await tester.pumpWidget(
         fixture.app(
-          const Scaffold(body: ScheduleTab()),
+          Scaffold(body: ScheduleTab(initialDay: localDay)),
           drift: drift,
           taskRepo: tasks,
           scheduleRepo: schedules,
