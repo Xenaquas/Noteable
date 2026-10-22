@@ -27,7 +27,7 @@ void main() {
     await tester.pumpWidget(fixture.app(const HomeScreen(), drift: drift));
     await tester.tap(find.widgetWithText(Tab, 'Notes'));
     await pumpUntil(tester, () => find.text('PUBLIC TITLE').evaluate().isNotEmpty);
-    expect(find.text('Second Brain'), findsOneWidget);
+    expect(find.text('Search notes'), findsOneWidget);
     expect(find.widgetWithText(Tab, 'Notes'), findsOneWidget);
     expect(find.text('PRIVATE TITLE'), findsNothing);
     expect(find.textContaining('PRIVATE BODY'), findsNothing);

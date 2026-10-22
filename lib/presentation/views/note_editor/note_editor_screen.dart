@@ -1262,6 +1262,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     if (action == 'save') await _save(fromAuto: false);
     if (action == 'lock') await _toggleLock();
     if (action == 'category') {
+      if (!mounted) return;
       final category = await showModalBottomSheet<String>(
         context: context, useSafeArea: true, showDragHandle: true,
         builder: (ctx) => SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,

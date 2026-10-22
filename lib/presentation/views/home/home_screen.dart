@@ -28,7 +28,6 @@ import '../note_editor/note_editor_screen.dart';
 import '../note_preview/note_preview_screen.dart';
 import '../search/search_screen.dart';
 import '../settings/settings_screen.dart';
-import '../tasks/tasks_screen.dart';
 import '../tasks/task_editor_screen.dart';
 import '../schedule/schedule_tab.dart';
 import '../../view_models/tasks_vm.dart';
@@ -38,7 +37,7 @@ import 'widgets/dashboard_metrics.dart';
 import 'widgets/locked_vault.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key, this.initialTabIndex = 0});
+  const HomeScreen({super.key, this.initialTabIndex = 1});
 
   final int initialTabIndex;
 
@@ -49,6 +48,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   static const _destinations = [
+    _NavDestination(icon: Icons.dashboard_outlined, label: 'All', route: '/all'),
     _NavDestination(
       icon: Icons.note_alt_outlined,
       label: 'Notes',
@@ -60,22 +60,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       label: 'Schedule',
       route: '/schedule',
     ),
-    _NavDestination(icon: Icons.history, label: 'History', route: '/history'),
     _NavDestination(
       icon: Icons.settings_outlined,
       label: 'Settings',
       route: '/settings',
     ),
-    _NavDestination(icon: Icons.info_outline, label: 'About', route: '/about'),
   ];
 
   final ValueNotifier<bool> _fabVisible = ValueNotifier<bool>(true);
   final ValueNotifier<bool> _dialOpen = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _dialController = ValueNotifier<bool>(false);
   late final VaultSession _vaultSession;
-  bool _isSearching = false;
-  final TextEditingController _searchCtrl = TextEditingController();
-  final FocusNode _searchFocus = FocusNode();
   late final TabController _tabController;
 
   @override
@@ -98,8 +93,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _fabVisible.dispose();
     _dialOpen.dispose();
     _dialController.dispose();
-    _searchCtrl.dispose();
-    _searchFocus.dispose();
     _vaultSession.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -135,21 +128,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _handleNav(String route) {
-    if (route == '/notes') return;
+    const tabs = ['/all', '/notes', '/tasks', '/schedule'];
+    final index = tabs.indexOf(route);
+    if (index >= 0) { _tabController.animateTo(index); return; }
     if (route == '/settings') {
-      Navigator.of(
-        context,
-      ).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
-      return;
-    } else if (route == '/tasks') {
-      Navigator.of(
-        context,
-      ).push(MaterialPageRoute(builder: (_) => const TasksScreen()));
-      return;
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
     }
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Destination coming soon')));
   }
 
   void _showSortSheet(HomeViewModel vm) {
@@ -267,6 +251,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             if (showRail)
               _NavigationRailShell(
                 destinations: _destinations,
+                selectedIndex: _tabController.index,
                 onSelect: _handleNav,
               ),
             Expanded(flex: showSecondary ? 8 : 12, child: tabbedContent),
@@ -309,7 +294,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           backgroundColor: colors.surface,
           drawer: showRail
               ? null
-              : _AppDrawer(destinations: _destinations, onSelect: _handleNav),
+              : _AppDrawer(destinations: _destinations, selectedIndex: _tabController.index, onSelect: _handleNav),
           appBar: AppBar(
             centerTitle: false,
             leading: showRail
@@ -317,76 +302,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 : Builder(
                     builder: (ctx) => IconButton(
                       icon: const Icon(Icons.menu),
+                      tooltip: 'Open navigation menu',
                       onPressed: () => Scaffold.of(ctx).openDrawer(),
                     ),
                   ),
-            title: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 250),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              child: _isSearching
-                  ? Padding(
-                      key: const ValueKey('search-field'),
-                      padding: const EdgeInsets.only(right: 12),
-                      child: TextField(
-                        controller: _searchCtrl,
-                        focusNode: _searchFocus,
-                        autofocus: true,
-                        textInputAction: TextInputAction.search,
-                        decoration: InputDecoration(
-                          hintText: 'Search notes and tasks...',
-                          filled: true,
-                          fillColor: colors.surfaceContainerHighest,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            borderSide: BorderSide.none,
-                          ),
-                          prefixIcon: const Icon(Icons.search),
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 10,
-                            horizontal: 12,
-                          ),
-                        ),
-                        onSubmitted: (value) {
-                          setState(() => _isSearching = false);
-                          ref.read(searchVmProvider).onQueryChanged(value);
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const SearchScreen(),
-                            ),
-                          );
-                        },
-                      ),
-                    )
-                  : Text(
-                      'Second Brain',
-                      key: const ValueKey('title'),
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                    ),
+            title: TextButton.icon(
+              icon: const Icon(Icons.search),
+              label: const Text('Search notes', maxLines: 1, overflow: TextOverflow.ellipsis),
+              style: TextButton.styleFrom(backgroundColor: colors.surfaceContainerHighest),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
             ),
             actions: [
-              if (_isSearching)
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () {
-                    setState(() {
-                      _isSearching = false;
-                      _searchCtrl.clear();
-                    });
-                  },
-                )
-              else ...[
-                IconButton(
-                  icon: const Icon(Icons.search),
-                  onPressed: () {
-                    setState(() => _isSearching = true);
-                    _searchFocus.requestFocus();
-                  },
-                ),
                 // Enhanced toggle button with animation
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 300),
@@ -445,7 +371,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     PopupMenuItem(value: 'settings', child: Text('Settings')),
                   ],
                 ),
-              ],
             ],
             bottom: TabBar(
               controller: _tabController,
@@ -2856,10 +2781,12 @@ class _NavigationRailShell extends StatelessWidget {
   const _NavigationRailShell({
     required this.destinations,
     required this.onSelect,
+    required this.selectedIndex,
   });
 
   final List<_NavDestination> destinations;
   final void Function(String route) onSelect;
+  final int selectedIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -2867,7 +2794,7 @@ class _NavigationRailShell extends StatelessWidget {
     return NavigationRail(
       extended: false,
       labelType: NavigationRailLabelType.all,
-      selectedIndex: 0,
+      selectedIndex: selectedIndex,
       onDestinationSelected: (i) => onSelect(destinations[i].route),
       leading: Padding(
         padding: const EdgeInsets.only(top: 8, bottom: 12),
@@ -2937,10 +2864,11 @@ class _SecondaryPlaceholder extends StatelessWidget {
 }
 
 class _AppDrawer extends StatelessWidget {
-  const _AppDrawer({required this.destinations, required this.onSelect});
+  const _AppDrawer({required this.destinations, required this.onSelect, required this.selectedIndex});
 
   final List<_NavDestination> destinations;
   final void Function(String route) onSelect;
+  final int selectedIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -2959,7 +2887,7 @@ class _AppDrawer extends StatelessWidget {
                       (d) => ListTile(
                         leading: Icon(d.icon),
                         title: Text(d.label),
-                        selected: d.route == '/notes',
+                        selected: destinations.indexOf(d) == selectedIndex,
                         onTap: () {
                           Navigator.pop(context);
                           onSelect(d.route);
