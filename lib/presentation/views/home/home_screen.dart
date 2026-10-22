@@ -7,7 +7,6 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
-import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../../core/services/note_share_archive.dart';
@@ -68,8 +67,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   ];
 
   final ValueNotifier<bool> _fabVisible = ValueNotifier<bool>(true);
-  final ValueNotifier<bool> _dialOpen = ValueNotifier<bool>(false);
-  final ValueNotifier<bool> _dialController = ValueNotifier<bool>(false);
+  bool _creationOpen = false;
+  bool _openingEditor = false;
+  int _scheduleRevision = 0;
   late final VaultSession _vaultSession;
   late final TabController _tabController;
 
@@ -91,8 +91,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void dispose() {
     _tabController.dispose();
     _fabVisible.dispose();
-    _dialOpen.dispose();
-    _dialController.dispose();
     _vaultSession.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -107,6 +105,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   Future<void> _openEditor({int? id, String? heroTag}) async {
+    if (_openingEditor) return;
+    _openingEditor = true;
+    try {
     final changed = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -116,6 +117,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (changed == true && mounted) {
       await ref.read(homeVmProvider).loadNotes();
     }
+    } finally { _openingEditor = false; }
   }
 
   Future<void> _openTaskEditor({Task? task}) async {
@@ -242,7 +244,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             allPane,
             notesPane,
             tasksPane,
-            const ScheduleTab(),
+            ScheduleTab(key: ValueKey(_scheduleRevision)),
           ],
         );
 
@@ -262,31 +264,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ],
         );
 
-        final body = ValueListenableBuilder<bool>(
-          valueListenable: _dialOpen,
-          builder: (context, dialOpen, _) {
-            final showOverlay =
-                dialOpen && _tabController.index == 0;
-            return Stack(
-              children: [
-                SafeArea(child: shell),
-                if (showOverlay)
-                  Positioned.fill(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _dialController.value = false,
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                        child: Container(
-                          color: Colors.black.withValues(alpha: 0.25),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            );
-          },
-        );
+        final body = SafeArea(child: shell);
 
         final fab = _buildFab(colors);
 
@@ -405,118 +383,59 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
+  Future<void> _createSchedule() async {
+    final now = DateTime.now();
+    final result = await showModalBottomSheet<QuickAddResult>(
+      context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true,
+      builder: (_) => QuickAddScheduleSheet(initialStart: DateTime(now.year, now.month, now.day, now.hour)),
+    );
+    if (result == null || !mounted) return;
+    final start = result.isAllDay ? DateTime.utc(result.start.year, result.start.month, result.start.day) : result.start.toUtc();
+    await ref.read(scheduleRepoProvider).upsertSchedule(
+      title: result.title.trim().isEmpty ? 'Schedule' : result.title.trim(),
+      description: result.description, location: result.location,
+      startAtUtc: start, endAtUtc: start.add(result.isAllDay ? const Duration(days: 1) : result.duration),
+      isAllDay: result.isAllDay,
+    );
+    if (mounted) setState(() => _scheduleRevision++);
+  }
+
+  Future<void> _showCreationOptions() async {
+    if (_creationOpen) return;
+    _creationOpen = true;
+    FocusScope.of(context).unfocus();
+    try {
+      final choice = await showModalBottomSheet<String>(
+        context: context, useSafeArea: true, isScrollControlled: true, showDragHandle: true,
+        builder: (ctx) => SingleChildScrollView(child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          child: Wrap(spacing: 12, runSpacing: 12, children: [
+            for (final entry in {'Text note': Icons.note_add_outlined, 'Task': Icons.task_alt, 'Schedule event': Icons.event_outlined}.entries)
+              ActionChip(avatar: Icon(entry.value), label: Text(entry.key),
+                onPressed: () => Navigator.pop(ctx, entry.key)),
+          ]),
+        )),
+      );
+      if (!mounted) return;
+      if (choice == 'Text note') await _openEditor();
+      if (choice == 'Task') await _openTaskEditor();
+      if (choice == 'Schedule event') await _createSchedule();
+    } finally { _creationOpen = false; }
+  }
+
   Widget _buildFab(ColorScheme colors) {
-    switch (_tabController.index) {
-      case 1:
-        return FloatingActionButton.extended(
-          onPressed: () => _openEditor(),
-          icon: const Icon(Icons.note_add_outlined),
-          label: const Text('New note'),
-        );
-      case 2:
-        return FloatingActionButton.extended(
-          onPressed: () => _openTaskEditor(),
-          icon: const Icon(Icons.check_circle_outline),
-          label: const Text('New task'),
-        );
-      case 3:
-        return FloatingActionButton.extended(
-          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Schedule coming soon')),
-          ),
-          icon: const Icon(Icons.schedule_outlined),
-          label: const Text('New schedule'),
-        );
-      default:
-        return SpeedDial(
-          icon: Icons.add,
-          activeIcon: Icons.close,
-          foregroundColor: Colors.white,
-          backgroundColor: colors.primary,
-          renderOverlay: false,
-          spacing: 8,
-          spaceBetweenChildren: 10,
-          openCloseDial: _dialController,
-          onOpen: () {
-            FocusScope.of(context).unfocus();
-            _dialOpen.value = true;
-          },
-          onClose: () => _dialOpen.value = false,
-          children: [
-            SpeedDialChild(
-              child: const Icon(Icons.note_add_outlined),
-              backgroundColor: colors.secondaryContainer,
-              foregroundColor: colors.onSecondaryContainer,
-              label: 'New note',
-              onTap: () => _openEditor(),
-            ),
-            SpeedDialChild(
-              child: const Icon(Icons.check_circle_outline),
-              backgroundColor: colors.tertiaryContainer,
-              foregroundColor: colors.onTertiaryContainer,
-              label: 'New task',
-              onTap: () {
-                _tabController.animateTo(2);
-                _openTaskEditor();
-              },
-            ),
-            SpeedDialChild(
-              child: const Icon(Icons.schedule_outlined),
-              backgroundColor: colors.primaryContainer,
-              foregroundColor: colors.onPrimaryContainer,
-              label: 'New schedule',
-              onTap: () async {
-                _tabController.animateTo(3);
-                final now = DateTime.now();
-                final result = await showModalBottomSheet<QuickAddResult>(
-                  context: context,
-                  isScrollControlled: true,
-                  showDragHandle: true,
-                  builder: (_) => QuickAddScheduleSheet(
-                    initialStart: DateTime(now.year, now.month, now.day, now.hour, 0),
-                  ),
-                );
-                if (result == null) return;
-                final startUtc = result.isAllDay
-                    ? DateTime.utc(
-                        result.start.year,
-                        result.start.month,
-                        result.start.day,
-                      )
-                    : result.start.toUtc();
-                final endUtc = result.isAllDay
-                    ? DateTime.utc(
-                        result.start.year,
-                        result.start.month,
-                        result.start.day,
-                      ).add(const Duration(days: 1))
-                    : result.start.add(result.duration).toUtc();
-                await ref.read(scheduleRepoProvider).upsertSchedule(
-                      title: result.title.trim().isEmpty
-                          ? 'Schedule'
-                          : result.title.trim(),
-                      description: result.description?.trim().isEmpty == true
-                          ? null
-                          : result.description?.trim(),
-                      startAtUtc: startUtc,
-                      endAtUtc: endUtc,
-                      isAllDay: result.isAllDay,
-                      location: result.location?.trim().isEmpty == true
-                          ? null
-                          : result.location?.trim(),
-                    );
-              },
-            ),
-            SpeedDialChild(
-              child: const Icon(Icons.settings_outlined),
-              backgroundColor: colors.surfaceContainerHighest,
-              foregroundColor: colors.onSurface,
-              label: 'Settings',
-              onTap: () => _handleNav('/settings'),
-            ),
-          ],
-        );
-    }
+    final tab = _tabController.index;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      FloatingActionButton.extended(
+        heroTag: 'primary-create',
+        onPressed: tab == 2 ? () => _openTaskEditor() : tab == 3 ? _createSchedule : () => _openEditor(),
+        icon: Icon(tab == 2 ? Icons.task_alt : tab == 3 ? Icons.event_outlined : Icons.note_add_outlined),
+        label: Text(tab == 2 ? 'New task' : tab == 3 ? 'New schedule' : 'New note'),
+      ),
+      const SizedBox(width: 8),
+      FloatingActionButton.small(heroTag: 'expand-create', tooltip: 'More creation options',
+        onPressed: _showCreationOptions, child: const Icon(Icons.expand_less)),
+    ]);
   }
 
   String _sortLabel(SortOption o) {

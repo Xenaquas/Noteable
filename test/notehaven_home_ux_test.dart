@@ -18,6 +18,12 @@ void main() {
     final tabs = tester.widget<TabBar>(find.byType(TabBar));
     expect(tabs.controller!.index, 1);
     expect(find.text('Search notes'), findsOneWidget);
+    await tester.tap(find.byTooltip('More creation options'));
+    await tester.pumpAndSettle();
+    expect(find.text('Text note'), findsOneWidget);
+    expect(find.text('Schedule event'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(ListTile, 'History'), findsNothing);
