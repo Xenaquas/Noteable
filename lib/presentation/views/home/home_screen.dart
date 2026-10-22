@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:animations/animations.dart';
@@ -59,6 +58,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       label: 'Schedule',
       route: '/schedule',
     ),
+    _NavDestination(icon: Icons.lock_outline, label: 'Private notes', route: '/private'),
     _NavDestination(
       icon: Icons.settings_outlined,
       label: 'Settings',
@@ -69,6 +69,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   final ValueNotifier<bool> _fabVisible = ValueNotifier<bool>(true);
   bool _creationOpen = false;
   bool _openingEditor = false;
+  bool _openingTask = false;
+  bool _openingSchedule = false;
   int _scheduleRevision = 0;
   late final VaultSession _vaultSession;
   late final TabController _tabController;
@@ -121,21 +123,42 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   Future<void> _openTaskEditor({Task? task}) async {
+    if (_openingTask) return;
+    _openingTask = true;
+    try {
     await Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => TaskEditorScreen(task: task)));
     if (mounted) {
       await ref.read(tasksVmProvider).load();
     }
+    } finally { _openingTask = false; }
   }
 
   void _handleNav(String route) {
     const tabs = ['/all', '/notes', '/tasks', '/schedule'];
     final index = tabs.indexOf(route);
     if (index >= 0) { _tabController.animateTo(index); return; }
+    if (route == '/private') {
+      _openPrivateNotes();
+      return;
+    }
     if (route == '/settings') {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
     }
+  }
+
+  Future<void> _openPrivateNotes() async {
+    if (!await _vaultSession.ensureUnlocked(context, ref.read(lockServiceProvider)) || !mounted) return;
+    final vm = ref.read(homeVmProvider);
+    final notes = <NoteEntity>[];
+    for (final summary in vm.notes.where((note) => note.isLocked)) {
+      final note = await ref.read(noteRepoProvider).getNote(summary.id!, operation: NoteOperation.read);
+      if (note != null) notes.add(note);
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => LockedNotesPage(
+      notes: notes, attachmentsFor: vm.attachmentsFor, vaultSession: _vaultSession)));
   }
 
   void _showSortSheet(HomeViewModel vm) {
@@ -384,6 +407,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   Future<void> _createSchedule() async {
+    if (_openingSchedule) return;
+    _openingSchedule = true;
+    try {
     final now = DateTime.now();
     final result = await showModalBottomSheet<QuickAddResult>(
       context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true,
@@ -398,6 +424,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       isAllDay: result.isAllDay,
     );
     if (mounted) setState(() => _scheduleRevision++);
+    } finally { _openingSchedule = false; }
   }
 
   Future<void> _showCreationOptions() async {
@@ -426,7 +453,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Widget _buildFab(ColorScheme colors) {
     final tab = _tabController.index;
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      FloatingActionButton.extended(
+      if (MediaQuery.sizeOf(context).width < 420 && MediaQuery.textScalerOf(context).scale(1) > 1.5)
+        FloatingActionButton(heroTag: 'primary-create',
+          tooltip: tab == 2 ? 'New task' : tab == 3 ? 'New schedule' : 'New note',
+          onPressed: tab == 2 ? () => _openTaskEditor() : tab == 3 ? _createSchedule : () => _openEditor(),
+          child: const Icon(Icons.add))
+      else FloatingActionButton.extended(
         heroTag: 'primary-create',
         onPressed: tab == 2 ? () => _openTaskEditor() : tab == 3 ? _createSchedule : () => _openEditor(),
         icon: Icon(tab == 2 ? Icons.task_alt : tab == 3 ? Icons.event_outlined : Icons.note_add_outlined),

@@ -364,35 +364,14 @@ class _AttachmentRow extends StatelessWidget {
     final visible = grouped.entries.toList().take(4).toList();
     final extra = grouped.length - visible.length;
 
-    return Row(
-      children: [
-        Expanded(
-          child: attachments.isEmpty
-              ? const SizedBox.shrink()
-              : Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    for (final entry in visible)
-                      _AttachmentBadge(
-                        label: entry.key,
-                        count: entry.value,
-                      ),
-                    if (extra > 0) _MorePill(count: extra),
-                  ],
-                ),
-        ),
-        Icon(Icons.calendar_month, size: 14, color: colors.onSurfaceVariant),
-        const SizedBox(width: 4),
-        Text(
-          dateLabel,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: colors.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
-        ),
-      ],
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (attachments.isNotEmpty) Wrap(spacing: 8, runSpacing: 6, children: [
+        for (final entry in visible) _AttachmentBadge(label: entry.key, count: entry.value),
+        if (extra > 0) _MorePill(count: extra),
+      ]),
+      const SizedBox(height: 4),
+      Text(dateLabel, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+    ]);
   }
 
   static Map<String, int> _groupByType(List<AttachmentEntity> attachments) {
@@ -428,12 +407,14 @@ class _AttachmentBadge extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: colors.primary),
           const SizedBox(width: 4),
-          Text(
+          Flexible(child: Text(
             count > 1 ? '$label ($count)' : label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
-          ),
+          )),
         ],
       ),
     );
