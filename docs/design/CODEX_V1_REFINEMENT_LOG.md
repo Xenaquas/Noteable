@@ -177,3 +177,85 @@ Outcome: PASS for the targeted host scope. Analyzer reported no issues;
 `fix(editor): flush pending body edits before Back navigation`. Cycle 1 audio
 copy and its test remain unstaged. This log retains Cycle 1 history as supplied.
 Native-only acceptance remains explicitly outstanding for the final audit.
+
+## Cycle 5 Bottom sheet accessibility and responsive polish
+
+Date: 24 October 2026. Starting HEAD: `7ac6eb5`, branch
+`codex/notehaven-v1-ux`. Only Cycle 5 authorized. Earlier uncommitted Cycle
+1/3/4 source, tests and rolling-log entries were preserved. This cycle changes
+only the existing Insert and Note Options bottom padding, one focused test file
+and this log append. No design ambiguity required a Stitch call.
+
+### Reproduced defect and minimal fix
+
+Both sheet scroll views added keyboard insets and 16dp bottom space but omitted
+the bottom safe-area padding. With a simulated 24dp gesture region, the last
+action ended at y=836 on an 852dp viewport, intruding 8dp into the gesture region
+that begins at y=828. The regression failed before the fix, including a repeat
+with text scaling and physical insets correctly inherited by modal routes.
+
+Both scroll views now add `MediaQuery.paddingOf(ctx).bottom` alongside their
+existing keyboard inset and 16dp spacing. No action, authorization, save timing,
+toolbar, animation package, theme or storage behavior was added/replaced.
+
+Changed Cycle 5 paths:
+
+- `lib/presentation/views/note_editor/note_editor_screen.dart`: two sheet paddings.
+- `test/notehaven_sheet_accessibility_test.dart`: focused layout/accessibility tests.
+- `docs/design/CODEX_V1_REFINEMENT_LOG.md`: this append only.
+
+### Focused evidence
+
+`flutter test --no-pub test/notehaven_sheet_accessibility_test.dart test/privacy_routes_test.dart --name 'sheet|editor direct route' --reporter expanded`
+
+Result: 5 passed. Three sheet matrix cases cover 320x568 at 2x, 568x320 at 2x,
+and 393x852 at default scale. They check actual supported action labels,
+scrollability, last-action bounds above the gesture region and at least 48dp
+ListTile heights. Modal routes inherit the reduced-motion flag and enlarged
+text via a MediaQuery around Navigator, not just the editor subtree.
+
+The interaction case checks sheet semantics labels, outside dismissal, focus
+reacquisition, labeled toolbar controls with measured 48dp minimum bounds,
+keyboard-open (200dp synthetic inset) and keyboard-closed transitions and Back
+dismissal. Exactly one expanded Quill toolbar is present in Format; the modal
+barrier prevents input to the underlying compact toolbar. It does not remove
+that underlying toolbar from the widget tree. Automatic IME restoration and
+zero-duration system motion were not established by these assertions.
+
+Delete is absent from the implemented Note Options sheet; the test asserts
+absence rather than certifying destructive styling for an unsupported action.
+Recording remains disabled; no recorder or checklist implementation was added.
+The existing direct-private-editor test confirms cancelled PIN authentication
+denies private data before editor actions become available. This is a host
+authorization regression, not native biometric acceptance.
+
+`dart format` ran only on changed Dart files; pre-existing editor formatting
+outside the modified padding blocks was retained. `git diff --check` passed.
+`flutter analyze --no-pub` passed with no issues (29.6 seconds).
+Outcome: PASS for targeted host checks. Only the Cycle 5 padding hunks, its
+test and log append are included in its local commit. Logs:
+`%TEMP%/notehaven-cycle5-red.log`, `notehaven-cycle5-check.log`,
+`notehaven-cycle5-check2.log`, `notehaven-cycle5-red-confirmed.log`,
+`notehaven-cycle5-green.log`, `notehaven-cycle5-analyze.log`.
+
+Tools: Git, PowerShell, Dart formatter, focused Flutter widget/authorization
+tests, analyzer, claude-mem work state. Skills: systematic debugging and TDD.
+No new package/API required Context7. No full suite, APK build, native test,
+schema change, merge, push or follow-on cycle was run.
+
+### Single final audit handoff
+
+Cycle commits: Cycle 2 `7ac6eb5`; Cycle 5 is the local commit containing this
+entry, subject `fix(editor): keep sheet actions above bottom system insets`.
+Cycles 1, 3 and 4 remain partial/uncommitted; no pass is implied for them.
+Their audio copy, query-generation fix and outgoing-Hero patch must be reviewed
+as separate outstanding work, along with test cleanup/stalls. Do not include
+them silently in an accepted release or claim a clean overall regression run.
+
+Final native scenarios: compact/landscape 2x text and gesture navigation;
+keyboard open/close and focus/cursor restoration; TalkBack traversal, action
+names, disabled recording and effective touch targets; system reduced motion;
+private PIN/biometric cancellation and FLAG_SECURE; rapid creation, view-mode
+switching, Search and drawer/rail resume; autosave reopen and process death;
+authorized sharing and backup/recovery. Build only after the final audit is
+separately authorized. No new APK was produced in Cycle 5.

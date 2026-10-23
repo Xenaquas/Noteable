@@ -593,7 +593,12 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       builder: (ctx) => SingleChildScrollView(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom + 16),
+        padding: EdgeInsets.only(
+          bottom:
+              MediaQuery.viewInsetsOf(ctx).bottom +
+              MediaQuery.paddingOf(ctx).bottom +
+              16,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1247,7 +1252,12 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       context: context, useSafeArea: true, isScrollControlled: true,
       showDragHandle: true,
       builder: (ctx) => SingleChildScrollView(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom + 16),
+        padding: EdgeInsets.only(
+          bottom:
+              MediaQuery.viewInsetsOf(ctx).bottom +
+              MediaQuery.paddingOf(ctx).bottom +
+              16,
+        ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(title: const Text('Note options'), subtitle: Text(
             _loadedNote == null ? 'New note' : 'Edited ${_loadedNote!.updatedAt.toLocal()}')),
