@@ -92,6 +92,58 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Checkpoint 5.2 — Search ViewModel & Races (F14)', () {
+    testWidgets(
+      'replacement invalidates old response before debounce executes',
+      (tester) async {
+        final pending = Completer<List<NoteEntity>>();
+        final notes = _FakeNoteRepo()..nextSearchCompleter = pending;
+        final vm = SearchViewModel(notes, _FakeTaskRepo());
+        addTearDown(vm.dispose);
+        vm.query = 'old';
+        final oldSearch = vm.searchNow();
+        vm.onQueryChanged('new');
+        notes.nextSearchCompleter = null;
+        notes.notes = [
+          _createNote(id: 2, title: 'new result', content: 'current'),
+        ];
+        pending.complete([
+          _createNote(id: 1, title: 'old result', content: 'stale'),
+        ]);
+        await oldSearch;
+        expect(vm.query, 'new');
+        expect(vm.results, isEmpty);
+        await tester.pump(const Duration(milliseconds: 320));
+        expect(vm.results.single.note!.title, 'new result');
+      },
+    );
+
+    testWidgets(
+      'replacement hides previous results and clear rejects in-flight completion',
+      (tester) async {
+        final notes = _FakeNoteRepo(
+          notes: [_createNote(id: 1, title: 'old', content: 'old')],
+        );
+        final vm = SearchViewModel(notes, _FakeTaskRepo());
+        addTearDown(vm.dispose);
+        vm.query = 'old';
+        await vm.searchNow();
+        vm.onQueryChanged('replacement');
+        expect(vm.filtered, isEmpty);
+        final pending = Completer<List<NoteEntity>>();
+        notes.nextSearchCompleter = pending;
+        final search = vm.searchNow();
+        vm.clear();
+        pending.complete([
+          _createNote(id: 2, title: 'replacement', content: 'late'),
+        ]);
+        await search;
+        await tester.pump(const Duration(milliseconds: 320));
+        expect(vm.results, isEmpty);
+        expect(vm.query, isEmpty);
+        expect(vm.loading, isFalse);
+      },
+    );
+
     test('Debounced search fires after 320ms and combines notes and tasks', () async {
       final note = _createNote(id: 1, title: 'Flutter Architecture', content: 'Clean code');
       final task = _createTask(id: 10, title: 'Fix Flutter tests');

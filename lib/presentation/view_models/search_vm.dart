@@ -55,6 +55,10 @@ class SearchViewModel extends ChangeNotifier {
       clear();
       return;
     }
+    // Invalidate at input time, including the window before debounce fires.
+    _generation++;
+    results = [];
+    loading = false;
     notifyListeners();
     _debounce = Timer(const Duration(milliseconds: 320), () async {
       await searchNow();
