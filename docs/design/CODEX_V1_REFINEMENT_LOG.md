@@ -178,6 +178,183 @@ Outcome: PASS for the targeted host scope. Analyzer reported no issues;
 copy and its test remain unstaged. This log retains Cycle 1 history as supplied.
 Native-only acceptance remains explicitly outstanding for the final audit.
 
+## Cycle 3 Notes feed search filters and privacy
+
+Date: 24 October 2026. Starting HEAD: `7ac6eb5` on
+`codex/notehaven-v1-ux`. Result: PARTIAL, uncommitted. Only Cycle 3 was
+authorized. Cycle 1's unstaged editor/audio test and all unrelated artifacts
+remain preserved. No AGENTS.md was found in earlier repository discovery;
+this cycle introduces no new working directory or instruction scope.
+
+### Reproduced search defect and minimal fix
+
+The generation token previously advanced when `searchNow` ran, not when the
+query text changed. An old request could therefore complete during the new
+query's 320 ms debounce window and publish results under the new query text.
+Previously displayed results also remained visible while replacement debounced.
+Two new controlled-completer/fake-clock regressions failed before the fix.
+
+`onQueryChanged` now increments the existing generation token and clears old
+results/loading immediately for a changed nonempty query. It keeps the existing
+repository calls, result filtering, ordering and debounce duration. Clear still
+invalidates generation and cancels debounce. This is the only production fix.
+
+Cycle 3 changed files:
+
+- `lib/presentation/view_models/search_vm.dart`: four-line invalidation fix.
+- `test/phase5_search_test.dart`: debounce-window replacement and in-flight clear regressions.
+- `test/notehaven_discovery_test.dart`: compact feed/search privacy and navigation checks.
+- `docs/design/CODEX_V1_REFINEMENT_LOG.md`: this append.
+
+### Privacy and feed evidence
+
+The actual existence-disclosure policy comes from repository `_summary`:
+locked records retain ID/existence but redact title to Locked note, erase
+category/body, clear pin state and zero timestamps. Search SQL excludes locked
+records; the existing search view model also excludes `isLocked` results.
+This cycle preserves that policy rather than allowing private metadata in search.
+
+Search chips are existing content-type filters All/Notes/Tasks, not note
+categories. No category-filter feature or noncanonical category was introduced.
+Canonical note categories remain Personal/Work/Ideas; the synthetic PRIVATE TAG
+fixture tests redaction, not a supported category addition.
+
+At 320x568 / 1.8x, the new discovery case verified Notes initial selection,
+search reachability, feed/search semantics without synthetic private title,
+body, category or attachment name, and empty private search results. It checked
+that sorting and pinned metadata survive a grid/list round trip before the
+navigation failure surfaced. No pinned-section redesign or sorting change was
+made. Scroll position and dynamic-theme code were left untouched; preserving
+their behavior across every native transition was not independently established.
+
+### Targeted results and stop gate
+
+Baseline `phase5_search_test.dart` plus `notehaven_home_ux_test.dart`: 8 passed.
+After the fix, all 9 search tests passed, including replacement before debounce,
+clear while a request is pending, existing out-of-order handling and locked-note
+exclusion. No wall-clock delay was added in the new race regressions.
+
+Combined command:
+
+`flutter test --no-pub test/phase5_search_test.dart test/notehaven_discovery_test.dart --reporter expanded`
+
+Result: 9 passed, 3 failed. The first discovery case (320x568 / 1.8x) surfaced
+“multiple heroes that share the same tag”, tag `note-2`, when opening Search
+after a rapid grid/list round trip. Subsequent 320x568 / 2.0x and 393x852 /
+default cases timed out waiting for initial content. They are failures, not
+successful layout/privacy checks. The compact layout gate is therefore OPEN.
+
+Per the shared operating contract's unexpected-failure stop gate, this second
+defect was not fixed, tests were not skipped, and no commit was made. Retain the
+new failing discovery case as reproduction evidence. Investigate overlapping
+view-transition Hero subtrees before accepting the cycle; do not mask the error
+by merely delaying search navigation in the test.
+
+`dart format` ran only on changed Dart files; pre-existing formatting outside
+the modified blocks was retained. `git diff --check` passed.
+`flutter analyze --no-pub` passed with no issues (24.2 seconds).
+Logs are `%TEMP%/notehaven-cycle3-baseline.log`,
+`notehaven-cycle3-red.log`, `notehaven-cycle3-check.log` and
+`notehaven-cycle3-analyze.log`.
+
+Tools/skills: Git, PowerShell, ripgrep, Dart formatter, focused Flutter tests,
+analyzer, claude-mem work state; systematic debugging and TDD. No package API
+uncertainty required Context7. No Figma/Stitch call, full suite, Android test,
+APK build, dependency/schema/auth change, merge, push or next cycle was run.
+
+Handoff: preserve the uncommitted query invalidation fix; resolve the duplicate
+Hero navigation failure under separate authorization; rerun all three compact
+cases; keep private existence redacted and search exclusion intact; reserve
+TalkBack, real IME and native transition acceptance for the final Android audit.
+
+## Cycle 4 FAB drawer and tablet rail resilience
+
+Date: 24 October 2026. Starting HEAD: `7ac6eb5`, branch
+`codex/notehaven-v1-ux`. Only Cycle 4 authorized. Result: PARTIAL,
+uncommitted. Prior Cycle 1/3 code, tests, log history and unrelated artifacts
+were preserved. The Cycle 3 reproduction file was not edited or committed.
+
+### Rail audit answer
+
+The actual `_destinations` contains SIX entries, in order:
+All (0), Notes (1), Tasks (2), Schedule (3), Private notes (4), Settings (5).
+The four-tab controller uses indices 0..3, which map to the first four rail
+entries. `NavigationRail.selectedIndex` receives that index directly. There is
+no `clamp(0, 4)` in the active rail code. Private notes and Settings invoke
+authorized vault/settings navigation rather than selecting primary tabs.
+No rail index, destination count, top tab or All dashboard change was justified.
+
+### One focused navigation repair
+
+Reproduced the Cycle 3 duplicate Hero failure before editing:
+
+`flutter test --no-pub test/notehaven_discovery_test.dart --plain-name 'scale 1.8' --reporter expanded`
+
+The Notes feed's AnimatedSwitcher keeps outgoing grid/list trees mounted for
+its 350 ms animation. Their note Heroes collide with the active feed when a
+route is pushed immediately after view switching. The six-line repair uses
+the existing AnimatedSwitcher layout builder and wraps outgoing children in
+`HeroMode(enabled: false)`. The current feed remains eligible for Hero
+navigation. Feed sorting, identities, controller state and transition timing
+are preserved. No new overlay/navigation framework was introduced.
+
+Rerunning the prior reproduction removed the duplicate-Hero assertion and
+completed its body assertions, but failed framework cleanup because the older
+test disposes its semantics handle only in addTearDown. This is NOT recorded
+as a passing reproduction. The old test was preserved for its owning cycle.
+
+### Targeted navigation evidence and stop condition
+
+New `test/notehaven_navigation_resilience_test.dart` covers intended scenarios:
+rapid view switches followed by Search, duplicate primary/expansion callbacks,
+outside/Back dismissal, blank text capture without duplicate note creation,
+task/event form opening, drawer mappings, and rail selection across tabs/resume.
+
+Initial focused command with `test/notehaven_home_ux_test.dart` finished
+2 passed / 4 failed. The existing home navigation test and the new six-entry
+rail test passed. The rail test exercised tab changes, rail callbacks for
+indices 0..3 and simulated inactive/resumed state, with valid selected indices.
+
+The new tests also exposed harness issues: tooltip finder selected RawTooltip
+rather than the FAB itself, and transition checks advanced time before the
+initial animation frame. Those setups were corrected, without changing product
+code. A rerun of the new test file did not complete cleanly; it was terminated
+by its identified Flutter test process tree after stalling. No unrelated app,
+emulator or process was stopped. It is ABORTED, not PASS. FAB dismissal,
+task/event Back and blank-note creation counts therefore remain unverified by
+a completed passing run. No failures were skipped to produce a green result.
+
+Under the shared unexpected-failure stop gate, no second production repair or
+commit was made. The patch and new tests remain uncommitted. This cycle does
+not certify all navigation routes as regression-free.
+
+Changed Cycle 4 paths:
+
+- `lib/presentation/views/home/home_screen.dart`: outgoing Hero suppression only.
+- `test/notehaven_navigation_resilience_test.dart`: new targeted widget tests.
+- `docs/design/CODEX_V1_REFINEMENT_LOG.md`: this append only.
+
+`dart format` ran only on the two changed Dart files; pre-existing home
+formatting was retained to avoid broad churn. `git diff --check` passed.
+`flutter analyze --no-pub` passed with no issues (26.5 seconds). Logs:
+`%TEMP%/notehaven-cycle4-red.log`, `notehaven-cycle4-transition.log`,
+`notehaven-cycle4-check.log`, `notehaven-cycle4-check2.log`,
+`notehaven-cycle4-analyze.log`.
+
+### Risk and handoff
+
+Outgoing Hero suppression is a local transition change, but its broader
+navigation suite is not green. Preserve all uncommitted cycle patches. Resolve
+test completion/cleanup and verify the six-line repair without adding arbitrary
+waits that hide navigation bugs. Keep the verified six-entry rail mapping.
+Before final acceptance, complete rapid-tap, outside/Back, text/task/event,
+private vault cancellation and Settings checks, including real Android input,
+TalkBack labels/targets and app resume. No native behavior is certified here.
+
+Tools: Git, PowerShell, ripgrep, Dart formatter, focused Flutter tests/analyzer,
+claude-mem work state. Skills: systematic debugging and TDD. No new dependency,
+schema/auth change, full suite, Android build/test, merge, push or next cycle.
+
 ## Cycle 5 Bottom sheet accessibility and responsive polish
 
 Date: 24 October 2026. Starting HEAD: `7ac6eb5`, branch
@@ -259,3 +436,47 @@ private PIN/biometric cancellation and FLAG_SECURE; rapid creation, view-mode
 switching, Search and drawer/rail resume; autosave reopen and process death;
 authorized sharing and backup/recovery. Build only after the final audit is
 separately authorized. No new APK was produced in Cycle 5.
+
+## Audit Correction A — Reconciliation of Five Cycles and Reproducible Baseline
+
+Date: 24 October 2026. Branch: `codex/notehaven-v1-ux`.
+Starting HEAD: `f932e5c` (historical baseline ancestor: `c18f6cb`).
+Audited report: `docs/reviews/NOTEHAVEN_V1_CODEX_FIVE_CYCLE_AUDIT.md`.
+Objective: Reconcile five refinement cycles into Git history, repair minimal test setups, and establish a verified baseline without diluting assertions or starting new UI work.
+
+### Cycle-by-Cycle Reconciliation Summary
+
+| Cycle | Description | Status & Action | Commit Hash | Validated Tests |
+|---|---|---|---|---|
+| 1 | Truthful action copy (audio unavailable) | PASS (repaired test setup wait for attachment loading) | `522c35e` | `notehaven_editor_ux_test.dart` (2/2), `note_share_archive_test.dart` (1/1) |
+| 2 | Editor Back flush before debounce | PASS (historical commit preserved) | `7ac6eb5` | `note_editor_autosave_test.dart`, `note_editor_save_order_test.dart` (9/9) |
+| 3 | Search query generation token invalidation | PASS (repaired SemanticsHandle try/finally & fixture prefs reset) | `30c0dc6` | `phase5_search_test.dart` (9/9), `notehaven_discovery_test.dart` (3/3) |
+| 4 | Outgoing Hero suppression in feed AnimatedSwitcher | PARTIAL — Production fix committed; test suite preserved uncommitted | `05d24b2` (fix) | Outgoing Hero fix verified in `notehaven_discovery_test.dart`; `notehaven_navigation_resilience_test.dart` held for Correction B |
+| 5 | Sheet actions bottom system insets padding | PASS (historical commit preserved) | `f932e5c` | `notehaven_sheet_accessibility_test.dart` (5/5) |
+
+### Test Setup Repairs Performed
+
+1. **Cycle 1 (`test/notehaven_editor_ux_test.dart`)**:
+   - Issue: Opening the Insert sheet immediately after title rendering caused `pumpAndSettle` timeout due to the infinite animation of `CircularProgressIndicator` during attachment loading.
+   - Repair: Added `await pumpUntil(tester, () => find.text('Loading attachments...').evaluate().isEmpty);` before opening Insert, replaced blanket `pumpAndSettle` with targeted `pumpUntil` waiting for modal elements, and properly dismissed the options sheet before tearing down the widget.
+   - Result: 3/3 passing in 4 seconds. Zero production code changes; zero assertion dilution.
+
+2. **Cycle 3 (`test/notehaven_discovery_test.dart`)**:
+   - Issue 1: `tester.ensureSemantics()` handle was disposed in `addTearDown`, which runs after `WidgetTester._verifySemanticsHandlesWereDisposed`, triggering framework verification failures in cases 1 and 3.
+   - Repair 1: Wrapped widget tree execution in `try / finally` with `semantics.dispose()` guaranteed before test body completion.
+   - Issue 2: Test 1 (`Size(320, 568)` scale 1.8) persisted `SortOption.title` into `SharedPreferences`. In Test 2 (`Size(320, 568)` scale 2.0), the persisted sort option placed "Locked note" ahead of "PUBLIC TITLE". Combined with 2.0x font scaling on a 568px screen, "PUBLIC TITLE" was positioned below the viewport and not laid out by `SliverList`, causing a 30s timeout.
+   - Repair 2: Added `setUp(() async { await f.prefs.clear(); });` to ensure clean fixture isolation between viewports.
+   - Result: 12/12 passing in 4 seconds (`phase5_search_test.dart` + `notehaven_discovery_test.dart`).
+
+3. **Cycle 4 (`lib/presentation/views/home/home_screen.dart` + `test/notehaven_navigation_resilience_test.dart`)**:
+   - Validated: The 6-line layout builder wrapping outgoing AnimatedSwitcher children in `HeroMode(enabled: false)` cleanly eliminates duplicate Hero tag collisions during rapid feed switches. This is independently validated by `notehaven_discovery_test.dart` scale 1.8 passing cleanly.
+   - Root cause of test failure: In `test/notehaven_navigation_resilience_test.dart`, `EditableTextState._handleFocusChanged` changes `_titleController.selection`, which triggers `_handleEdited()` and sets `_dirty = true` on empty new notes. When Back is tapped, `_confirmExit` treats the empty note as dirty, skips auto-save via `_shouldSkipAutoSave()`, and opens an unhandled "Discard changes?" AlertDialog, stalling the test.
+   - Action: Production fix committed as `05d24b2`. The test suite `test/notehaven_navigation_resilience_test.dart` is preserved uncommitted in the working tree for Correction B investigation without masking the defect.
+
+### Ending State
+
+- HEAD: committed under Audit Correction A sequence.
+- Static Analysis: `flutter analyze --no-pub` PASS (0 issues, 29.3s).
+- Targeted Render / Responsive: 72/72 PASS (39s).
+- Uncommitted preserved artifacts: `test/notehaven_navigation_resilience_test.dart`, `integration_test/notehaven_ux_test.dart`, `test/notehaven_render_test.dart`, documentation, and build cache.
+
