@@ -637,8 +637,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.mic_none_outlined),
-              title: const Text('Record audio'),
-              subtitle: Text(_recorderReady ? 'Inline voice memo' : 'Mic not ready'),
+              title: Text(
+                _recorderReady ? 'Record audio' : 'Audio recording unavailable',
+              ),
+              subtitle: Text(
+                _recorderReady
+                    ? 'Inline voice memo'
+                    : 'Unavailable in this preview',
+              ),
               onTap: !_recorderReady && !_isRecording
                   ? null
                   : () {

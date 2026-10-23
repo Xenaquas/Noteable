@@ -8,15 +8,76 @@ void main() {
   final f = PrivacyFixture();
   setUpAll(() => f.open());
   tearDownAll(f.close);
-  testWidgets('editor exposes focused actions and retains formatting', (tester) async {
+  testWidgets(
+    'Insert accurately marks unavailable audio and omits deferred actions',
+    (tester) async {
+      await tester.pumpWidget(f.app(const NoteEditorScreen(noteId: 1)));
+      await pumpUntil(
+        tester,
+        () => find.text('PUBLIC TITLE').evaluate().isNotEmpty,
+      );
+      await pumpUntil(
+        tester,
+        () => find.text('Loading attachments...').evaluate().isEmpty,
+      );
+      await tester.tap(find.byTooltip('Insert'));
+      await pumpUntil(tester, () => find.text('Files').evaluate().isNotEmpty);
+      final audio = find.widgetWithText(
+        ListTile,
+        'Audio recording unavailable',
+      );
+      expect(audio, findsOneWidget);
+      expect(tester.widget<ListTile>(audio).onTap, isNull);
+      expect(find.text('Unavailable in this preview'), findsOneWidget);
+      expect(find.text('Mic not ready'), findsNothing);
+      expect(find.text('Checklist'), findsNothing);
+      expect(
+        tester.widget<ListTile>(find.widgetWithText(ListTile, 'Files')).onTap,
+        isNotNull,
+      );
+      await tester.tapAt(const Offset(10, 10));
+      await pumpUntil(tester, () => find.text('Files').evaluate().isEmpty);
+      await tester.tap(find.byTooltip('Note options'));
+      await pumpUntil(
+        tester,
+        () => find.text('Change category').evaluate().isNotEmpty,
+      );
+      for (final deferred in [
+        'Reminder',
+        'Find in note',
+        'Make a copy',
+        'Share / Export',
+        'Delete note',
+      ]) {
+        expect(find.text(deferred), findsNothing);
+      }
+      expect(find.widgetWithText(ListTile, 'Save'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Change category'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await pumpUntil(
+        tester,
+        () => find.text('Change category').evaluate().isEmpty,
+      );
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets('editor exposes focused actions and retains formatting', (
+    tester,
+  ) async {
     await tester.pumpWidget(f.app(const NoteEditorScreen(noteId: 1)));
-    await pumpUntil(tester, () => find.text('PUBLIC TITLE').evaluate().isNotEmpty);
+    await pumpUntil(
+      tester,
+      () => find.text('PUBLIC TITLE').evaluate().isNotEmpty,
+    );
     expect(find.byTooltip('Pin note'), findsOneWidget);
     expect(find.byTooltip('Note options'), findsOneWidget);
     expect(find.byTooltip('Insert'), findsOneWidget);
     expect(find.byTooltip('Format'), findsOneWidget);
     expect(find.byTooltip('Save'), findsOneWidget);
-    await pumpUntil(tester, () => find.text('Loading attachments...').evaluate().isEmpty);
+    await pumpUntil(
+      tester,
+      () => find.text('Loading attachments...').evaluate().isEmpty,
+    );
     await tester.tap(find.byTooltip('Pin note'));
     await tester.tap(find.byTooltip('Save'));
     await tester.pump(const Duration(seconds: 3));
@@ -25,7 +86,13 @@ void main() {
     await tester.tap(find.byTooltip('Insert'));
     await tester.pumpAndSettle();
     expect(find.text('Files'), findsOneWidget);
-    expect(find.ancestor(of: find.text('Files'), matching: find.byType(SingleChildScrollView)), findsWidgets);
+    expect(
+      find.ancestor(
+        of: find.text('Files'),
+        matching: find.byType(SingleChildScrollView),
+      ),
+      findsWidgets,
+    );
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Note options'));
