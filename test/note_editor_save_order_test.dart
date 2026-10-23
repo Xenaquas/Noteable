@@ -206,6 +206,114 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('rapid body edits and Back flush before the debounce fires', (
+    tester,
+  ) async {
+    final id = await open(tester, pushed: true);
+    await edit(tester, 'rapid first');
+    await edit(tester, 'rapid final');
+    expect(observed.writes, 0);
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pump();
+    expect(find.text('Discard changes?'), findsNothing);
+    await pumpUntil(
+      tester,
+      () => find.byType(NoteEditorScreen).evaluate().isEmpty,
+    );
+    expect(observed.writes, 1);
+    expect(
+      (await tester.runAsync(() => observed.getNote(id)))!.contentPlain,
+      'rapid final',
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'format and Insert preserve controller selection and usable focus',
+    (tester) async {
+      final id = await open(tester);
+      final editor = tester.widget<quill.QuillEditor>(
+        find.byType(quill.QuillEditor),
+      );
+      final controller = editor.controller;
+      const cursor = TextSelection.collapsed(offset: 3);
+      controller.updateSelection(cursor, quill.ChangeSource.local);
+      editor.focusNode.requestFocus();
+      await tester.pump();
+      await tester.ensureVisible(find.byTooltip('Format'));
+      await tester.tap(find.byTooltip('Format'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(quill.QuillSimpleToolbar), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(quill.QuillSimpleToolbar), findsNothing);
+      await tester.ensureVisible(find.byTooltip('Insert'));
+      await tester.tap(find.byTooltip('Insert'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Files'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        identical(
+          tester
+              .widget<quill.QuillEditor>(find.byType(quill.QuillEditor))
+              .controller,
+          controller,
+        ),
+        isTrue,
+      );
+      expect(controller.selection, cursor);
+      editor.focusNode.requestFocus();
+      await tester.pump();
+      expect(editor.focusNode.hasFocus, isTrue);
+      controller.replaceText(
+        3,
+        0,
+        ' continued',
+        const TextSelection.collapsed(offset: 13),
+      );
+      await tester.pump(const Duration(seconds: 3));
+      await pumpUntil(tester, () => find.text('Saved').evaluate().isNotEmpty);
+      expect(
+        (await tester.runAsync(() => observed.getNote(id)))!.contentPlain,
+        'ini continuedtial',
+      );
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('pause and resume retain pending body and controller', (
+    tester,
+  ) async {
+    final id = await open(tester);
+    final controller = tester
+        .widget<quill.QuillEditor>(find.byType(quill.QuillEditor))
+        .controller;
+    await edit(tester, 'resumed revision');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds: 3));
+    await pumpUntil(tester, () => find.text('Saved').evaluate().isNotEmpty);
+    expect(
+      identical(
+        tester
+            .widget<quill.QuillEditor>(find.byType(quill.QuillEditor))
+            .controller,
+        controller,
+      ),
+      isTrue,
+    );
+    expect(
+      (await tester.runAsync(() => observed.getNote(id)))!.contentPlain,
+      'resumed revision',
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Back waits for an already pending save before leaving', (
     tester,
   ) async {

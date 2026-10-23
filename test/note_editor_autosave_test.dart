@@ -54,11 +54,13 @@ void main() {
       ' amended',
       const TextSelection.collapsed(offset: 15),
     );
+    final expectedDelta = controller.document.toDelta().toJson();
     await tester.pump(const Duration(seconds: 3));
     await pumpUntil(tester, () => find.text('Saved').evaluate().isNotEmpty);
     final saved = await tester.runAsync(() => fixture.repo.getNote(id));
+    expect(jsonDecode(saved!.contentJson), expectedDelta);
     // Boolean assertions keep note bodies out of committed failure logs.
-    expect(saved!.contentPlain == 'initial amended', isTrue);
+    expect(saved.contentPlain == 'initial amended', isTrue);
     expect(
       (jsonDecode(saved.contentJson) as List).any(
         (dynamic op) => op['attributes']?['bold'] == true,
@@ -75,6 +77,7 @@ void main() {
         .widget<quill.QuillEditor>(find.byType(quill.QuillEditor))
         .controller;
     expect(reopened.document.toPlainText().trim() == 'initial amended', isTrue);
+    expect(reopened.document.toDelta().toJson(), expectedDelta);
     expect(
       (await tester.runAsync(() => AppDatabase.instance.db))!.isOpen,
       isTrue,

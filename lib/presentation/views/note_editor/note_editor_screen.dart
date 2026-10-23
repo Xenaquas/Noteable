@@ -1168,8 +1168,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   Future<bool> _confirmExit() async {
     await _saveInFlight;
     if (!mounted) return false;
+    if (_dirty && !_isLocked && !_saveFailed && !_shouldSkipAutoSave()) {
+      await _save(fromAuto: true);
+      if (!mounted) return false;
+    }
     if (_dirty && !_isSaving) {
-      final decision = await showDialog<bool>(
+      final decision =
+          await showDialog<bool>(
             context: context,
             builder: (ctx) => AlertDialog(
               title: const Text('Discard changes?'),
