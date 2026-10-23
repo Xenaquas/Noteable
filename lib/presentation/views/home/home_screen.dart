@@ -617,6 +617,12 @@ class _NotesPane extends ConsumerWidget {
           duration: const Duration(milliseconds: 350),
           switchInCurve: Curves.easeInOutCubic,
           switchOutCurve: Curves.easeInOutCubic,
+          // Only the active feed may contribute Heroes to a route transition.
+          layoutBuilder: (currentChild, previousChildren) =>
+              AnimatedSwitcher.defaultLayoutBuilder(currentChild, [
+                for (final child in previousChildren)
+                  HeroMode(enabled: false, child: child),
+              ]),
           transitionBuilder: (child, animation) {
             return FadeTransition(
               opacity: animation,
