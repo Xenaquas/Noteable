@@ -39,6 +39,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   final _titleController = TextEditingController();
   final _editorFocusNode = FocusNode();
   final _editorScrollController = ScrollController();
+  String _lastTitle = '';
 
   late quill.QuillController _quillController;
   StreamSubscription<quill.DocChange>? _documentChanges;
@@ -79,7 +80,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       selection: const TextSelection.collapsed(offset: 0),
     );
     _documentChanges = _quillController.document.changes.listen((_) => _handleEdited());
-    _titleController.addListener(_handleEdited);
+    _titleController.addListener(_handleTitleChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _load();
     });
@@ -106,6 +107,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     if (widget.noteId == null) {
       _loadedNote = null;
       _titleController.text = '';
+      _lastTitle = '';
+      _dirty = false;
       _replaceQuillController(
         quill.QuillController(
           document: quill.Document(),
@@ -136,6 +139,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _loadedNote = note;
     _attachmentsReady = false;
     _titleController.text = note.title;
+    _lastTitle = note.title;
     _selectedCategory = note.category.isNotEmpty ? note.category : "Personal";
     _isLocked = note.isLocked;
     _isPinned = note.isPinned;
@@ -159,6 +163,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadAttachmentsLazy(note.id!);
     });
+  }
+
+  void _handleTitleChanged() {
+    if (_hydrating || !mounted) return;
+    if (_titleController.text == _lastTitle) return;
+    _lastTitle = _titleController.text;
+    _handleEdited();
   }
 
   void _handleEdited() {
@@ -779,6 +790,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       if (!mounted) return;
 
       _loadedNote = draft.copyWith(id: savedId);
+      _lastTitle = _titleController.text;
       setState(() {
         _dirty = revision != _editRevision;
         _lastSavedAt = DateTime.now();
@@ -831,8 +843,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     return ChoiceChip(
                       label: Text(c),
                       selected: selected,
-                      onSelected: (_) =>
-                          setState(() => _selectedCategory = c),
+                      onSelected: (_) {
+                        if (_selectedCategory != c) {
+                          setState(() => _selectedCategory = c);
+                          _handleEdited();
+                        }
+                      },
+
+
                     );
                   }).toList(),
                 ),

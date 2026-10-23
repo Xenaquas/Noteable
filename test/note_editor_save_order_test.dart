@@ -140,6 +140,45 @@ void main() {
     },
   );
 
+  testWidgets(
+    'new blank note autofocus and Back pops without discard dialog or saving',
+    (tester) async {
+      await open(tester, newNote: true, pushed: true);
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pump();
+      expect(find.text('Discard changes?'), findsNothing);
+      await pumpUntil(
+        tester,
+        () => find.byType(NoteEditorScreen).evaluate().isEmpty,
+      );
+      expect(observed.writes, 0);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'existing note title cursor and selection change does not mark dirty or save on Back',
+    (tester) async {
+      await open(tester, pushed: true);
+      final titleField = find.byType(TextField).first;
+      final titleController = tester.widget<TextField>(titleField).controller!;
+      titleController.selection = const TextSelection(baseOffset: 0, extentOffset: 4);
+      await tester.pump(const Duration(seconds: 3));
+      expect(observed.writes, 0);
+      expect(find.text('Unsaved'), findsNothing);
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pump();
+      expect(find.text('Discard changes?'), findsNothing);
+      await pumpUntil(
+        tester,
+        () => find.byType(NoteEditorScreen).evaluate().isEmpty,
+      );
+      expect(observed.writes, 0);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('edits during a pending save commit as a second revision', (
     tester,
   ) async {

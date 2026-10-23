@@ -480,3 +480,31 @@ Objective: Reconcile five refinement cycles into Git history, repair minimal tes
 - Targeted Render / Responsive: 72/72 PASS (39s).
 - Uncommitted preserved artifacts: `test/notehaven_navigation_resilience_test.dart`, `integration_test/notehaven_ux_test.dart`, `test/notehaven_render_test.dart`, documentation, and build cache.
 
+## Audit Correction B1 — Editor Dirty-State Reliability & Navigation Acceptance
+
+Date: 24 October 2026. Branch: `codex/notehaven-v1-ux`.
+Starting HEAD: `fcaa841`.
+Reported defect: Opening an empty or unchanged note flagged false-dirty edits upon title autofocus or cursor movement, prompting an unexpected "Discard changes?" AlertDialog on Back navigation and stalling automated navigation suites.
+
+### Root Cause Analysis
+
+In `_NoteEditorScreenState.initState`, `_titleController.addListener(_handleEdited)` was registered. `TextEditingController` notifies listeners on any mutation of `TextEditingValue` (which includes cursor offset, text selection, and composing ranges, not solely string mutations). Consequently, when `TextField` received autofocus (`autofocus: widget.noteId == null`) or cursor selection, `_handleEdited()` unconditionally set `_dirty = true` and incremented `_editRevision`. When Back was pressed, `_confirmExit()` evaluated `_dirty && !_shouldSkipAutoSave()`; since title, body, and attachments were empty, autosave was skipped, but `_dirty` remained true, triggering `showDialog` with the "Discard changes?" warning.
+
+### Minimal Implementation
+
+1. Tracked authoritative title snapshot via `String _lastTitle = ''` in `_NoteEditorScreenState`.
+2. Initialized `_lastTitle = ''` and `_dirty = false` in `_load()` for blank notes, and `_lastTitle = note.title` for existing notes.
+3. Replaced raw listener with `_handleTitleChanged()`: ignores notifications where `_titleController.text == _lastTitle`, isolating real textual edits from focus, cursor repositioning, and selection changes.
+4. Refreshed `_lastTitle = _titleController.text` upon successful note persistence in `_performSave()`.
+5. Wired explicit `_handleEdited()` to category `ChoiceChip` selection.
+6. Added permanent regression tests E01 and E02 into `test/note_editor_save_order_test.dart`.
+
+### Validation and Regressions
+
+- `flutter test --no-pub test/note_editor_save_order_test.dart test/note_editor_autosave_test.dart`: 11/11 PASS (20s).
+- `flutter test --no-pub test/notehaven_editor_ux_test.dart`: 2/2 PASS (3s).
+- `flutter test --no-pub test/notehaven_navigation_resilience_test.dart --name "(rapid view|expanded creation|creation choices|drawer maps)"`: 4/4 PASS (11s).
+- `flutter analyze --no-pub`: 0 issues found (22.7s).
+- Independent defect noted: In `test/notehaven_navigation_resilience_test.dart`, test 5 passes independently, but when run in sequence immediately after test 4, the un-popped Settings modal route interferes with fixture teardown during subsequent `open()`. This is isolated to the navigation test harness and reported for follow-up review.
+
+
