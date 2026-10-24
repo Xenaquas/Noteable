@@ -25,7 +25,7 @@ class AboutScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                'Second Brain',
+                'NoteHaven',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),

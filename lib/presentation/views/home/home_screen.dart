@@ -661,9 +661,11 @@ class _NotesPane extends ConsumerWidget {
                     ),
                   )
                 else if (vm.notes.isEmpty)
-                  const SliverFillRemaining(
+                  SliverFillRemaining(
                     hasScrollBody: false,
-                    child: _EmptyState(),
+                    child: _EmptyState(
+                      onAction: () => onOpenEditor(),
+                    ),
                   )
                 else ...[
                   for (final section in sections)
@@ -1607,16 +1609,8 @@ class _AllPaneState extends ConsumerState<_AllPane> {
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                      child: Column(
-                        children: [
-                          const _EmptyState(),
-                          const SizedBox(height: 12),
-                          FilledButton.icon(
-                            onPressed: () => widget.onOpenNote(),
-                            icon: const Icon(Icons.note_add_outlined),
-                            label: const Text('Create your first note'),
-                          ),
-                        ],
+                      child: _EmptyState(
+                        onAction: () => widget.onOpenNote(),
                       ),
                     ),
                   )
@@ -2136,9 +2130,11 @@ class _TasksPaneState extends ConsumerState<_TasksPane> {
               ),
             )
           else if (visibleTasks.isEmpty)
-            const SliverFillRemaining(
+            SliverFillRemaining(
               hasScrollBody: false,
-              child: _EmptyTasks(),
+              child: _EmptyTasks(
+                onAction: () => widget.onOpenTaskEditor(),
+              ),
             )
           else
             SliverPadding(
@@ -2759,70 +2755,178 @@ class _NoteSkeleton extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+  const _EmptyState({this.onAction});
+
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.note_add_outlined,
-            size: 72,
-            color: color.withValues(alpha: 0.6),
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    Widget content = Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 80,
+                height: 80,
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: colors.primary.withValues(alpha: 0.18),
+                    width: 1.5,
+                  ),
+                ),
+                child: Icon(
+                  Icons.auto_stories_outlined,
+                  size: 40,
+                  color: colors.primary,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Semantics(
+                header: true,
+                child: Text(
+                  'Every thought starts somewhere.',
+                  textAlign: TextAlign.center,
+                  style: textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: colors.onSurface,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Capture an idea, write a thought, or save something worth remembering.',
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.45,
+                ),
+              ),
+              if (onAction != null) ...[
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: onAction,
+                  icon: const Icon(Icons.edit_note_rounded),
+                  label: const Text('Create your first note'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 14,
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            'No notes yet',
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Create your first note with the + button and it will appear here automatically.',
-            textAlign: TextAlign.center,
-          ),
-        ],
+        ),
       ),
     );
+
+    if (reduceMotion) {
+      return content;
+    }
+
+    return content
+        .animate()
+        .fadeIn(duration: 180.ms, curve: Curves.easeOut);
   }
 }
 
 class _EmptyTasks extends StatelessWidget {
-  const _EmptyTasks();
+  const _EmptyTasks({this.onAction});
+
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.checklist_rtl,
-            size: 72,
-            color: color.withValues(alpha: 0.6),
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    Widget content = Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 80,
+                height: 80,
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: colors.primary.withValues(alpha: 0.18),
+                    width: 1.5,
+                  ),
+                ),
+                child: Icon(
+                  Icons.task_alt_rounded,
+                  size: 40,
+                  color: colors.primary,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Semantics(
+                header: true,
+                child: Text(
+                  'No tasks yet',
+                  textAlign: TextAlign.center,
+                  style: textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: colors.onSurface,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Add a task to organize your day and track your priorities.',
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.45,
+                ),
+              ),
+              if (onAction != null) ...[
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: onAction,
+                  icon: const Icon(Icons.add_task_rounded),
+                  label: const Text('Create your first task'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 14,
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            'No tasks yet',
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Add a task to start organizing your day.',
-            textAlign: TextAlign.center,
-          ),
-        ],
+        ),
       ),
     );
+
+    if (reduceMotion) {
+      return content;
+    }
+
+    return content
+        .animate()
+        .fadeIn(duration: 180.ms, curve: Curves.easeOut);
   }
 }
 
@@ -2924,35 +3028,38 @@ class _AppDrawer extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Material(
-        color: Colors.transparent,
-        child: ListTile(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-          ),
-          selected: isSelected,
-          selectedTileColor: colors.primaryContainer.withValues(alpha: 0.35),
-          selectedColor: colors.primary,
-          textColor: colors.onSurfaceVariant,
-          iconColor: colors.onSurfaceVariant,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
-          minVerticalPadding: 12,
-          leading: Icon(
-            iconData,
-            color: isSelected ? colors.primary : colors.onSurfaceVariant,
-            size: 24,
-          ),
-          title: Text(
-            d.label,
-            style: textTheme.labelLarge?.copyWith(
-              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-              color: isSelected ? colors.onSurface : colors.onSurfaceVariant,
+      child: Tooltip(
+        message: d.label,
+        child: Material(
+          color: Colors.transparent,
+          child: ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
             ),
+            selected: isSelected,
+            selectedTileColor: colors.primaryContainer.withValues(alpha: 0.35),
+            selectedColor: colors.primary,
+            textColor: colors.onSurfaceVariant,
+            iconColor: colors.onSurfaceVariant,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+            minVerticalPadding: 12,
+            leading: Icon(
+              iconData,
+              color: isSelected ? colors.primary : colors.onSurfaceVariant,
+              size: 24,
+            ),
+            title: Text(
+              d.label,
+              style: textTheme.labelLarge?.copyWith(
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected ? colors.onSurface : colors.onSurfaceVariant,
+              ),
+            ),
+            onTap: () {
+              Navigator.pop(context);
+              onSelect(d.route);
+            },
           ),
-          onTap: () {
-            Navigator.pop(context);
-            onSelect(d.route);
-          },
         ),
       ),
     );

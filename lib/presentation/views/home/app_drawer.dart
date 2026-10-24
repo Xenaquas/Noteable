@@ -51,7 +51,7 @@ class AppDrawer extends StatelessWidget {
               onTap: () {
                 showAboutDialog(
                   context: context,
-                  applicationName: 'Second Brain',
+                  applicationName: 'NoteHaven',
                   applicationVersion: '1.0.0',
                 );
               },
@@ -84,7 +84,7 @@ class _DrawerHeader extends StatelessWidget {
           const Icon(Icons.auto_awesome, color: Colors.white, size: 40),
           const SizedBox(height: 12),
           Text(
-            'Digital Memory',
+            'NoteHaven',
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   color: Colors.white,
                   fontWeight: FontWeight.w800,

@@ -117,16 +117,27 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               Expanded(
                 child: vm.loading
                     ? const _SearchSkeleton()
-                    : vm.filtered.isEmpty && vm.query.trim().isNotEmpty
-                        ? const _EmptyState()
-                        : ListView.separated(
-                            itemCount: vm.filtered.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 8),
-                            itemBuilder: (_, i) {
-                              final item = vm.filtered[i];
-                              return _SearchTile(item: item);
-                            },
-                          ),
+                    : vm.query.trim().isEmpty
+                        ? const _SearchPrompt()
+                        : vm.filtered.isEmpty
+                            ? _EmptyState(
+                                hasActiveFilter: vm.filter != SearchFilter.all,
+                                onClearQuery: () {
+                                  _controller.clear();
+                                  ref.read(searchVmProvider).clear();
+                                },
+                                onClearFilter: () {
+                                  ref.read(searchVmProvider).setFilter(SearchFilter.all);
+                                },
+                              )
+                            : ListView.separated(
+                                itemCount: vm.filtered.length,
+                                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                                itemBuilder: (_, i) {
+                                  final item = vm.filtered[i];
+                                  return _SearchTile(item: item);
+                                },
+                              ),
               ),
             ],
           ),
@@ -150,19 +161,141 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+  const _EmptyState({
+    this.hasActiveFilter = false,
+    this.onClearQuery,
+    this.onClearFilter,
+  });
+
+  final bool hasActiveFilter;
+  final VoidCallback? onClearQuery;
+  final VoidCallback? onClearFilter;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.search_off, size: 48, color: colors.onSurfaceVariant),
-          const SizedBox(height: 8),
-          Text('No matches', style: TextStyle(color: colors.onSurfaceVariant)),
-        ],
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: colors.primary.withValues(alpha: 0.18),
+                    width: 1.5,
+                  ),
+                ),
+                child: Icon(
+                  Icons.search_off_rounded,
+                  size: 36,
+                  color: colors.primary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Semantics(
+                header: true,
+                child: Text(
+                  'No matching notes found',
+                  textAlign: TextAlign.center,
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: colors.onSurface,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                hasActiveFilter
+                    ? 'No items matched this query under the current filter. Try resetting your filter or using a broader term.'
+                    : 'Try a different search term or check for typos.',
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (onClearQuery != null)
+                    OutlinedButton.icon(
+                      onPressed: onClearQuery,
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      label: const Text('Clear search'),
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  if (hasActiveFilter && onClearFilter != null)
+                    TextButton.icon(
+                      onPressed: onClearFilter,
+                      icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+                      label: const Text('Reset filter'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchPrompt extends StatelessWidget {
+  const _SearchPrompt();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.manage_search_rounded,
+              size: 48,
+              color: colors.onSurfaceVariant.withValues(alpha: 0.38),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Search across your notes and tasks',
+              textAlign: TextAlign.center,
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: colors.onSurface,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Find thoughts, checklists, and dates quickly.',
+              textAlign: TextAlign.center,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

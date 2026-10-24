@@ -92,7 +92,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   context,
                   title: 'Critical alarms',
                   body:
-                      'Open system Settings → Apps → Digital Memory → Notifications to customize critical alarms.',
+                      'Open system Settings → Apps → NoteHaven → Notifications to customize critical alarms.',
                 ),
               ),
               ListTile(
@@ -105,7 +105,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   context,
                   title: 'Standard reminders',
                   body:
-                      'Open system Settings → Apps → Digital Memory → Notifications to customize standard reminders.',
+                      'Open system Settings → Apps → NoteHaven → Notifications to customize standard reminders.',
                 ),
               ),
               const SizedBox(height: 6),
@@ -114,7 +114,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   context,
                   title: 'Notification settings',
                   body:
-                      'Open system Settings → Apps → Digital Memory → Notifications.',
+                      'Open system Settings → Apps → NoteHaven → Notifications.',
                 ),
                 icon: const Icon(Icons.settings_outlined),
                 label: const Text('How to open settings'),
@@ -300,7 +300,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     const _ActionTile(
                       icon: Icons.favorite_outline,
-                      title: 'Digital Memory',
+                      title: 'NoteHaven',
                       subtitle: 'Offline-first notes, tasks & schedule',
                     ),
                     _ActionTile(
@@ -798,7 +798,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Second Brain',
+                    'NoteHaven',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontSize: 18 * temp,
                           fontWeight: FontWeight.w700,

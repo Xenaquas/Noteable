@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:table_calendar/table_calendar.dart';
 
@@ -1174,52 +1175,84 @@ class _ScheduleDayView extends StatelessWidget {
     final totalHours = (endHour - startHour + 1).clamp(1, 24);
 
     if (allDay.isEmpty && timelineItems.isEmpty) {
-      return Center(
+      final reduceMotion = MediaQuery.disableAnimationsOf(context);
+      final textTheme = Theme.of(context).textTheme;
+
+      Widget emptyContent = Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.event_available_outlined,
-                size: 56,
-                color: Theme.of(context)
-                    .colorScheme
-                    .onSurfaceVariant
-                    .withValues(alpha: 0.6),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'No events for this day',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: colors.primary.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: colors.primary.withValues(alpha: 0.18),
+                      width: 1.5,
                     ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Plan ahead by creating an event on your schedule.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  child: Icon(
+                    Icons.event_available_outlined,
+                    size: 40,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'No events for this day',
+                    textAlign: TextAlign.center,
+                    style: textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurface,
+                      letterSpacing: -0.3,
                     ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: () => onQuickAdd(DateTime(
-                  selectedDay.year,
-                  selectedDay.month,
-                  selectedDay.day,
-                  9,
-                  0,
-                )),
-                icon: const Icon(Icons.add),
-                label: const Text('Create Event'),
-              ),
-            ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Plan ahead by creating an event on your schedule.',
+                  textAlign: TextAlign.center,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: () => onQuickAdd(DateTime(
+                    selectedDay.year,
+                    selectedDay.month,
+                    selectedDay.day,
+                    9,
+                    0,
+                  )),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Create Event'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 14,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
+
+      if (reduceMotion) return emptyContent;
+      return emptyContent
+          .animate()
+          .fadeIn(duration: 180.ms, curve: Curves.easeOut);
     }
 
     return Column(

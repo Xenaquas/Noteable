@@ -15,6 +15,8 @@ class LockService {
        _auth = auth ?? AuthService(), _pins = PinStore(prefs),
        _isNoteLocked = isNoteLocked, _lockedNoteIds = lockedNoteIds;
 
+  static const String kBiometricReason = 'Unlock NoteHaven';
+
   final PinStore _pins;
   final AuthService _auth;
   final NoteAuthorization authorization;
@@ -141,7 +143,7 @@ class LockService {
   Future<bool> resumeWithDevice() => authorization.resume(() async {
     try {
       await hasPin();
-      return await _auth.authenticate(reason: 'Unlock Digital Memory');
+      return await _auth.authenticate(reason: kBiometricReason);
     } catch (_) { return false; }
   });
 

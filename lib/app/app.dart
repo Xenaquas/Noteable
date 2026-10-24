@@ -30,7 +30,7 @@ class App extends ConsumerWidget {
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {
         return MaterialApp(
-          title: 'Digital Memory',
+          title: 'NoteHaven',
           debugShowCheckedModeBanner: false,
           navigatorKey: _rootNavigatorKey,
           themeMode: settings.themeMode,
