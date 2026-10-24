@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:digital_memory/core/services/auth_service.dart';
 import 'package:digital_memory/core/services/lock_service.dart';
 import 'package:digital_memory/core/services/note_authorization.dart';
+import 'package:digital_memory/core/services/workspace_access.dart';
 import 'package:digital_memory/data/local/databases/app_database.dart';
 import 'package:digital_memory/data/local/databases/app_drift_database.dart';
 import 'package:digital_memory/data/repositories/note_repository.dart';
@@ -56,6 +57,7 @@ class PrivacyFixture {
   late LockService lock;
 
   Future<void> open({bool seed = true}) async {
+    WorkspaceAccess.resetForTest();
     directory = await Directory.systemTemp.createTemp('noteable-privacy-test-');
     PathProviderPlatform.instance = _Paths(directory.path);
     if (!Platform.isAndroid && !Platform.isIOS) {
@@ -66,6 +68,7 @@ class PrivacyFixture {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
     _createServices();
     final db = await AppDatabase.instance.db;
     if (!p.isWithin(directory.path, db.path)) {
@@ -152,7 +155,8 @@ class PrivacyFixture {
 
   Future<void> close() async {
     authorization.dispose();
-    await (await AppDatabase.instance.db).close();
+    await AppDatabase.instance.close();
+    WorkspaceAccess.resetForTest();
     final temp = Directory.systemTemp.absolute.path;
     if (!p.isWithin(temp, directory.absolute.path) ||
         !p.basename(directory.path).startsWith('noteable-privacy-test-')) {

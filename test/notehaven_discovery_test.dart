@@ -57,7 +57,7 @@ void main() {
           );
           await pumpUntil(
             tester,
-            () => find.text('PUBLIC TITLE').evaluate().isNotEmpty,
+            () => find.text('PUBLIC TITLE', skipOffstage: false).evaluate().isNotEmpty,
           );
           await tester.pump(const Duration(milliseconds: 400));
           expect(

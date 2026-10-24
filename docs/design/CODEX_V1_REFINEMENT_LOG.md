@@ -507,4 +507,44 @@ In `_NoteEditorScreenState.initState`, `_titleController.addListener(_handleEdit
 - `flutter analyze --no-pub`: 0 issues found (22.7s).
 - Independent defect noted: In `test/notehaven_navigation_resilience_test.dart`, test 5 passes independently, but when run in sequence immediately after test 4, the un-popped Settings modal route interferes with fixture teardown during subsequent `open()`. This is isolated to the navigation test harness and reported for follow-up review.
 
+## Audit Correction B2 — Deterministic Test Isolation, Parallel-Suite Reliability & Full Host-Test Acceptance
+
+Date: 24 October 2026. Branch: `codex/notehaven-v1-ux`.
+Starting HEAD: `34124f5`.
+Audited report: `docs/reports/V1_AUDIT_CORRECTION_B2.md`.
+Objective: Eliminate cross-test state leaks, fixture contention, and parallel test runner interference; stabilize navigation resilience and discovery suites; achieve 100% deterministic pass across the full host-test suite in both serial and parallel execution modes.
+
+### Root Cause Analysis & Resolutions
+
+1. **`WorkspaceAccess` Mutex Contention Across Fixtures:**
+   - *Defect:* `WorkspaceAccess` is a static coordinator enforcing single-lease database access. When an asynchronous operation or tearDown completes abruptly, `_busy` remains `true` and the waiting queue retains pending tasks. Subsequent tests invoking `WorkspaceAccess.run()` deadlocked indefinitely (`HomeViewModel.isLoading = true` forever).
+   - *Fix:* Added `WorkspaceAccess.resetForTest()` in `PrivacyFixture.open()` and `close()`, and in `notehaven_navigation_resilience_test.dart` `setUp()` / `tearDown()`.
+
+2. **`AppDatabase` Singleton Connection Leak:**
+   - *Defect:* `PrivacyFixture.close()` previously called `await (await AppDatabase.instance.db).close()`, closing the low-level SQLite handle but leaving the static singleton `AppDatabase.instance` with a non-null, closed reference `_db`.
+   - *Fix:* Updated `PrivacyFixture.close()` to call `await AppDatabase.instance.close()`, properly resetting `_db = null`.
+
+3. **`SharedPreferences` In-Memory Cache Contention:**
+   - *Defect:* `SharedPreferences.setMockInitialValues({})` sets initial values before the instance is created, but does not wipe already cached in-memory key-value pairs across test cases sharing an isolate.
+   - *Fix:* Added `await prefs.clear()` in `PrivacyFixture.open()` to guarantee complete isolation of user settings, view modes, and sort preferences.
+
+4. **Settings Route Disposal in Navigation Resilience Suite:**
+   - *Defect:* In `test/notehaven_navigation_resilience_test.dart`, Test 4 pushed `SettingsScreen` but did not pop back before test completion. The unpopped modal route kept navigation observers and animations active into Test 5's wide-screen initialization.
+   - *Fix:* Explicitly popped `SettingsScreen` via `tester.tap(find.byIcon(Icons.arrow_back))` and verified route dismissal with `pumpUntil(tester, () => find.byType(SettingsScreen).evaluate().isEmpty)`.
+
+5. **Discovery Test Viewport Slivers & Font Scaling (`notehaven_discovery_test.dart`):**
+   - *Defect:* On small viewports (`Size(320, 568)`) with large font scaling (1.8x and 2.0x), `_GreetingHeader` and AppBar allocate substantial vertical space, pushing the first `NoteCard` ('PUBLIC TITLE') slightly past the initial fold. Flutter's `RenderSliverList` marks children below viewport fold as `Offstage`. Default `find.text('PUBLIC TITLE')` uses `skipOffstage: true`, causing `pumpUntil` to time out waiting for on-screen layout even though data loading had fully completed.
+   - *Fix:* Updated `pumpUntil` readiness predicate to `find.text('PUBLIC TITLE', skipOffstage: false).evaluate().isNotEmpty`, accurately detecting data hydration without altering UI constraints or assertion rigor.
+
+### Host-Test Verification Gates
+
+- **Gate 1 (Navigation Resilience):** `flutter test --no-pub test/notehaven_navigation_resilience_test.dart` — **5/5 PASS** (13s).
+- **Gate 2 (Parallel Runner Contention Pair):** `flutter test --no-pub test/responsive_routes_test.dart test/phase4_task_editor_test.dart` — **74/74 PASS** (38s).
+- **Gate 3 (Full Serial Suite):** `flutter test --no-pub --concurrency=1` — **287/287 PASS** (5m 02s).
+- **Gate 4 (Full Parallel Suite):** `flutter test --no-pub` — **287/287 PASS** (1m 11s).
+- **Gate 5 (Repeatability Parallel Run):** `flutter test --no-pub` — **287/287 PASS** (1m 14s).
+- **Gate 6 (Static Analysis):** `flutter analyze --no-pub` — **0 issues found** (24.8s).
+- **Git Diffs:** `git diff --check` — **Clean** (0 whitespace/formatting errors).
+
+
 
