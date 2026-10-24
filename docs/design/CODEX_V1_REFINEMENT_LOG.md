@@ -548,3 +548,44 @@ Objective: Eliminate cross-test state leaks, fixture contention, and parallel te
 
 
 
+
+## Audit Correction B3 — UI Action Integrity, Feature Truthfulness & Documentation Reconciliation
+
+Date: 24 October 2026. Branch: `codex/notehaven-v1-ux`.
+Starting HEAD: `fe78eb3`. Result: PASS.
+Primary implementer: Antigravity. Independent reviewer: DeepSeek Harness / ZCode.
+Audited HEAD: `fe78eb3` (ancestor: `c18f6cb`).
+
+### Action Inventory Reconciliation Summary
+
+Conducted source-backed audit of all 24 interactive UI affordances across NoteHaven:
+- Primary creation paths (Notes, Tasks, Schedules): Operational and verified via widget and Android runtime inspection.
+- Search, locked note redaction, and Vault entry: Operational and verified (fails closed).
+- Home long-press contextual actions: Pin, Lock, Delete with Undo, and Share (PDF/ZIP) verified operational.
+- Note Editor top actions: Back (clean exit without false dirty), Pin toggle, Lock toggle, Save badge verified.
+- Insert Bottom Sheet: Files, Photo from gallery, Capture photo, Video from gallery operational; Audio recording explicitly marked unavailable; Checklist deferred to Quill toolbar.
+- Note Options Sheet: Reconciled to actual implementation (`Save`, `Change category`, `Lock / Unlock`). Contextual actions split (`Reminder` and `Share` on Preview; `Delete` on Home/Preview; `Find in note` and `Make a copy` deferred).
+
+### Audio Recording Readiness Resolution
+
+- **Deadlock Analysis:** The audio recording readiness gate in `_showAttachmentSourceSheet` checked `_recorderReady`, but `_initRecorder()` was only reachable from `_recordAudioFlow()`, which itself was only triggered by tapping the disabled tile.
+- **Product Decision:** Per approved V1 product requirements, audio voice memo recording is deferred to a dedicated milestone with proper microphone permissions, background lifecycle handling, and audio playback controls.
+- **Implementation:** Replaced conditional audio tile with a static, non-actionable `ListTile` (`title: Text('Audio recording unavailable')`, `subtitle: Text('Unavailable in this preview')`, `onTap: null`). Preserved dormant helper `_recordAudioFlow()` with `// ignore: unused_element` to ensure zero compilation or analyzer warnings while retaining codebase investment.
+- **Verification:** Passes both `test/notehaven_editor_ux_test.dart` and `test/notehaven_sheet_accessibility_test.dart` (which specifically asserts `onTap: isNull`).
+
+### Security Language & Acceptance Reconciliation
+
+- Confirmed no misleading 'Everything is encrypted on-device' or hardware-backed SQLite claims exist in Flutter production code.
+- Recorded truthful language standards: Local SQLite storage; UI-level authentication challenge; Android `FLAG_SECURE` screen protection; AES-256-GCM portable backups.
+- Updated Stitch Screen 10 copy recommendation.
+- Reconciled `ANDROID_UX_ACCEPTANCE_MATRIX.md` (v1.1.0) Criteria 06 and 07 from unqualified PASS to PARTIAL with explicit gap notes.
+- Updated `NOTEHAVEN_V1_INTERACTION_SPEC.md`, `V1_UX_IMPLEMENTATION_REPORT.md`, `VISUAL_DIFFERENCE_REPORT.md`, `STITCH_TO_FLUTTER_COMPONENT_MAP.md`, and `INDEPENDENT_REVIEW_HANDOFF.md`.
+- Created authoritative `docs/design/NOTEHAVEN_V1_ACTION_INVENTORY.md`.
+
+### Host-Test Verification Gates
+
+- **Targeted Editor UX & Accessibility:** `flutter test --no-pub test/notehaven_editor_ux_test.dart test/notehaven_sheet_accessibility_test.dart` — **6/6 PASS** (5.2s).
+- **Targeted Note Share Archive:** `flutter test --no-pub test/note_share_archive_test.dart` — **1/1 PASS** (1.0s).
+- **Static Analysis:** `flutter analyze --no-pub` — **0 issues found** (25.5s).
+- **Full Host Suite (Parallel):** `flutter test --no-pub` — **287/287 PASS** (1m 13s).
+- **Git Diffs:** `git diff --check` — **Clean** (0 whitespace/formatting errors).

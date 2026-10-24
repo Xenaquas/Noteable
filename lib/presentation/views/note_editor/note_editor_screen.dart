@@ -457,6 +457,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     }
   }
 
+  // ignore: unused_element
   Future<void> _recordAudioFlow() async {
     if (!_recorderReady) {
       await _initRecorder();
@@ -646,22 +647,11 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 _pickImage(fromCamera: true);
               },
             ),
-            ListTile(
-              leading: const Icon(Icons.mic_none_outlined),
-              title: Text(
-                _recorderReady ? 'Record audio' : 'Audio recording unavailable',
-              ),
-              subtitle: Text(
-                _recorderReady
-                    ? 'Inline voice memo'
-                    : 'Unavailable in this preview',
-              ),
-              onTap: !_recorderReady && !_isRecording
-                  ? null
-                  : () {
-                      Navigator.pop(ctx);
-                      _recordAudioFlow();
-                    },
+            const ListTile(
+              leading: Icon(Icons.mic_none_outlined),
+              title: Text('Audio recording unavailable'),
+              subtitle: Text('Unavailable in this preview'),
+              onTap: null,
             ),
           ],
         ),
