@@ -243,7 +243,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           onRefresh: () => ref.read(homeVmProvider).loadNotes(),
           onOpenEditor: _openEditor,
           onScrollDirectionChanged: (isUp) => _fabVisible.value = isUp,
-          greeting: greeting,
+          onSearch: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const SearchScreen()),
+          ),
         );
 
         final tasksPane = _TasksPane(
@@ -307,7 +309,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       onPressed: () => Scaffold.of(ctx).openDrawer(),
                     ),
                   ),
-            title: TextButton.icon(
+            title: _tabController.index == 1
+                ? const Text('NoteHaven', maxLines: 1, overflow: TextOverflow.ellipsis)
+                : TextButton.icon(
               icon: const Icon(Icons.search),
               label: const Text('Search notes', maxLines: 1, overflow: TextOverflow.ellipsis),
               style: TextButton.styleFrom(backgroundColor: colors.surfaceContainerHighest),
@@ -316,7 +320,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             actions: [
                 // Enhanced toggle button with animation
                 AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 300),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero : const Duration(milliseconds: 180),
                   transitionBuilder: (child, animation) {
                     return RotationTransition(
                       turns: Tween<double>(
@@ -375,7 +380,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ],
             bottom: TabBar(
               controller: _tabController,
-              isScrollable: false,
+              isScrollable: constraints.maxWidth < 600 &&
+                  MediaQuery.textScalerOf(context).scale(14) > 20,
               tabs: const [
                 Tab(text: 'All'),
                 Tab(text: 'Notes'),
@@ -504,7 +510,7 @@ class _NotesPane extends ConsumerWidget {
     required this.onRefresh,
     required this.onOpenEditor,
     required this.onScrollDirectionChanged,
-    required this.greeting,
+    required this.onSearch,
   });
 
   final HomeViewModel vm;
@@ -512,7 +518,7 @@ class _NotesPane extends ConsumerWidget {
   final Future<void> Function() onRefresh;
   final void Function({int? id, String? heroTag}) onOpenEditor;
   final void Function(bool isScrollingUp) onScrollDirectionChanged;
-  final String greeting;
+  final VoidCallback onSearch;
 
   String attachmentsDigest(
     List<NoteEntity> notes,
@@ -539,7 +545,13 @@ class _NotesPane extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final count = _crossAxisCount(constraints.maxWidth);
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final count = _crossAxisCount(constraints.maxWidth / textScale.clamp(1, 2));
+        final gutter = constraints.maxWidth >= 600 ? 24.0 : 16.0;
+        final sections = [
+          (title: 'Pinned', notes: vm.notes.where((note) => note.isPinned).toList()),
+          (title: 'Recent notes', notes: vm.notes.where((note) => !note.isPinned).toList()),
+        ];
 
         final contentKey = ValueKey(
           '${viewMode.name}-${vm.notes.length}-${vm.isLoading}-'
@@ -568,21 +580,38 @@ class _NotesPane extends ConsumerWidget {
               slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-                    child: _GreetingHeader(greeting: greeting),
+                    padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 8),
+                    child: TextButton(
+                      onPressed: onSearch,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size.fromHeight(56),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+                        foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                        shape: const StadiumBorder(),
+                        textStyle: Theme.of(context).textTheme.bodyLarge,
+                        alignment: Alignment.centerLeft,
+                      ),
+                      child: const Row(children: [
+                        Icon(Icons.search),
+                        SizedBox(width: 12),
+                        Expanded(child: Text('Search notes')),
+                      ]),
+                    ),
                   ),
                 ),
                 const SliverToBoxAdapter(child: SizedBox(height: 8)),
                 if (vm.isLoading)
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                    padding: EdgeInsets.fromLTRB(gutter, 4, gutter, 24),
                     sliver: SliverMasonryGrid.count(
                       crossAxisCount: count,
                       mainAxisSpacing: 16,
                       crossAxisSpacing: 16,
-                      itemBuilder: (_, __) => const _NoteSkeleton()
-                          .animate(onPlay: (c) => c.repeat())
-                          .shimmer(duration: 1200.ms),
+                      itemBuilder: (_, __) => MediaQuery.disableAnimationsOf(context)
+                          ? const _NoteSkeleton()
+                          : const _NoteSkeleton().animate(onPlay: (c) => c.repeat())
+                              .shimmer(duration: 1200.ms),
                       childCount: 6,
                     ),
                   )
@@ -591,37 +620,53 @@ class _NotesPane extends ConsumerWidget {
                     hasScrollBody: false,
                     child: _EmptyState(),
                   )
-                else
-                  (viewMode == ViewMode.grid
+                else ...[
+                  for (final section in sections)
+                    if (section.notes.isNotEmpty) ...[
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 12),
+                          child: Semantics(
+                            header: true,
+                            child: Text(section.title, style: Theme.of(context)
+                                .textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+                          ),
+                        ),
+                      ),
+                      (viewMode == ViewMode.grid
                       ? _ContentListBuilder.masonry(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 16),
                           crossAxisCount: count,
                           mainAxisSpacing: 16,
                           crossAxisSpacing: 16,
-                          itemCount: vm.notes.length,
+                          itemCount: section.notes.length,
                           itemBuilder: (context, i) =>
-                              _buildNoteItem(context, i, ref, isGrid: true),
+                              _buildNoteItem(context, section.notes[i], ref, isGrid: true),
                         )
                       : _ContentListBuilder.list(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                          itemCount: vm.notes.length,
+                          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 16),
+                          itemCount: section.notes.length,
                           itemBuilder: (context, i) =>
-                              _buildNoteItem(context, i, ref, isGrid: false),
+                              _buildNoteItem(context, section.notes[i], ref, isGrid: false),
                         )),
+                    ],
+                  const SliverToBoxAdapter(child: SizedBox(height: 96)),
+                ],
               ],
             ),
           ),
         );
 
         return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 350),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero : const Duration(milliseconds: 180),
           switchInCurve: Curves.easeInOutCubic,
           switchOutCurve: Curves.easeInOutCubic,
-          // Only the active feed may contribute Heroes to a route transition.
+          // Outgoing feeds must not expose duplicate controls or route Heroes.
           layoutBuilder: (currentChild, previousChildren) =>
               AnimatedSwitcher.defaultLayoutBuilder(currentChild, [
                 for (final child in previousChildren)
-                  HeroMode(enabled: false, child: child),
+                  HeroMode(enabled: false, child: Offstage(child: child)),
               ]),
           transitionBuilder: (child, animation) {
             return FadeTransition(
@@ -649,11 +694,10 @@ class _NotesPane extends ConsumerWidget {
 
   Widget _buildNoteItem(
     BuildContext context,
-    int i,
+    NoteEntity note,
     WidgetRef ref, {
     required bool isGrid,
   }) {
-    final note = vm.notes[i];
     final heroTag = note.id == null ? null : 'note-${note.id}';
     final attachments = vm.attachmentsFor(note.id);
     final bgPath = _firstImagePath(attachments);
@@ -696,7 +740,7 @@ class _NotesPane extends ConsumerWidget {
             ),
           )
         : Padding(
-            padding: EdgeInsets.only(bottom: i == vm.notes.length - 1 ? 0 : 12),
+            padding: const EdgeInsets.only(bottom: 12),
             child: OpenContainer(
               transitionType: ContainerTransitionType.fadeThrough,
               closedElevation: 0,
@@ -2570,7 +2614,8 @@ class _ContentListBuilder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget wrap(int index) => _animated(itemBuilder(context, index), index);
+    Widget wrap(int index) => MediaQuery.disableAnimationsOf(context)
+        ? itemBuilder(context, index) : _animated(itemBuilder(context, index), index);
 
     final sliver = switch (type) {
       _ContentListType.list => SliverList(

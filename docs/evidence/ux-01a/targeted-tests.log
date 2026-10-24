@@ -1,0 +1,234 @@
+00:00 +0: loading A:/Android Flutter/digital_memory/test/notes_landing_ux_01a_test.dart
+00:00 +0: A:/Android Flutter/digital_memory/test/notes_landing_ux_01a_test.dart: (setUpAll)
+00:00 +0: A:/Android Flutter/digital_memory/test/notes_landing_ux_01a_test.dart: render landing light
+00:01 +1: A:/Android Flutter/digital_memory/test/notes_landing_ux_01a_test.dart: render landing dark
+*** sqflite warning ***
+
+You are changing sqflite default factory.
+Be aware of the potential side effects. Any library using sqflite
+will have this factory as the default for all operations.
+
+*** sqflite warning ***
+
+00:01 +2: A:/Android Flutter/digital_memory/test/notes_landing_ux_01a_test.dart: landing fits Size(320.0, 568.0) at 1.8x in both themes and views
+*** sqflite warning ***
+
+You are changing sqflite default factory.
+Be aware of the potential side effects. Any library using sqflite
+will have this factory as the default for all operations.
+
+*** sqflite warning ***
+
+00:02 +3: A:/Android Flutter/digital_memory/test/notes_landing_ux_01a_test.dart: landing fits Size(320.0, 568.0) at 2.0x in both themes and views
+*** sqflite warning ***
+
+You are changing sqflite default factory.
+Be aware of the potential side effects. Any library using sqflite
+will have this factory as the default for all operations.
+
+*** sqflite warning ***
+
+00:02 +4: A:/Android Flutter/digital_memory/test/notes_landing_ux_01a_test.dart: landing fits Size(360.0, 800.0) at 2.0x in both themes and views
+*** sqflite warning ***
+
+You are changing sqflite default factory.
+Be aware of the potential side effects. Any library using sqflite
+will have this factory as the default for all operations.
+
+*** sqflite warning ***
+
+00:03 +5: A:/Android Flutter/digital_memory/test/notes_landing_ux_01a_test.dart: landing fits Size(393.0, 852.0) at 1.0x in both themes and views
+*** sqflite warning ***
+
+You are changing sqflite default factory.
+Be aware of the potential side effects. Any library using sqflite
+will have this factory as the default for all operations.
+
+*** sqflite warning ***
+
+00:03 +6: A:/Android Flutter/digital_memory/test/notes_landing_ux_01a_test.dart: landing fits Size(568.0, 320.0) at 2.0x in both themes and views
+*** sqflite warning ***
+
+You are changing sqflite default factory.
+Be aware of the potential side effects. Any library using sqflite
+will have this factory as the default for all operations.
+
+*** sqflite warning ***
+
+00:04 +7: A:/Android Flutter/digital_memory/test/notes_landing_ux_01a_test.dart: landing fits Size(800.0, 1280.0) at 2.0x in both themes and views
+*** sqflite warning ***
+
+You are changing sqflite default factory.
+Be aware of the potential side effects. Any library using sqflite
+will have this factory as the default for all operations.
+
+*** sqflite warning ***
+
+00:04 +8: A:/Android Flutter/digital_memory/test/notes_landing_ux_01a_test.dart: landing fits Size(1280.0, 800.0) at 2.0x in both themes and views
+*** sqflite warning ***
+
+You are changing sqflite default factory.
+Be aware of the potential side effects. Any library using sqflite
+will have this factory as the default for all operations.
+
+*** sqflite warning ***
+
+00:04 +9: A:/Android Flutter/digital_memory/test/notes_landing_ux_01a_test.dart: sections partition notes once and preserve each selected sort
+*** sqflite warning ***
+
+You are changing sqflite default factory.
+Be aware of the potential side effects. Any library using sqflite
+will have this factory as the default for all operations.
+
+*** sqflite warning ***
+
+00:05 +10: A:/Android Flutter/digital_memory/test/notes_landing_ux_01a_test.dart: rapid view switching opens Search, Back, note and one-tap capture
+*** sqflite warning ***
+
+You are changing sqflite default factory.
+Be aware of the potential side effects. Any library using sqflite
+will have this factory as the default for all operations.
+
+*** sqflite warning ***
+
+┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+│ #0   new FlutterSoundRecorder (package:flutter_sound/public/flutter_sound_recorder.dart:231:13)
+│ #1   new _NoteEditorScreenState (package:digital_memory/presentation/views/note_editor/note_editor_screen.dart:68:48)
+├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+│ 🐛 ctor: FlutterSoundRecorder()
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+│ #0   FlutterSoundRecorder._closeAudioSession (package:flutter_sound/public/flutter_sound_recorder.dart:549:13)
+│ #1   FlutterSoundRecorder.closeRecorder.<anonymous closure> (package:flutter_sound/public/flutter_sound_recorder.dart:544:14)
+├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+│ 🐛 FS:---> _closeAudioSession
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[38;5;12m┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+[38;5;12m│ #0   FlutterSoundRecorder._closeAudioSession (package:flutter_sound/public/flutter_sound_recorder.dart:553:15)[0m
+[38;5;12m│ #1   FlutterSoundRecorder.closeRecorder.<anonymous closure> (package:flutter_sound/public/flutter_sound_recorder.dart:544:14)[0m
+[38;5;12m├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄[0m
+[38;5;12m│ 💡 Recorder already close[0m
+[38;5;12m└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+00:08 +11: A:/Android Flutter/digital_memory/test/notes_landing_ux_01a_test.dart: card metadata wraps and locked card excludes raw secrets
+*** sqflite warning ***
+
+You are changing sqflite default factory.
+Be aware of the potential side effects. Any library using sqflite
+will have this factory as the default for all operations.
+
+*** sqflite warning ***
+
+00:08 +12: A:/Android Flutter/digital_memory/test/notes_landing_ux_01a_test.dart: (tearDownAll)
+00:08 +12: loading A:/Android Flutter/digital_memory/test/notehaven_home_ux_test.dart
+00:08 +12: A:/Android Flutter/digital_memory/test/notehaven_home_ux_test.dart: (setUpAll)
+00:08 +12: A:/Android Flutter/digital_memory/test/notehaven_home_ux_test.dart: Notes landing and drawer track live tabs
+00:10 +13: A:/Android Flutter/digital_memory/test/notehaven_home_ux_test.dart: (tearDownAll)
+00:10 +13: loading A:/Android Flutter/digital_memory/test/notehaven_discovery_test.dart
+00:11 +13: A:/Android Flutter/digital_memory/test/notehaven_discovery_test.dart: (setUpAll)
+00:11 +13: A:/Android Flutter/digital_memory/test/notehaven_discovery_test.dart: discovery stays usable and private at Size(320.0, 568.0) scale 1.8
+00:13 +14: A:/Android Flutter/digital_memory/test/notehaven_discovery_test.dart: discovery stays usable and private at Size(320.0, 568.0) scale 2.0
+00:13 +15: A:/Android Flutter/digital_memory/test/notehaven_discovery_test.dart: discovery stays usable and private at Size(393.0, 852.0) scale 1.0
+00:14 +16: A:/Android Flutter/digital_memory/test/notehaven_discovery_test.dart: (tearDownAll)
+00:14 +16: loading A:/Android Flutter/digital_memory/test/phase5_search_test.dart
+00:15 +16: A:/Android Flutter/digital_memory/test/phase5_search_test.dart: Checkpoint 5.2 — Search ViewModel & Races (F14) replacement invalidates old response before debounce executes
+00:15 +17: A:/Android Flutter/digital_memory/test/phase5_search_test.dart: Checkpoint 5.2 — Search ViewModel & Races (F14) replacement hides previous results and clear rejects in-flight completion
+00:15 +18: A:/Android Flutter/digital_memory/test/phase5_search_test.dart: Checkpoint 5.2 — Search ViewModel & Races (F14) Debounced search fires after 320ms and combines notes and tasks
+00:15 +19: A:/Android Flutter/digital_memory/test/phase5_search_test.dart: Checkpoint 5.2 — Search ViewModel & Races (F14) Stale out-of-order responses are discarded by generation token
+00:15 +20: A:/Android Flutter/digital_memory/test/phase5_search_test.dart: Checkpoint 5.2 — Search ViewModel & Races (F14) Locked notes are strictly excluded from search results
+00:15 +21: A:/Android Flutter/digital_memory/test/phase5_search_test.dart: Checkpoint 5.2 — Search ViewModel & Races (F14) Filter correctly filters notes, tasks and all
+00:15 +22: A:/Android Flutter/digital_memory/test/phase5_search_test.dart: Checkpoint 5.2 — Search ViewModel & Races (F14) Clear resets query, results, loading and invalidates generation
+00:15 +23: A:/Android Flutter/digital_memory/test/phase5_search_test.dart: Checkpoint 5.2 — Search Screen Widget Lifecycle TextField controller syncs, clear button clears text and viewmodel
+00:16 +24: A:/Android Flutter/digital_memory/test/phase5_search_test.dart: Checkpoint 5.2 — Search Screen Widget Lifecycle Filter chips switch view model filter state
+00:16 +25: loading A:/Android Flutter/digital_memory/test/notehaven_navigation_resilience_test.dart
+00:17 +25: A:/Android Flutter/digital_memory/test/notehaven_navigation_resilience_test.dart: rapid view switches still allow search and one-tap capture
+┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+│ #0   new FlutterSoundRecorder (package:flutter_sound/public/flutter_sound_recorder.dart:231:13)
+│ #1   new _NoteEditorScreenState (package:digital_memory/presentation/views/note_editor/note_editor_screen.dart:68:48)
+├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+│ 🐛 ctor: FlutterSoundRecorder()
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+│ #0   FlutterSoundRecorder._closeAudioSession (package:flutter_sound/public/flutter_sound_recorder.dart:549:13)
+│ #1   FlutterSoundRecorder.closeRecorder.<anonymous closure> (package:flutter_sound/public/flutter_sound_recorder.dart:544:14)
+├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+│ 🐛 FS:---> _closeAudioSession
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[38;5;12m┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+[38;5;12m│ #0   FlutterSoundRecorder._closeAudioSession (package:flutter_sound/public/flutter_sound_recorder.dart:553:15)[0m
+[38;5;12m│ #1   FlutterSoundRecorder.closeRecorder.<anonymous closure> (package:flutter_sound/public/flutter_sound_recorder.dart:544:14)[0m
+[38;5;12m├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄[0m
+[38;5;12m│ 💡 Recorder already close[0m
+[38;5;12m└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+00:19 +26: A:/Android Flutter/digital_memory/test/notehaven_navigation_resilience_test.dart: expanded creation ignores rapid opens and dismisses outside and Back
+*** sqflite warning ***
+
+You are changing sqflite default factory.
+Be aware of the potential side effects. Any library using sqflite
+will have this factory as the default for all operations.
+
+*** sqflite warning ***
+
+┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+│ #0   new FlutterSoundRecorder (package:flutter_sound/public/flutter_sound_recorder.dart:231:13)
+│ #1   new _NoteEditorScreenState (package:digital_memory/presentation/views/note_editor/note_editor_screen.dart:68:48)
+├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+│ 🐛 ctor: FlutterSoundRecorder()
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+│ #0   FlutterSoundRecorder._closeAudioSession (package:flutter_sound/public/flutter_sound_recorder.dart:549:13)
+│ #1   FlutterSoundRecorder.closeRecorder.<anonymous closure> (package:flutter_sound/public/flutter_sound_recorder.dart:544:14)
+├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+│ 🐛 FS:---> _closeAudioSession
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[38;5;12m┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+[38;5;12m│ #0   FlutterSoundRecorder._closeAudioSession (package:flutter_sound/public/flutter_sound_recorder.dart:553:15)[0m
+[38;5;12m│ #1   FlutterSoundRecorder.closeRecorder.<anonymous closure> (package:flutter_sound/public/flutter_sound_recorder.dart:544:14)[0m
+[38;5;12m├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄[0m
+[38;5;12m│ 💡 Recorder already close[0m
+[38;5;12m└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+00:21 +27: A:/Android Flutter/digital_memory/test/notehaven_navigation_resilience_test.dart: creation choices open text task and event forms
+*** sqflite warning ***
+
+You are changing sqflite default factory.
+Be aware of the potential side effects. Any library using sqflite
+will have this factory as the default for all operations.
+
+*** sqflite warning ***
+
+┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+│ #0   new FlutterSoundRecorder (package:flutter_sound/public/flutter_sound_recorder.dart:231:13)
+│ #1   new _NoteEditorScreenState (package:digital_memory/presentation/views/note_editor/note_editor_screen.dart:68:48)
+├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+│ 🐛 ctor: FlutterSoundRecorder()
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+│ #0   FlutterSoundRecorder._closeAudioSession (package:flutter_sound/public/flutter_sound_recorder.dart:549:13)
+│ #1   FlutterSoundRecorder.closeRecorder.<anonymous closure> (package:flutter_sound/public/flutter_sound_recorder.dart:544:14)
+├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+│ 🐛 FS:---> _closeAudioSession
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[38;5;12m┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+[38;5;12m│ #0   FlutterSoundRecorder._closeAudioSession (package:flutter_sound/public/flutter_sound_recorder.dart:553:15)[0m
+[38;5;12m│ #1   FlutterSoundRecorder.closeRecorder.<anonymous closure> (package:flutter_sound/public/flutter_sound_recorder.dart:544:14)[0m
+[38;5;12m├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄[0m
+[38;5;12m│ 💡 Recorder already close[0m
+[38;5;12m└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+00:25 +28: A:/Android Flutter/digital_memory/test/notehaven_navigation_resilience_test.dart: drawer maps four tabs and keeps Settings and private access
+*** sqflite warning ***
+
+You are changing sqflite default factory.
+Be aware of the potential side effects. Any library using sqflite
+will have this factory as the default for all operations.
+
+*** sqflite warning ***
+
+00:27 +29: A:/Android Flutter/digital_memory/test/notehaven_navigation_resilience_test.dart: six-destination rail tracks tabs and resume without an invalid index
+*** sqflite warning ***
+
+You are changing sqflite default factory.
+Be aware of the potential side effects. Any library using sqflite
+will have this factory as the default for all operations.
+
+*** sqflite warning ***
+
+00:28 +30: All tests passed!

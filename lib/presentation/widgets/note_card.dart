@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -41,21 +40,30 @@ class NoteCard extends StatelessWidget {
     final locked = note.isLocked;
     final borderRadius = BorderRadius.circular(isList ? 16 : 18);
     final colors = theme.colorScheme;
-    final cardColor = colors.surfaceContainerHighest;
-    final shadow = Colors.black.withValues(alpha: isList ? 0.06 : 0.08);
+    final cardColor = note.isPinned ? colors.surfaceContainerLow : colors.surfaceContainer;
 
-    final hasImage = backgroundImagePath != null && backgroundImagePath!.isNotEmpty;
+    final hasImage = !locked && backgroundImagePath != null && backgroundImagePath!.isNotEmpty;
     final imageFile = hasImage ? File(backgroundImagePath!) : null;
     final dateLabel = DateFormat('MMM d').format(updatedAt);
 
     // List view layout - horizontal compact design
-    final content = isList
+    final content = locked
         ? Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
+            child: Row(children: [
+              Icon(Icons.lock_outline, color: accent),
+              const SizedBox(width: 12),
+              Expanded(child: Text('Locked Note', style: theme.textTheme.titleMedium)),
+              if (note.isPinned) Icon(Icons.push_pin, size: 18, color: accent),
+            ]),
+          )
+        : isList
+        ? Padding(
+            padding: const EdgeInsets.all(16),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Thumbnail / fallback icon
+                // Reserve media space only when there is an image.
                 if (hasImage && imageFile != null)
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
@@ -78,25 +86,8 @@ class NoteCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                  )
-                else
-                  Container(
-                    width: 70,
-                    height: 70,
-                    decoration: BoxDecoration(
-                      color: colors.primaryContainer.withValues(alpha: 0.25),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: colors.primary.withValues(alpha: 0.25),
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.folder_open_outlined,
-                      color: colors.primary,
-                      size: 30,
-                    ),
                   ),
-                const SizedBox(width: 14),
+                if (hasImage) const SizedBox(width: 16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -108,7 +99,7 @@ class NoteCard extends StatelessWidget {
                           Expanded(
                             child: Text(
                               title,
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w700,
@@ -163,11 +154,11 @@ class NoteCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Text(
-                  locked ? 'Unlock to view content' : preview,
-                  maxLines: locked ? 2 : 4,
+                  preview,
+                  maxLines: 4,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: locked ? Colors.grey.shade500 : null,
+                    color: colors.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -180,38 +171,16 @@ class NoteCard extends StatelessWidget {
               ],
               const SizedBox(height: 14),
               Padding(
-                padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                    child: Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: colors.surface.withValues(alpha: 0.2),
-                        border: Border.all(
-                          color: colors.outlineVariant.withValues(alpha: 0.4),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          _CategoryChip(label: category, compact: false),
-                          const Spacer(),
-                          Icon(Icons.calendar_month,
-                              size: 14, color: colors.onSurface),
-                          const SizedBox(width: 4),
-                          Text(
-                            dateLabel,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: colors.onSurface,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _CategoryChip(label: category, compact: false),
+                    Text(dateLabel, style: theme.textTheme.labelMedium
+                        ?.copyWith(color: colors.onSurfaceVariant)),
+                  ],
                 ),
               ),
             ],
@@ -226,20 +195,14 @@ class NoteCard extends StatelessWidget {
         child: Stack(
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero : const Duration(milliseconds: 160),
               curve: Curves.easeInOut,
               decoration: BoxDecoration(
                 color: hasImage && !isList ? Colors.black : cardColor,
                 borderRadius: borderRadius,
-                boxShadow: [
-                  BoxShadow(
-                    color: shadow,
-                    blurRadius: isList ? 12 : 18,
-                    offset: Offset(0, isList ? 6 : 12),
-                  ),
-                ],
                 border: Border.all(
-                  color: colors.outlineVariant.withValues(alpha: 0.35),
+                  color: note.isPinned ? colors.primary : colors.outlineVariant,
                 ),
                 image: imageFile != null && !isList
                     ? DecorationImage(
@@ -257,33 +220,6 @@ class NoteCard extends StatelessWidget {
               ),
               child: content,
             ),
-            if (locked)
-              Positioned.fill(
-                child: ClipRRect(
-                  borderRadius: borderRadius,
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                    child: Container(
-                      color: colors.surface.withValues(alpha: 0.1),
-                      alignment: Alignment.center,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.lock_outline, color: accent, size: 32),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Locked Note',
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: accent,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
           ],
         ),
       ),
@@ -318,13 +254,7 @@ class _CategoryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final normalized = label.toLowerCase();
-    final palette = switch (normalized) {
-      'ideas' => (const Color(0xFFDDF5ED), const Color(0xFF2F9D79)),
-      'work' => (const Color(0xFFF1E6FF), const Color(0xFF8A62D5)),
-      'personal' => (const Color(0xFFFFF4D8), const Color(0xFFB59A00)),
-      _ => (Colors.grey.shade200, Colors.grey.shade600),
-    };
+    final colors = Theme.of(context).colorScheme;
 
     return Container(
       padding: EdgeInsets.symmetric(
@@ -332,15 +262,15 @@ class _CategoryChip extends StatelessWidget {
         vertical: compact ? 4 : 6,
       ),
       decoration: BoxDecoration(
-        color: palette.$1,
+        color: colors.secondaryContainer,
         borderRadius: BorderRadius.circular(compact ? 10 : 12),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: palette.$2,
+          color: colors.onSecondaryContainer,
           fontWeight: FontWeight.w600,
-          fontSize: compact ? 11 : 12,
+          fontSize: 12,
         ),
       ),
     );
@@ -458,21 +388,23 @@ class _AttachmentPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.7),
+        color: colors.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: colors.outlineVariant),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 16, color: colors.primary),
           const SizedBox(width: 6),
-          Text(
+          Flexible(child: Text(
             count > 1 ? '$label ($count)' : label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: Theme.of(
               context,
             ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
-          ),
+          )),
         ],
       ),
     );
@@ -516,10 +448,10 @@ class _MorePill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.grey.shade200,
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Text('+$count more'),
+      child: Text('+$count more', style: Theme.of(context).textTheme.labelMedium),
     );
   }
 }
