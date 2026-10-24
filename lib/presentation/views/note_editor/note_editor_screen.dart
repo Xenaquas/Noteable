@@ -620,69 +620,226 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     return '$minutes:$seconds';
   }
 
+  Widget _sheetIcon({
+    required BuildContext context,
+    required IconData icon,
+    bool enabled = true,
+  }) {
+    final theme = Theme.of(context);
+    final bgColor = enabled
+        ? theme.colorScheme.surfaceContainerHigh
+        : theme.colorScheme.surfaceContainer;
+    final iconColor = enabled
+        ? theme.colorScheme.primary
+        : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.38);
+
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: bgColor,
+        shape: BoxShape.circle,
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon, size: 20, color: iconColor),
+    );
+  }
+
   Future<void> _showAttachmentSourceSheet() async {
     if (_sheetOpen || _isLocked) return;
     _sheetOpen = true;
+    final theme = Theme.of(context);
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       useSafeArea: true,
       isScrollControlled: true,
+      backgroundColor: theme.colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (ctx) => SingleChildScrollView(
-        padding: EdgeInsets.only(
-          bottom:
-              MediaQuery.viewInsetsOf(ctx).bottom +
-              MediaQuery.paddingOf(ctx).bottom +
-              16,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.insert_drive_file_outlined),
-              title: const Text('Files'),
-              subtitle: const Text('PDF, docs, zips'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _pickAttachments();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_outlined),
-              title: const Text('Photo from gallery'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _pickImage();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.videocam_outlined),
-              title: const Text('Video from gallery'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _pickVideo();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.camera_alt_outlined),
-              title: const Text('Capture photo'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _pickImage(fromCamera: true);
-              },
-            ),
-            const ListTile(
-              leading: Icon(Icons.mic_none_outlined),
-              title: Text('Audio recording unavailable'),
-              subtitle: Text('Unavailable in this preview'),
-              onTap: null,
-            ),
-          ],
-        ),
-      ),
+      builder: (ctx) {
+        final sheetTheme = Theme.of(ctx);
+        return SingleChildScrollView(
+          padding: EdgeInsets.only(
+            bottom:
+                MediaQuery.viewInsetsOf(ctx).bottom +
+                MediaQuery.paddingOf(ctx).bottom +
+                16,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Insert',
+                      style: sheetTheme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: sheetTheme.colorScheme.onSurface,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 20),
+                      tooltip: 'Close insert sheet',
+                      onPressed: () => Navigator.pop(ctx),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
+                ),
+              ),
+              ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+                leading: _sheetIcon(
+                  context: ctx,
+                  icon: Icons.insert_drive_file_outlined,
+                ),
+                title: Text(
+                  'Files',
+                  style: sheetTheme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: sheetTheme.colorScheme.onSurface,
+                  ),
+                ),
+                subtitle: Text(
+                  'PDF, docs, zips',
+                  style: sheetTheme.textTheme.bodySmall?.copyWith(
+                    color: sheetTheme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                trailing: Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: sheetTheme.colorScheme.outlineVariant,
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickAttachments();
+                },
+              ),
+              ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+                leading: _sheetIcon(
+                  context: ctx,
+                  icon: Icons.photo_outlined,
+                ),
+                title: Text(
+                  'Photo from gallery',
+                  style: sheetTheme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: sheetTheme.colorScheme.onSurface,
+                  ),
+                ),
+                subtitle: Text(
+                  'Choose from device photo gallery',
+                  style: sheetTheme.textTheme.bodySmall?.copyWith(
+                    color: sheetTheme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                trailing: Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: sheetTheme.colorScheme.outlineVariant,
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickImage();
+                },
+              ),
+              ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+                leading: _sheetIcon(
+                  context: ctx,
+                  icon: Icons.videocam_outlined,
+                ),
+                title: Text(
+                  'Video from gallery',
+                  style: sheetTheme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: sheetTheme.colorScheme.onSurface,
+                  ),
+                ),
+                subtitle: Text(
+                  'Choose from device video library',
+                  style: sheetTheme.textTheme.bodySmall?.copyWith(
+                    color: sheetTheme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                trailing: Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: sheetTheme.colorScheme.outlineVariant,
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickVideo();
+                },
+              ),
+              ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+                leading: _sheetIcon(
+                  context: ctx,
+                  icon: Icons.camera_alt_outlined,
+                ),
+                title: Text(
+                  'Capture photo',
+                  style: sheetTheme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: sheetTheme.colorScheme.onSurface,
+                  ),
+                ),
+                subtitle: Text(
+                  'Take photo with camera',
+                  style: sheetTheme.textTheme.bodySmall?.copyWith(
+                    color: sheetTheme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                trailing: Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: sheetTheme.colorScheme.outlineVariant,
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickImage(fromCamera: true);
+                },
+              ),
+              ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+                leading: _sheetIcon(
+                  context: ctx,
+                  icon: Icons.mic_none_outlined,
+                  enabled: false,
+                ),
+                title: Text(
+                  'Audio recording unavailable',
+                  style: sheetTheme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: sheetTheme.colorScheme.onSurfaceVariant
+                        .withValues(alpha: 0.5),
+                  ),
+                ),
+                subtitle: Text(
+                  'Unavailable in this preview',
+                  style: sheetTheme.textTheme.bodySmall?.copyWith(
+                    color: sheetTheme.colorScheme.onSurfaceVariant
+                        .withValues(alpha: 0.5),
+                  ),
+                ),
+                onTap: null,
+              ),
+            ],
+          ),
+        );
+      },
     );
     _sheetOpen = false;
   }
@@ -1366,29 +1523,134 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   Future<void> _showNoteOptions() async {
     if (_sheetOpen) return;
     _sheetOpen = true;
+    final theme = Theme.of(context);
     final action = await showModalBottomSheet<String>(
-      context: context, useSafeArea: true, isScrollControlled: true,
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) => SingleChildScrollView(
-        padding: EdgeInsets.only(
-          bottom:
-              MediaQuery.viewInsetsOf(ctx).bottom +
-              MediaQuery.paddingOf(ctx).bottom +
-              16,
-        ),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(title: const Text('Note options'), subtitle: Text(
-            _loadedNote == null ? 'New note' : 'Edited ${_loadedNote!.updatedAt.toLocal()}')),
-          ListTile(leading: const Icon(Icons.check), title: const Text('Save'),
-            onTap: () => Navigator.pop(ctx, 'save')),
-          if (!_isLocked) ListTile(leading: const Icon(Icons.category_outlined),
-            title: const Text('Change category'), subtitle: Text(_selectedCategory),
-            onTap: () => Navigator.pop(ctx, 'category')),
-          ListTile(leading: const Icon(Icons.lock_outline),
-            title: Text(_isLocked ? 'Unlock' : 'Lock'),
-            onTap: () => Navigator.pop(ctx, 'lock')),
-        ]),
+      backgroundColor: theme.colorScheme.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
+      builder: (ctx) {
+        final sheetTheme = Theme.of(ctx);
+        return SingleChildScrollView(
+          padding: EdgeInsets.only(
+            bottom:
+                MediaQuery.viewInsetsOf(ctx).bottom +
+                MediaQuery.paddingOf(ctx).bottom +
+                16,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+                title: Text(
+                  'Note options',
+                  style: sheetTheme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: sheetTheme.colorScheme.onSurface,
+                  ),
+                ),
+                subtitle: Text(
+                  _loadedNote == null
+                      ? 'New note'
+                      : _formatEditedDate(ctx, _loadedNote!.updatedAt),
+                  style: sheetTheme.textTheme.bodySmall?.copyWith(
+                    color: sheetTheme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.close, size: 20),
+                  tooltip: 'Close note options',
+                  onPressed: () => Navigator.pop(ctx),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+              ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+                leading: _sheetIcon(
+                  context: ctx,
+                  icon: Icons.check_rounded,
+                ),
+                title: Text(
+                  'Save',
+                  style: sheetTheme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: sheetTheme.colorScheme.onSurface,
+                  ),
+                ),
+                subtitle: Text(
+                  'Save current note edits to device storage',
+                  style: sheetTheme.textTheme.bodySmall?.copyWith(
+                    color: sheetTheme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                onTap: () => Navigator.pop(ctx, 'save'),
+              ),
+              if (!_isLocked)
+                ListTile(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+                  leading: _sheetIcon(
+                    context: ctx,
+                    icon: Icons.category_outlined,
+                  ),
+                  title: Text(
+                    'Change category',
+                    style: sheetTheme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: sheetTheme.colorScheme.onSurface,
+                    ),
+                  ),
+                  subtitle: Text(
+                    _selectedCategory,
+                    style: sheetTheme.textTheme.bodySmall?.copyWith(
+                      color: sheetTheme.colorScheme.primary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: sheetTheme.colorScheme.outlineVariant,
+                  ),
+                  onTap: () => Navigator.pop(ctx, 'category'),
+                ),
+              ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+                leading: _sheetIcon(
+                  context: ctx,
+                  icon: _isLocked
+                      ? Icons.lock_open_outlined
+                      : Icons.lock_outline,
+                ),
+                title: Text(
+                  _isLocked ? 'Unlock' : 'Lock',
+                  style: sheetTheme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: sheetTheme.colorScheme.onSurface,
+                  ),
+                ),
+                subtitle: Text(
+                  _isLocked
+                      ? 'Remove protection from note'
+                      : 'Require biometrics or PIN to view',
+                  style: sheetTheme.textTheme.bodySmall?.copyWith(
+                    color: sheetTheme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                onTap: () => Navigator.pop(ctx, 'lock'),
+              ),
+            ],
+          ),
+        );
+      },
     );
     _sheetOpen = false;
     if (!mounted) return;
@@ -1397,10 +1659,91 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     if (action == 'category') {
       if (!mounted) return;
       final category = await showModalBottomSheet<String>(
-        context: context, useSafeArea: true, showDragHandle: true,
-        builder: (ctx) => SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
-          children: [for (final c in _categories) ListTile(title: Text(c),
-            selected: c == _selectedCategory, onTap: () => Navigator.pop(ctx, c))])),
+        context: context,
+        useSafeArea: true,
+        showDragHandle: true,
+        backgroundColor: theme.colorScheme.surfaceContainerLow,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        builder: (ctx) {
+          final subTheme = Theme.of(ctx);
+          return SingleChildScrollView(
+            padding: EdgeInsets.only(
+              bottom:
+                  MediaQuery.viewInsetsOf(ctx).bottom +
+                  MediaQuery.paddingOf(ctx).bottom +
+                  16,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Change category',
+                        style: subTheme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: subTheme.colorScheme.onSurface,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 20),
+                        tooltip: 'Close category selection',
+                        onPressed: () => Navigator.pop(ctx),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                ),
+                for (final c in _categories)
+                  ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+                    leading: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: c == _selectedCategory
+                            ? subTheme.colorScheme.primaryContainer
+                            : subTheme.colorScheme.surfaceContainerHigh,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.folder_outlined,
+                        size: 20,
+                        color: c == _selectedCategory
+                            ? subTheme.colorScheme.onPrimaryContainer
+                            : subTheme.colorScheme.primary,
+                      ),
+                    ),
+                    title: Text(
+                      c,
+                      style: subTheme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: c == _selectedCategory
+                            ? FontWeight.w600
+                            : FontWeight.normal,
+                        color: subTheme.colorScheme.onSurface,
+                      ),
+                    ),
+                    trailing: c == _selectedCategory
+                        ? Icon(
+                            Icons.check_circle_rounded,
+                            color: subTheme.colorScheme.primary,
+                            size: 22,
+                          )
+                        : null,
+                    selected: c == _selectedCategory,
+                    onTap: () => Navigator.pop(ctx, c),
+                  ),
+              ],
+            ),
+          );
+        },
       );
       if (category != null && mounted) {
         setState(() => _selectedCategory = category);
