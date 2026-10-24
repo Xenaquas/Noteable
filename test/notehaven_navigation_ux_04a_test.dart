@@ -269,10 +269,15 @@ void main() {
   ) async {
     await open(tester, size: const Size(1000, 800));
 
-    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-    // Trigger settings navigation twice in rapid succession via rail
-    rail.onDestinationSelected!(5);
-    rail.onDestinationSelected!(5);
+    // Open drawer and rapidly tap Settings twice
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final settingsTile = find.widgetWithText(ListTile, 'Settings');
+    expect(settingsTile, findsOneWidget);
+    await tester.tap(settingsTile, warnIfMissed: false);
+    await tester.tap(settingsTile, warnIfMissed: false);
 
     await pumpUntil(tester, () => find.byType(SettingsScreen).evaluate().isNotEmpty);
     await tester.pump();
@@ -288,38 +293,41 @@ void main() {
     await cleanUp(tester);
   });
 
-  testWidgets('N07: Tablet navigation rail synchronization, branding and touch targets', (
+  testWidgets('N07: Tablet navigation drawer synchronization, branding and touch targets', (
     tester,
   ) async {
     await open(tester, size: const Size(1000, 1200));
 
-    // Wide layout: Drawer menu icon is replaced by NavigationRail
-    expect(find.byType(NavigationRail), findsOneWidget, reason: 'N07: NavigationRail present on tablet');
-    expect(find.byTooltip('Open navigation menu'), findsNothing, reason: 'No hamburger icon in rail mode');
+    // Wide layout: NavigationRail is absent, drawer hamburger is present
+    expect(find.byType(NavigationRail), findsNothing, reason: 'N07: No NavigationRail on tablet/desktop');
+    expect(find.byTooltip('Open navigation menu'), findsOneWidget, reason: 'Hamburger menu present on wide layout');
 
-    // Verify NoteHaven branding in rail (scoped to rail)
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Verify NoteHaven branding in drawer
     expect(
       find.descendant(
-        of: find.byType(NavigationRail),
+        of: find.byType(Drawer),
         matching: find.text('NoteHaven'),
       ),
       findsOneWidget,
-      reason: 'NoteHaven label in rail header',
+      reason: 'NoteHaven label in drawer header',
     );
 
-    var rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-    final labels = rail.destinations.map((d) => (d.label as Text).data).toList();
-    expect(
-      labels,
-      ['All', 'Notes', 'Tasks', 'Schedule', 'Private notes', 'Settings'],
-      reason: 'N07: All 6 destinations mapped on NavigationRail',
-    );
+    // Verify all 6 destinations in drawer
+    for (final label in ['All', 'Notes', 'Tasks', 'Schedule', 'Private notes', 'Settings']) {
+      expect(find.widgetWithText(ListTile, label), findsOneWidget, reason: 'N07: $label destination in drawer');
+    }
 
-    // Notes initially selected
-    expect(rail.selectedIndex, 1, reason: 'N07: Notes initially selected on rail');
+    // Dismiss drawer and switch tabs
+    await tester.tapAt(const Offset(900, 100));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
-    // Switch to Tasks via rail destination
-    rail.onDestinationSelected!(2);
+    // Switch to Tasks via top TabBar
+    await tester.tap(find.widgetWithText(Tab, 'Tasks'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     final container = ProviderScope.containerOf(
@@ -327,20 +335,19 @@ void main() {
     );
     await pumpUntil(tester, () => !container.read(tasksVmProvider).isLoading);
 
-    rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-    expect(rail.selectedIndex, 2, reason: 'N07: Rail selected index tracked Tasks');
+    final tabController = tester.widget<TabBar>(find.byType(TabBar)).controller!;
+    expect(tabController.index, 2, reason: 'N07: TabBar selected index tracked Tasks');
 
-    // Switch to All via rail destination
-    rail.onDestinationSelected!(0);
+    // Switch to All via TabBar
+    await tester.tap(find.widgetWithText(Tab, 'All'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-    expect(rail.selectedIndex, 0, reason: 'N07: Rail selected index tracked All');
+    expect(tabController.index, 0, reason: 'N07: TabBar selected index tracked All');
     expect(tester.takeException(), isNull);
     await cleanUp(tester);
   });
 
-  testWidgets('N08: Responsive breakpoints across compact 320dp, landscape, and breakpoint boundary', (
+  testWidgets('N08: Responsive breakpoints across compact 320dp, landscape, and boundary (no rail)', (
     tester,
   ) async {
     // 1. Compact 320x568 at 2.0x enlarged text
@@ -355,18 +362,24 @@ void main() {
 
     // 2. Compact landscape 568x320
     await open(tester, size: const Size(568, 320));
+    expect(find.byType(NavigationRail), findsNothing);
     expect(find.byTooltip('Open navigation menu'), findsOneWidget);
     await cleanUp(tester);
 
-    // 3. Rail breakpoint boundary: 899dp (drawer) vs 900dp (rail)
+    // 3. Boundary: 899dp vs 900dp vs 1280dp: Drawer menu ALWAYS present, Rail ALWAYS absent
     await open(tester, size: const Size(899, 1000));
-    expect(find.byType(NavigationRail), findsNothing, reason: '899dp uses drawer');
+    expect(find.byType(NavigationRail), findsNothing);
     expect(find.byTooltip('Open navigation menu'), findsOneWidget);
     await cleanUp(tester);
 
     await open(tester, size: const Size(900, 1000));
-    expect(find.byType(NavigationRail), findsOneWidget, reason: '900dp activates rail');
-    expect(find.byTooltip('Open navigation menu'), findsNothing);
+    expect(find.byType(NavigationRail), findsNothing, reason: '900dp has no rail');
+    expect(find.byTooltip('Open navigation menu'), findsOneWidget);
+    await cleanUp(tester);
+
+    await open(tester, size: const Size(1280, 1000));
+    expect(find.byType(NavigationRail), findsNothing, reason: '1280dp has no rail');
+    expect(find.byTooltip('Open navigation menu'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await cleanUp(tester);
   });
@@ -405,9 +418,13 @@ void main() {
   ) async {
     await open(tester, size: const Size(1000, 800), disableAnimations: true);
 
-    // Trigger navigation via rail destination
-    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-    rail.onDestinationSelected!(2);
+    // Open drawer
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Select Tasks in drawer
+    await tester.tap(find.widgetWithText(ListTile, 'Tasks'));
     await tester.pump();
 
     final tabController =
@@ -469,28 +486,27 @@ void main() {
     await cleanUp(tester);
   });
 
-  testWidgets('Visual evidence capture: 5-8 rail and widescreen variants', (tester) async {
+  testWidgets('Visual evidence capture: 5-8 widescreen and responsive variants', (tester) async {
     final key = GlobalKey();
 
-    // 5. Tablet rail with Notes selected
+    // 5. Tablet widescreen with Notes selected (1000x800)
     await open(tester, size: const Size(1000, 800), boundaryKey: key);
-    await capture(tester, key, '05-tablet-rail-notes-selected.png');
+    await capture(tester, key, '05-tablet-responsive-notes-selected.png');
 
-    // 6. Tablet rail with Tasks selected
-    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-    rail.onDestinationSelected!(2);
+    // 6. Tablet widescreen with Tasks selected (1000x800)
+    await tester.tap(find.widgetWithText(Tab, 'Tasks'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     final container = ProviderScope.containerOf(
       tester.element(find.byType(HomeScreen)),
     );
     await pumpUntil(tester, () => !container.read(tasksVmProvider).isLoading);
-    await capture(tester, key, '06-tablet-rail-tasks-selected.png');
+    await capture(tester, key, '06-tablet-responsive-tasks-selected.png');
     await cleanUp(tester);
 
-    // 7. Wide-screen navigation (1280x800)
+    // 7. Wide-screen workspace (1280x800)
     await open(tester, size: const Size(1280, 800), boundaryKey: key);
-    await capture(tester, key, '07-widescreen-navigation.png');
+    await capture(tester, key, '07-widescreen-workspace.png');
     await cleanUp(tester);
 
     // 8. Reduced-motion or enlarged-text state (393x852, 1.8x text, reduced motion)

@@ -301,9 +301,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final showRail = constraints.maxWidth >= 900;
-        final showSecondary = constraints.maxWidth >= 1280;
-
         final notesPane = _NotesPane(
           vm: vm,
           viewMode: vm.viewMode,
@@ -340,42 +337,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ],
         );
 
-        final shell = Row(
-          children: [
-            if (showRail)
-              _NavigationRailShell(
-                destinations: _destinations,
-                selectedIndex: _tabController.index,
-                onSelect: _handleNav,
-              ),
-            Expanded(flex: showSecondary ? 8 : 12, child: tabbedContent),
-            if (showSecondary) ...[
-              const VerticalDivider(width: 1, thickness: 1),
-              const Expanded(flex: 7, child: _SecondaryPlaceholder()),
-            ],
-          ],
-        );
-
-        final body = SafeArea(child: shell);
+        final body = SafeArea(child: tabbedContent);
 
         final fab = _buildFab(colors);
 
         return Scaffold(
           backgroundColor: colors.surface,
-          drawer: showRail
-              ? null
-              : _AppDrawer(destinations: _destinations, selectedIndex: _tabController.index, onSelect: _handleNav),
+          drawer: _AppDrawer(
+            destinations: _destinations,
+            selectedIndex: _tabController.index,
+            onSelect: _handleNav,
+          ),
           appBar: AppBar(
             centerTitle: false,
-            leading: showRail
-                ? null
-                : Builder(
-                    builder: (ctx) => IconButton(
-                      icon: const Icon(Icons.menu),
-                      tooltip: 'Open navigation menu',
-                      onPressed: () => Scaffold.of(ctx).openDrawer(),
-                    ),
-                  ),
+            leading: Builder(
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.menu),
+                tooltip: 'Open navigation menu',
+                onPressed: () => Scaffold.of(ctx).openDrawer(),
+              ),
+            ),
             title: _tabController.index == 1
                 ? const Text('NoteHaven', maxLines: 1, overflow: TextOverflow.ellipsis)
                 : TextButton.icon(
@@ -2837,116 +2818,6 @@ class _EmptyTasks extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _NavigationRailShell extends StatelessWidget {
-  const _NavigationRailShell({
-    required this.destinations,
-    required this.onSelect,
-    required this.selectedIndex,
-  });
-
-  final List<_NavDestination> destinations;
-  final void Function(String route) onSelect;
-  final int selectedIndex;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final safeIndex = selectedIndex.clamp(0, destinations.length - 1);
-
-    return NavigationRail(
-      extended: false,
-      backgroundColor: colors.surface,
-      labelType: NavigationRailLabelType.all,
-      selectedIndex: safeIndex,
-      indicatorColor: colors.primaryContainer.withValues(alpha: 0.5),
-      onDestinationSelected: (i) {
-        if (i >= 0 && i < destinations.length) {
-          onSelect(destinations[i].route);
-        }
-      },
-      leading: Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: colors.primaryContainer,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                Icons.draw_rounded,
-                size: 22,
-                color: colors.onPrimaryContainer,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'NoteHaven',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.1,
-                color: colors.onSurface,
-              ),
-            ),
-          ],
-        ),
-      ),
-      destinations: destinations
-          .map(
-            (d) => NavigationRailDestination(
-              icon: Icon(d.icon),
-              selectedIcon: Icon(
-                d.selectedIcon ?? d.icon,
-                color: colors.primary,
-              ),
-              label: Text(d.label),
-            ),
-          )
-          .toList(),
-    );
-  }
-}
-
-class _SecondaryPlaceholder extends StatelessWidget {
-  const _SecondaryPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      color: colors.surfaceContainerHighest,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.table_rows_rounded, size: 40, color: colors.primary),
-              const SizedBox(height: 12),
-              Text(
-                'Editor / preview space',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'On larger screens, this panel will host the editor/preview.',
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

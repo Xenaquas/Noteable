@@ -222,22 +222,16 @@ void main() {
   });
 
   testWidgets(
-    'six-destination rail tracks tabs and resume without an invalid index',
+    'wide window keeps drawer and tabs functional without NavigationRail or invalid index',
     (tester) async {
       await open(tester, wide: true);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(HomeScreen)),
       );
-      var rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-      expect(rail.destinations.map((d) => (d.label as Text).data).toList(), [
-        'All',
-        'Notes',
-        'Tasks',
-        'Schedule',
-        'Private notes',
-        'Settings',
-      ]);
-      expect(rail.selectedIndex, 1);
+      expect(find.byType(NavigationRail), findsNothing, reason: 'NavigationRail removed');
+      expect(find.byType(TabBar), findsOneWidget);
+      expect(find.byTooltip('Open navigation menu'), findsOneWidget);
+
       for (final index in [0, 2, 3, 1]) {
         await tester.tap(find.byType(Tab).at(index));
         await tester.pump();
@@ -246,28 +240,15 @@ void main() {
           tester,
           () => !container.read(tasksVmProvider).isLoading,
         );
-        rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-        expect(rail.selectedIndex, index);
-        rail.onDestinationSelected!((index + 1) % 4);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-        expect(
-          tester
-              .widget<NavigationRail>(find.byType(NavigationRail))
-              .selectedIndex,
-          (index + 1) % 4,
-        );
+        expect(find.byType(Tab).at(index), findsOneWidget);
       }
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await pumpUntil(tester, () => !container.read(homeVmProvider).isLoading);
-      expect(
-        tester
-            .widget<NavigationRail>(find.byType(NavigationRail))
-            .selectedIndex,
-        2,
-      );
+      expect(find.byType(NavigationRail), findsNothing);
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 500));
     },
   );
 }
