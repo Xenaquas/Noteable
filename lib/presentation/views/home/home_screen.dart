@@ -46,21 +46,39 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   static const _destinations = [
-    _NavDestination(icon: Icons.dashboard_outlined, label: 'All', route: '/all'),
+    _NavDestination(
+      icon: Icons.dashboard_outlined,
+      selectedIcon: Icons.dashboard,
+      label: 'All',
+      route: '/all',
+    ),
     _NavDestination(
       icon: Icons.note_alt_outlined,
+      selectedIcon: Icons.note_alt,
       label: 'Notes',
       route: '/notes',
     ),
-    _NavDestination(icon: Icons.task_alt, label: 'Tasks', route: '/tasks'),
     _NavDestination(
-      icon: Icons.calendar_month,
+      icon: Icons.check_circle_outline,
+      selectedIcon: Icons.task_alt,
+      label: 'Tasks',
+      route: '/tasks',
+    ),
+    _NavDestination(
+      icon: Icons.calendar_today_outlined,
+      selectedIcon: Icons.calendar_month,
       label: 'Schedule',
       route: '/schedule',
     ),
-    _NavDestination(icon: Icons.lock_outline, label: 'Private notes', route: '/private'),
+    _NavDestination(
+      icon: Icons.lock_outline,
+      selectedIcon: Icons.lock,
+      label: 'Private notes',
+      route: '/private',
+    ),
     _NavDestination(
       icon: Icons.settings_outlined,
+      selectedIcon: Icons.settings,
       label: 'Settings',
       route: '/settings',
     ),
@@ -135,30 +153,79 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     } finally { _openingTask = false; }
   }
 
+  bool _isNavigating = false;
+
   void _handleNav(String route) {
     const tabs = ['/all', '/notes', '/tasks', '/schedule'];
     final index = tabs.indexOf(route);
-    if (index >= 0) { _tabController.animateTo(index); return; }
+    if (index >= 0) {
+      if (_tabController.index != index) {
+        if (MediaQuery.disableAnimationsOf(context)) {
+          _tabController.index = index;
+        } else {
+          _tabController.animateTo(index);
+        }
+      }
+      return;
+    }
     if (route == '/private') {
       _openPrivateNotes();
       return;
     }
     if (route == '/settings') {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+      _openSettings();
+      return;
+    }
+  }
+
+  Future<void> _openSettings() async {
+    if (_isNavigating || !mounted) return;
+    _isNavigating = true;
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const SettingsScreen()),
+      );
+    } finally {
+      if (mounted) {
+        _isNavigating = false;
+      }
     }
   }
 
   Future<void> _openPrivateNotes() async {
-    if (!await _vaultSession.ensureUnlocked(context, ref.read(lockServiceProvider)) || !mounted) return;
-    final vm = ref.read(homeVmProvider);
-    final notes = <NoteEntity>[];
-    for (final summary in vm.notes.where((note) => note.isLocked)) {
-      final note = await ref.read(noteRepoProvider).getNote(summary.id!, operation: NoteOperation.read);
-      if (note != null) notes.add(note);
+    if (_isNavigating || !mounted) return;
+    _isNavigating = true;
+    try {
+      if (!await _vaultSession.ensureUnlocked(
+            context,
+            ref.read(lockServiceProvider),
+          ) ||
+          !mounted) {
+        return;
+      }
+      final vm = ref.read(homeVmProvider);
+      final notes = <NoteEntity>[];
+      for (final summary in vm.notes.where((note) => note.isLocked)) {
+        final note = await ref
+            .read(noteRepoProvider)
+            .getNote(summary.id!, operation: NoteOperation.read);
+        if (note != null) notes.add(note);
+      }
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => LockedNotesPage(
+            notes: notes,
+            attachmentsFor: vm.attachmentsFor,
+            vaultSession: _vaultSession,
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        _isNavigating = false;
+      }
     }
-    if (!mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => LockedNotesPage(
-      notes: notes, attachmentsFor: vm.attachmentsFor, vaultSession: _vaultSession)));
   }
 
   void _showSortSheet(HomeViewModel vm) {
@@ -357,11 +424,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         _handleNav('/settings');
                         return;
                       case 'settings':
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const SettingsScreen(),
-                          ),
-                        );
+                        _handleNav('/settings');
                         break;
                       case 'sort':
                         _showSortSheet(vm);
@@ -2793,26 +2856,47 @@ class _NavigationRailShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final safeIndex = selectedIndex.clamp(0, destinations.length - 1);
+
     return NavigationRail(
       extended: false,
+      backgroundColor: colors.surface,
       labelType: NavigationRailLabelType.all,
-      selectedIndex: selectedIndex,
-      onDestinationSelected: (i) => onSelect(destinations[i].route),
+      selectedIndex: safeIndex,
+      indicatorColor: colors.primaryContainer.withValues(alpha: 0.5),
+      onDestinationSelected: (i) {
+        if (i >= 0 && i < destinations.length) {
+          onSelect(destinations[i].route);
+        }
+      },
       leading: Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 12),
+        padding: const EdgeInsets.only(top: 12, bottom: 12),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: colors.primary.withValues(alpha: 0.1),
-              child: Icon(Icons.dashboard_customize, color: colors.primary),
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                Icons.draw_rounded,
+                size: 22,
+                color: colors.onPrimaryContainer,
+              ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
-              'Second Brain',
-              style: Theme.of(
-                context,
-              ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+              'NoteHaven',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.1,
+                color: colors.onSurface,
+              ),
             ),
           ],
         ),
@@ -2821,7 +2905,10 @@ class _NavigationRailShell extends StatelessWidget {
           .map(
             (d) => NavigationRailDestination(
               icon: Icon(d.icon),
-              selectedIcon: Icon(d.icon, color: colors.primary),
+              selectedIcon: Icon(
+                d.selectedIcon ?? d.icon,
+                color: colors.primary,
+              ),
               label: Text(d.label),
             ),
           )
@@ -2866,7 +2953,11 @@ class _SecondaryPlaceholder extends StatelessWidget {
 }
 
 class _AppDrawer extends StatelessWidget {
-  const _AppDrawer({required this.destinations, required this.onSelect, required this.selectedIndex});
+  const _AppDrawer({
+    required this.destinations,
+    required this.onSelect,
+    required this.selectedIndex,
+  });
 
   final List<_NavDestination> destinations;
   final void Function(String route) onSelect;
@@ -2874,32 +2965,120 @@ class _AppDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    final workspaceDestinations = destinations.take(4).toList();
+    final personalDestinations = destinations.skip(4).toList();
+
     return Drawer(
+      backgroundColor: colors.surface,
+      surfaceTintColor: Colors.transparent,
       child: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const _DrawerBranding(),
-            const Divider(height: 1),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: colors.outlineVariant.withValues(alpha: 0.35),
+            ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                children: destinations
-                    .map(
-                      (d) => ListTile(
-                        leading: Icon(d.icon),
-                        title: Text(d.label),
-                        selected: destinations.indexOf(d) == selectedIndex,
-                        onTap: () {
-                          Navigator.pop(context);
-                          onSelect(d.route);
-                        },
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    child: Text(
+                      'Workspace',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
                       ),
-                    )
-                    .toList(),
+                    ),
+                  ),
+                  for (final d in workspaceDestinations)
+                    _buildDrawerTile(
+                      context,
+                      d,
+                      destinations.indexOf(d) == selectedIndex,
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: colors.outlineVariant.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                    child: Text(
+                      'Personal & Preferences',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                  for (final d in personalDestinations)
+                    _buildDrawerTile(
+                      context,
+                      d,
+                      destinations.indexOf(d) == selectedIndex,
+                    ),
+                ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDrawerTile(
+    BuildContext context,
+    _NavDestination d,
+    bool isSelected,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final iconData = isSelected ? (d.selectedIcon ?? d.icon) : d.icon;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+          ),
+          selected: isSelected,
+          selectedTileColor: colors.primaryContainer.withValues(alpha: 0.35),
+          selectedColor: colors.primary,
+          textColor: colors.onSurfaceVariant,
+          iconColor: colors.onSurfaceVariant,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+          minVerticalPadding: 12,
+          leading: Icon(
+            iconData,
+            color: isSelected ? colors.primary : colors.onSurfaceVariant,
+            size: 24,
+          ),
+          title: Text(
+            d.label,
+            style: textTheme.labelLarge?.copyWith(
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              color: isSelected ? colors.onSurface : colors.onSurfaceVariant,
+            ),
+          ),
+          onTap: () {
+            Navigator.pop(context);
+            onSelect(d.route);
+          },
         ),
       ),
     );
@@ -2912,31 +3091,51 @@ class _DrawerBranding extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+      padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: colors.primary.withValues(alpha: 0.12),
-            child: Icon(Icons.dashboard_customize, color: colors.primary),
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: colors.primaryContainer,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              Icons.draw_rounded,
+              size: 24,
+              color: colors.onPrimaryContainer,
+            ),
           ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Second Brain',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Offline-first',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'NoteHaven',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                    color: colors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Offline personal sanctuary',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -2947,11 +3146,13 @@ class _DrawerBranding extends StatelessWidget {
 class _NavDestination {
   const _NavDestination({
     required this.icon,
+    this.selectedIcon,
     required this.label,
     required this.route,
   });
 
   final IconData icon;
+  final IconData? selectedIcon;
   final String label;
   final String route;
 }
