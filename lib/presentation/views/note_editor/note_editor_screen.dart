@@ -551,7 +551,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     width: 44,
                     height: 5,
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade400,
+                      color: Theme.of(context).colorScheme.outlineVariant,
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),

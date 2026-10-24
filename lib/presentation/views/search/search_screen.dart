@@ -154,13 +154,14 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.search_off, size: 48, color: Colors.grey.shade600),
+          Icon(Icons.search_off, size: 48, color: colors.onSurfaceVariant),
           const SizedBox(height: 8),
-          const Text('No matches'),
+          Text('No matches', style: TextStyle(color: colors.onSurfaceVariant)),
         ],
       ),
     );

@@ -229,6 +229,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _showSortSheet(HomeViewModel vm) {
+    final colors = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -245,7 +246,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade400,
+                  color: colors.outlineVariant,
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
@@ -2701,6 +2702,8 @@ class _NoteSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final skeletonBarColor = colors.onSurface.withValues(alpha: 0.08);
+
     return Container(
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest,
@@ -2722,7 +2725,7 @@ class _NoteSkeleton extends StatelessWidget {
             height: 16,
             width: 120,
             decoration: BoxDecoration(
-              color: Colors.grey.shade200,
+              color: skeletonBarColor,
               borderRadius: BorderRadius.circular(12),
             ),
           ),
@@ -2731,7 +2734,7 @@ class _NoteSkeleton extends StatelessWidget {
             height: 14,
             width: 70,
             decoration: BoxDecoration(
-              color: Colors.grey.shade200,
+              color: skeletonBarColor,
               borderRadius: BorderRadius.circular(12),
             ),
           ),
@@ -2743,7 +2746,7 @@ class _NoteSkeleton extends StatelessWidget {
               child: Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade200,
+                  color: skeletonBarColor,
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),

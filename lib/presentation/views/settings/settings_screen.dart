@@ -198,11 +198,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onTap: () => _showLanguageSheet(context, vm, settings),
                     ),
                     _ActionTile(
-                      icon: Icons.dark_mode_outlined,
+                      icon: settings.themeMode == ThemeMode.dark
+                          ? Icons.dark_mode_outlined
+                          : settings.themeMode == ThemeMode.light
+                              ? Icons.light_mode_outlined
+                              : Icons.brightness_auto_outlined,
                       title: 'Theme',
+                      subtitle: _themeSubtitle(settings.themeMode),
                       trailing: Text(
                         _themeLabel(settings.themeMode),
-                        style: Theme.of(context).textTheme.bodyMedium,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
                       ),
                       onTap: () => _showThemeSheet(context, vm, settings),
                     ),
@@ -320,6 +328,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         return 'Dark';
       case ThemeMode.system:
         return 'System';
+    }
+  }
+
+  String _themeSubtitle(ThemeMode mode) {
+    switch (mode) {
+      case ThemeMode.system:
+        return 'Follows device appearance and brightness';
+      case ThemeMode.light:
+        return 'Clean, crisp light surfaces';
+      case ThemeMode.dark:
+        return 'Calm, low-glare dark surfaces';
     }
   }
 
@@ -610,7 +629,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   width: 42,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade400,
+                    color: Theme.of(context).colorScheme.outlineVariant,
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
@@ -686,21 +705,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   ) async {
     final selected = await showModalBottomSheet<ThemeMode>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => _RadioSheet<ThemeMode>(
-        title: 'Appearance',
-        options: const [
-          ThemeMode.system,
-          ThemeMode.light,
-          ThemeMode.dark,
-        ],
-        selected: settings.themeMode,
-        labelBuilder: _themeLabel,
+      builder: (ctx) => _ThemeModeSheet(
+        currentMode: settings.themeMode,
+        onModeSelected: (mode) {
+          Navigator.pop(ctx, mode);
+        },
       ),
     );
-    if (selected != null) vm.setThemeMode(selected);
+    if (selected != null) await vm.setThemeMode(selected);
   }
 
 
@@ -999,6 +1016,192 @@ class _SwitchTile extends StatelessWidget {
   }
 }
 
+
+class _ThemeModeSheet extends StatelessWidget {
+  const _ThemeModeSheet({
+    required this.currentMode,
+    required this.onModeSelected,
+  });
+
+  final ThemeMode currentMode;
+  final ValueChanged<ThemeMode> onModeSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    final options = [
+      (
+        mode: ThemeMode.system,
+        title: 'System default',
+        subtitle: 'Matches device appearance and system brightness',
+        icon: Icons.brightness_auto_outlined,
+        activeIcon: Icons.brightness_auto,
+      ),
+      (
+        mode: ThemeMode.light,
+        title: 'Light',
+        subtitle: 'Clean, bright surfaces for daytime writing',
+        icon: Icons.light_mode_outlined,
+        activeIcon: Icons.light_mode,
+      ),
+      (
+        mode: ThemeMode.dark,
+        title: 'Dark',
+        subtitle: 'Calm, low-glare dark surfaces for focus and night',
+        icon: Icons.dark_mode_outlined,
+        activeIcon: Icons.dark_mode,
+      ),
+    ];
+
+    return SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 540),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: colors.outlineVariant,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+                Text(
+                  'Appearance',
+                  style: textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Choose how NoteHaven renders across all screens',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                for (final opt in options) ...[
+                  _buildOptionTile(context, opt, opt.mode == currentMode),
+                  const SizedBox(height: 8),
+                ],
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: colors.outlineVariant.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.palette_outlined,
+                        size: 20,
+                        color: colors.primary,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Color engine: Material You dynamic color with NoteHaven Pine Teal fallback.',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOptionTile(
+    BuildContext context,
+    ({ThemeMode mode, String title, String subtitle, IconData icon, IconData activeIcon}) opt,
+    bool isSelected,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Semantics(
+      selected: isSelected,
+      button: true,
+      label: '${opt.title}: ${opt.subtitle}',
+      child: Material(
+        color: isSelected
+            ? colors.primaryContainer.withValues(alpha: 0.35)
+            : colors.surfaceContainerHighest.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => onModeSelected(opt.mode),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 20,
+                  backgroundColor: isSelected
+                      ? colors.primary
+                      : colors.surfaceContainerHighest,
+                  foregroundColor: isSelected
+                      ? colors.onPrimary
+                      : colors.onSurfaceVariant,
+                  child: Icon(isSelected ? opt.activeIcon : opt.icon, size: 20),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        opt.title,
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                          color: isSelected ? colors.onSurface : colors.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        opt.subtitle,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  isSelected ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+                  color: isSelected ? colors.primary : colors.outlineVariant,
+                  size: 22,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _RadioSheet<T> extends StatelessWidget {
   const _RadioSheet({

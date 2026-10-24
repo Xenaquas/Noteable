@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
+  /// NoteHaven Pine Teal primary brand seed.
+  static const Color pineTealSeed = Color(0xFF2D6A6A);
+
   static ThemeData light({
     String fontFamily = 'Roboto',
     double fontSizeScale = 1.0,
@@ -15,7 +18,10 @@ class AppTheme {
       baseScheme: colorScheme,
       highlightColor: highlightColor,
     );
-    final surface = canvasColor ?? scheme.surface;
+    final surface = (canvasColor != null &&
+            ThemeData.estimateBrightnessForColor(canvasColor) == Brightness.dark)
+        ? scheme.surface
+        : (canvasColor ?? scheme.surface);
 
     final base = ThemeData(
       useMaterial3: true,
@@ -48,7 +54,10 @@ class AppTheme {
       baseScheme: colorScheme,
       highlightColor: highlightColor,
     );
-    final surface = canvasColor ?? scheme.surface;
+    final surface = (canvasColor != null &&
+            ThemeData.estimateBrightnessForColor(canvasColor) == Brightness.light)
+        ? scheme.surface
+        : (canvasColor ?? scheme.surface);
 
     final base = ThemeData(
       useMaterial3: true,
@@ -75,7 +84,16 @@ class AppTheme {
     Color? textColor,
     Color surface,
   ) {
-    TextTheme textTheme = GoogleFonts.getTextTheme(fontFamily, base.textTheme);
+    TextTheme textTheme;
+    if (fontFamily == 'Roboto' || fontFamily.isEmpty) {
+      textTheme = base.textTheme;
+    } else {
+      try {
+        textTheme = GoogleFonts.getTextTheme(fontFamily, base.textTheme);
+      } catch (_) {
+        textTheme = base.textTheme.apply(fontFamily: fontFamily);
+      }
+    }
 
     if (fontSizeScale != 1.0) {
       textTheme = textTheme.copyWith(
@@ -100,9 +118,13 @@ class AppTheme {
       );
     }
 
-    final effectiveOnSurface = textColor ?? base.colorScheme.onSurface;
+    final effectiveOnSurface = (base.brightness == Brightness.dark &&
+            textColor != null &&
+            ThemeData.estimateBrightnessForColor(textColor) == Brightness.dark)
+        ? base.colorScheme.onSurface
+        : (textColor ?? base.colorScheme.onSurface);
 
-    if (textColor != null) {
+    if (textColor != null && effectiveOnSurface == textColor) {
       textTheme = textTheme.apply(
         bodyColor: textColor,
         displayColor: textColor,
@@ -114,10 +136,51 @@ class AppTheme {
       appBarTheme: base.appBarTheme.copyWith(
         backgroundColor: surface,
         foregroundColor: effectiveOnSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         titleTextStyle: textTheme.titleLarge?.copyWith(
           color: effectiveOnSurface,
           fontWeight: FontWeight.w600,
         ),
+      ),
+      drawerTheme: base.drawerTheme.copyWith(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+      ),
+      bottomSheetTheme: base.bottomSheetTheme.copyWith(
+        backgroundColor: base.colorScheme.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+      ),
+      dialogTheme: base.dialogTheme.copyWith(
+        backgroundColor: base.colorScheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      cardTheme: base.cardTheme.copyWith(
+        color: base.colorScheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      tabBarTheme: base.tabBarTheme.copyWith(
+        labelColor: base.colorScheme.primary,
+        unselectedLabelColor: base.colorScheme.onSurfaceVariant,
+        indicatorColor: base.colorScheme.primary,
+        dividerColor: Colors.transparent,
+      ),
+      dividerTheme: base.dividerTheme.copyWith(
+        color: base.colorScheme.outlineVariant.withValues(alpha: 0.4),
+        thickness: 1,
+      ),
+      snackBarTheme: base.snackBarTheme.copyWith(
+        backgroundColor: base.colorScheme.inverseSurface,
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: base.colorScheme.onInverseSurface,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       listTileTheme: base.listTileTheme.copyWith(
         iconColor: effectiveOnSurface.withValues(alpha: 0.9),
@@ -125,6 +188,8 @@ class AppTheme {
       ),
       iconTheme: base.iconTheme.copyWith(color: effectiveOnSurface),
       popupMenuTheme: base.popupMenuTheme.copyWith(
+        color: base.colorScheme.surfaceContainerHighest,
+        surfaceTintColor: Colors.transparent,
         textStyle: textTheme.bodyMedium?.copyWith(color: effectiveOnSurface),
       ),
     );
@@ -135,27 +200,24 @@ class AppTheme {
     ColorScheme? baseScheme,
     Color? highlightColor,
   }) {
-    if (baseScheme != null) {
-      if (highlightColor == null) return baseScheme;
-      final onHighlight = _onColor(highlightColor);
-      return baseScheme.copyWith(
-        primary: highlightColor,
-        secondary: highlightColor,
-        tertiary: highlightColor,
-        onPrimary: onHighlight,
-        onSecondary: onHighlight,
-        onTertiary: onHighlight,
+    // 1. Explicit user-selected accent
+    if (highlightColor != null) {
+      return ColorScheme.fromSeed(
+        seedColor: highlightColor,
+        brightness: brightness,
       );
     }
 
-    final seed = highlightColor ?? const Color(0xFF2D6A6A);
-    return ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
-  }
+    // 2. Platform dynamic palette (Material You)
+    if (baseScheme != null) {
+      return baseScheme;
+    }
 
-  static Color _onColor(Color color) {
-    return ThemeData.estimateBrightnessForColor(color) == Brightness.dark
-        ? Colors.white
-        : Colors.black;
+    // 3. NoteHaven pine-teal seed fallback
+    return ColorScheme.fromSeed(
+      seedColor: pineTealSeed,
+      brightness: brightness,
+    );
   }
 
   static TextStyle? _scaleTextStyle(TextStyle? style, double scale) {
