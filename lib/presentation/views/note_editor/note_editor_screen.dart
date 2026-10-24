@@ -203,62 +203,89 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     return !hasTitle && !hasBody && _attachments.isEmpty;
   }
 
+  String _formatEditedDate(BuildContext context, DateTime dt) {
+    final localizations = MaterialLocalizations.of(context);
+    final dateStr = localizations.formatMediumDate(dt);
+    final timeStr = localizations.formatTimeOfDay(TimeOfDay.fromDateTime(dt));
+    return 'Edited $dateStr · $timeStr';
+  }
+
   Widget _buildSaveStatus(ColorScheme colors, TextTheme textTheme) {
     String? label;
     Color? bg;
     Color? fg;
-    IconData? icon;
+    Widget? iconWidget;
 
     if (_isSaving) {
       label = 'Saving...';
-      bg = colors.primaryContainer;
+      bg = colors.primaryContainer.withValues(alpha: 0.7);
       fg = colors.onPrimaryContainer;
-      icon = Icons.autorenew;
+      iconWidget = SizedBox(
+        width: 12,
+        height: 12,
+        child: CircularProgressIndicator(
+          strokeWidth: 1.8,
+          valueColor: AlwaysStoppedAnimation<Color>(fg),
+        ),
+      );
     } else if (_saveFailed) {
       label = 'Save failed';
       bg = colors.errorContainer;
       fg = colors.onErrorContainer;
-      icon = Icons.error_outline;
+      iconWidget = Icon(Icons.error_outline_rounded, size: 14, color: fg);
     } else if (_dirty) {
       label = 'Unsaved';
-      bg = colors.surfaceContainerHighest;
+      bg = colors.surfaceContainerHighest.withValues(alpha: 0.6);
       fg = colors.onSurfaceVariant;
-      icon = Icons.info_outline;
+      iconWidget = Icon(Icons.edit_note_rounded, size: 15, color: fg);
     } else if (_lastSavedAt != null) {
       label = _missingMedia ? 'Saved; attachment unavailable' : 'Saved';
-      bg = colors.secondaryContainer;
+      bg = colors.secondaryContainer.withValues(alpha: 0.6);
       fg = colors.onSecondaryContainer;
-      icon = Icons.check_circle;
+      iconWidget = Icon(Icons.check_circle_outline_rounded, size: 14, color: fg);
     }
 
-    if (label == null || bg == null || fg == null || icon == null) {
+    if (label == null || bg == null || fg == null || iconWidget == null) {
       return const SizedBox.shrink();
     }
 
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
-      child: Container(
-        key: ValueKey(label),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: fg),
-            const SizedBox(width: 6),
-            Flexible(child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.labelMedium?.copyWith(
-                color: fg,
-                fontWeight: FontWeight.w700,
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: 'Note status: $label',
+      child: AnimatedSwitcher(
+        duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 180),
+        child: Container(
+          key: ValueKey(label),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: fg.withValues(alpha: 0.15),
+              width: 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              iconWidget,
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: fg,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
-            )),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -819,28 +846,51 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final width = MediaQuery.sizeOf(context).width;
+    final gutter = width >= 600 ? 24.0 : 16.0;
+
     final slivers = _isLoading
         ? const [SliverToBoxAdapter(child: _EditorSkeleton())]
         : <Widget>[
             SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(gutter, 10, gutter, 6),
+                child: Row(
                   children: _categories.map((c) {
                     final selected = c == _selectedCategory;
-                    return ChoiceChip(
-                      label: Text(c),
-                      selected: selected,
-                      onSelected: (_) {
-                        if (_selectedCategory != c) {
-                          setState(() => _selectedCategory = c);
-                          _handleEdited();
-                        }
-                      },
-
-
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(c),
+                        selected: selected,
+                        labelStyle: theme.textTheme.labelMedium?.copyWith(
+                          color: selected
+                              ? colors.onPrimaryContainer
+                              : colors.onSurfaceVariant,
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w500,
+                        ),
+                        selectedColor: colors.primaryContainer,
+                        backgroundColor: colors.surfaceContainerLow,
+                        side: BorderSide(
+                          color: selected
+                              ? colors.primary.withValues(alpha: 0.2)
+                              : colors.outlineVariant.withValues(alpha: 0.35),
+                          width: 1,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        showCheckmark: false,
+                        onSelected: (_) {
+                          if (_selectedCategory != c) {
+                            setState(() => _selectedCategory = c);
+                            _handleEdited();
+                          }
+                        },
+                      ),
                     );
                   }).toList(),
                 ),
@@ -848,66 +898,111 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: EdgeInsets.fromLTRB(gutter, 4, gutter, 0),
                 child: TextField(
                   controller: _titleController,
                   autofocus: widget.noteId == null,
                   textInputAction: TextInputAction.next,
-                  style: theme.textTheme.headlineSmall?.copyWith(
+                  textCapitalization: TextCapitalization.sentences,
+                  maxLines: null,
+                  style: theme.textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w700,
+                    color: colors.onSurface,
+                    letterSpacing: -0.4,
                   ),
-                  decoration: const InputDecoration(
-                    labelText: 'Title',
-                    hintText: 'Start typing here...',
-                    border: UnderlineInputBorder(),
+                  decoration: InputDecoration(
+                    hintText: 'Title',
+                    hintStyle: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurfaceVariant.withValues(alpha: 0.45),
+                      letterSpacing: -0.4,
+                    ),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                    isDense: true,
                   ),
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 12)),
+            if (_loadedNote != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(gutter, 6, gutter, 2),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: 13,
+                        color: colors.onSurfaceVariant.withValues(alpha: 0.65),
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          _formatEditedDate(context, _loadedNote!.updatedAt),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colors.onSurfaceVariant.withValues(alpha: 0.7),
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            const SliverToBoxAdapter(child: SizedBox(height: 10)),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: EdgeInsets.symmetric(horizontal: gutter),
                 child: RepaintBoundary(
                   child: _EditorCard(
                     locked: _isLocked,
                     quillController: _quillController,
                     focusNode: _editorFocusNode,
                     scrollController: _editorScrollController,
-                    color: colors.surfaceContainerHighest,
-                    overlayColor: colors.surface.withAlpha(80),
+                    color: colors.surface,
+                    lockedContainerColor: colors.surfaceContainerLow,
+                    outlineColor: colors.outlineVariant.withValues(alpha: 0.4),
                   ),
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 16)),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: EdgeInsets.fromLTRB(gutter, 16, gutter, 4),
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
                         'Attachments',
-                        style: theme.textTheme.titleMedium,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: colors.onSurface,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 8),
                     TextButton.icon(
                       onPressed: _showAttachmentSourceSheet,
-                      icon: const Icon(Icons.attach_file),
+                      icon: const Icon(Icons.attach_file, size: 18),
                       label: const Text('Add'),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
             if (_isLoadingAttachments)
-              const SliverToBoxAdapter(
+              SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Row(
+                  padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 8),
+                  child: const Row(
                     children: [
                       SizedBox(
                         width: 18,
@@ -928,7 +1023,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             if (_attachments.isNotEmpty)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                  padding: EdgeInsets.fromLTRB(gutter - 4, 4, gutter - 4, 24),
                   child: ReorderableListView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
@@ -994,8 +1089,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final page = CanvasScaffold(
       backgroundColor: colors.surface,
       appBar: AppBar(
+        titleSpacing: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
+          tooltip: 'Back',
           onPressed: _handleBackButton,
         ),
         title: _buildSaveStatus(colors, theme.textTheme),
@@ -1003,26 +1100,33 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           IconButton(
             tooltip: _isPinned ? 'Unpin note' : 'Pin note',
             icon: Icon(_isPinned ? Icons.push_pin : Icons.push_pin_outlined),
-            onPressed: _isLoading || _isLocked ? null : () {
-              setState(() => _isPinned = !_isPinned);
-              _handleEdited();
-            },
+            visualDensity: VisualDensity.compact,
+            onPressed: _isLoading || _isLocked
+                ? null
+                : () {
+                    setState(() => _isPinned = !_isPinned);
+                    _handleEdited();
+                  },
           ),
           IconButton(
             tooltip: _isLocked ? 'Unlock' : 'Lock',
             icon: Icon(_isLocked ? Icons.lock : Icons.lock_open),
+            visualDensity: VisualDensity.compact,
             onPressed: _toggleLock,
           ),
           IconButton(
             tooltip: 'Note options',
             icon: const Icon(Icons.more_vert),
+            visualDensity: VisualDensity.compact,
             onPressed: _isLoading ? null : _showNoteOptions,
           ),
           IconButton(
             tooltip: 'Save',
             icon: const Icon(Icons.check),
+            visualDensity: VisualDensity.compact,
             onPressed: _isSaving ? null : () => _save(fromAuto: false),
           ),
+          const SizedBox(width: 4),
         ],
       ),
       slivers: slivers,
@@ -1363,7 +1467,8 @@ class _EditorCard extends StatelessWidget {
     required this.focusNode,
     required this.scrollController,
     required this.color,
-    required this.overlayColor,
+    required this.lockedContainerColor,
+    required this.outlineColor,
   });
 
   final bool locked;
@@ -1371,17 +1476,19 @@ class _EditorCard extends StatelessWidget {
   final FocusNode focusNode;
   final ScrollController scrollController;
   final Color color;
-  final Color overlayColor;
+  final Color lockedContainerColor;
+  final Color outlineColor;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: color,
+        color: locked ? lockedContainerColor : color,
         borderRadius: BorderRadius.circular(16),
+        border: locked ? Border.all(color: outlineColor, width: 1) : null,
       ),
-      constraints: const BoxConstraints(minHeight: 260),
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      constraints: const BoxConstraints(minHeight: 280),
+      padding: EdgeInsets.symmetric(vertical: locked ? 16 : 4),
       child: Stack(
         children: [
           AbsorbPointer(
@@ -1391,7 +1498,7 @@ class _EditorCard extends StatelessWidget {
               controller: quillController,
               scrollController: scrollController,
               config: const quill.QuillEditorConfig(
-                padding: EdgeInsets.fromLTRB(12, 4, 12, 16),
+                padding: EdgeInsets.fromLTRB(0, 4, 0, 16),
                 placeholder: 'Start typing...',
                 autoFocus: false,
                 expands: false,
@@ -1404,17 +1511,31 @@ class _EditorCard extends StatelessWidget {
                 child: Container(
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: overlayColor,
+                    color: lockedContainerColor.withValues(alpha: 0.85),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.lock, size: 40),
+                      Icon(
+                        Icons.lock_rounded,
+                        size: 36,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                       const SizedBox(height: 8),
                       Text(
-                        'Locked',
-                        style: Theme.of(context).textTheme.titleMedium,
+                        'Locked note',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Tap lock icon above to view or edit',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
                       ),
                     ],
                   ),
@@ -1665,8 +1786,14 @@ class _AttachmentTile extends StatelessWidget {
 
     return Material(
       key: key,
-      color: colors.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(14),
+      color: colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: colors.outlineVariant.withValues(alpha: 0.35),
+          width: 1,
+        ),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: onPreview,
@@ -1801,74 +1928,83 @@ class _BottomToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final color = colors.onSurfaceVariant;
     return SafeArea(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 8,
-              offset: const Offset(0, -2),
+          color: colors.surfaceContainer,
+          border: Border(
+            top: BorderSide(
+              color: colors.outlineVariant.withValues(alpha: 0.35),
+              width: 1,
             ),
-          ],
+          ),
         ),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
           child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _ToolbarButton(icon: Icons.add, tooltip: 'Insert', color: color, onTap: onInsert),
-            _ToolbarButton(
-              icon: Icons.format_bold,
-              tooltip: 'Bold',
-              color: color,
-              onTap: () => controller.formatSelection(quill.Attribute.bold),
-            ),
-            _ToolbarButton(
-              icon: Icons.format_italic,
-              tooltip: 'Italic',
-              color: color,
-              onTap: () => controller.formatSelection(quill.Attribute.italic),
-            ),
-            _ToolbarButton(
-              icon: Icons.format_underline,
-              tooltip: 'Underline',
-              color: color,
-              onTap: () =>
-                  controller.formatSelection(quill.Attribute.underline),
-            ),
-            _ToolbarButton(
-              icon: Icons.format_list_bulleted,
-              tooltip: 'List',
-              color: color,
-              onTap: () {
-                final attributes = controller.getSelectionStyle().attributes;
-                if (attributes.containsKey(quill.Attribute.ul.key)) {
-                  controller.formatSelection(
-                    quill.Attribute.clone(quill.Attribute.ul, null),
-                  );
-                } else {
-                  controller.formatSelection(quill.Attribute.ul);
-                }
-              },
-            ),
-            _ToolbarButton(
-              icon: Icons.link,
-              tooltip: 'Link',
-              color: color,
-              onTap: onLink,
-            ),
-            _ToolbarButton(
-              icon: Icons.more_horiz,
-              tooltip: 'Format',
-              color: color,
-              onTap: onMore,
-            ),
-          ],
-        ),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _ToolbarButton(
+                icon: Icons.add,
+                tooltip: 'Insert',
+                color: colors.primary,
+                onTap: onInsert,
+              ),
+              const SizedBox(width: 2),
+              _ToolbarButton(
+                icon: Icons.format_bold,
+                tooltip: 'Bold',
+                color: color,
+                onTap: () => controller.formatSelection(quill.Attribute.bold),
+              ),
+              _ToolbarButton(
+                icon: Icons.format_italic,
+                tooltip: 'Italic',
+                color: color,
+                onTap: () => controller.formatSelection(quill.Attribute.italic),
+              ),
+              _ToolbarButton(
+                icon: Icons.format_underline,
+                tooltip: 'Underline',
+                color: color,
+                onTap: () =>
+                    controller.formatSelection(quill.Attribute.underline),
+              ),
+              _ToolbarButton(
+                icon: Icons.format_list_bulleted,
+                tooltip: 'List',
+                color: color,
+                onTap: () {
+                  final attributes =
+                      controller.getSelectionStyle().attributes;
+                  if (attributes.containsKey(quill.Attribute.ul.key)) {
+                    controller.formatSelection(
+                      quill.Attribute.clone(quill.Attribute.ul, null),
+                    );
+                  } else {
+                    controller.formatSelection(quill.Attribute.ul);
+                  }
+                },
+              ),
+              _ToolbarButton(
+                icon: Icons.link,
+                tooltip: 'Link',
+                color: color,
+                onTap: onLink,
+              ),
+              _ToolbarButton(
+                icon: Icons.more_horiz,
+                tooltip: 'Format',
+                color: color,
+                onTap: onMore,
+              ),
+            ],
+          ),
         ),
       ),
     );
