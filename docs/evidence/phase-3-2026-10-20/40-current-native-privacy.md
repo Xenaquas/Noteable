@@ -1,5 +1,0 @@
-# Current-source native privacy repetition
-
-20 October 2026, disposable Noteable_Recovery_B_API35_20261020, emulator-5562, API 35. Fresh current-source privacy integration APK explicitly installed -r. Native assertions completed in 42s: eight scenarios PASS (secure storage/verifier; no enrolled device credential denies; canceled preview/editor routes; File Manager metadata exclusion; public preview; note-scoped PIN expiry; revoked prompt recovery). Console +11 includes setup/teardown groups, not eleven scenarios.
-
-Initial driver handshake failed with Service connection disposed; the app continued through all assertions. Retry initially waited because Flutter had removed its ADB port forward. The forward was reconstructed from the running app VM announcement; the existing-app driver then connected to that same run and exited 0, All tests passed. No native assertion was rerun or hidden to obtain this result. VM tokens, PINs and payloads are excluded from this evidence. FLAG_SECURE was never disabled.

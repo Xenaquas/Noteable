@@ -1,3 +1,0 @@
-# Checkpoint 4.1 host result
-
-Four focused real-SQLite task/subtask tests PASS after baseline red identity failure. Rename/reorder/add preserve IDs, completion and created timestamps; null submissions preserve children, explicit empty deletes all; duplicate/foreign identities reject; actual SQL-trigger ABORT after parent write rolls back parent and children; retry preserves identity without duplicates. Legacy title-only helper is limited to initial seed or exactly unchanged titles. Production editor submits IDs/completion, guards hydration/failure/repeated Save and retains draft errors. Native relaunch/UI acceptance follows checkpoint 4.5, not claimed here. Completion/reminder reproduction intentionally remains red until 4.2.

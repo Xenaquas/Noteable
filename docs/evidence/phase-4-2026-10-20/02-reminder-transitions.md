@@ -1,5 +1,0 @@
-# Checkpoint 4.2 persisted transitions
-
-Seven real database task tests PASS, including the original completion red reproduction. Completion cancels all owner reminder rows transactionally; reopening reuses only future matching reminder intent, never overdue alerts; time change cancels obsolete intent and creates exactly one active target; removal cancels all; task deletion explicitly removes child/link/reminder records transactionally. Native stale registrations are identified by their plugin payload even after an owner is deleted, so no active orphan row or canceled-owner tombstone is included in portable backups.
-
-Task editor database commit is authoritative. Notification failures are reported as saved with synchronization pending; they cannot turn a successful new task insert into a false failed save and duplicate retry. Due-date-only edits preserve the prior reminder offset when both dates exist and reminder time was otherwise unchanged. Platform cancellations and restart reconciliation remain for 4.3/4.5; no native PASS is claimed in this checkpoint.

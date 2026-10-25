@@ -1,59 +1,92 @@
-# Miscellaneous
-*.class
-*.log
-*.pyc
-*.swp
-.DS_Store
-.atom/
-.build/
-.buildlog/
-.history
-.svn/
-.swiftpm/
-migrate_working_dir/
+# Flutter / Dart generated output
+.dart_tool/
+.pub/
+.pub-cache/
+.flutter-plugins
+.flutter-plugins-dependencies
+**/build/
+build_old/
+coverage/
+*.symbols
+*.map.json
 
-# IntelliJ related
+# Android / Gradle local output
+.gradle/
+**/.gradle/
+android/local.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
+android/app/.cxx/
+android/.cxx/
+
+# Node and Python environments / caches
+node_modules/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+
+# IDE and operating-system state
+.idea/
+.vscode/
 *.iml
 *.ipr
 *.iws
-.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
+# Logs and transient files
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+.tmp/
+.cache/
 
-# Flutter/Dart/Pub related
-**/doc/api/
-**/ios/Flutter/.last_build_id
-.dart_tool/
-.flutter-plugins-dependencies
-.pub-cache/
-.pub/
-/build/
-/coverage/
-
-# Symbolication related
-app.*.symbols
-
-# Obfuscation related
-app.*.map.json
-
-# Android Studio will place build artifacts here
-/android/app/debug
-/android/app/profile
-/android/app/release
-
-# Gradle generated reports are reproducible local output.
-/android/build/
-# Phase 1: local application data, credentials and environment files
+# Local data, secrets, signing material and overrides
+.env
+.env.*
+!.env.example
 *.db
 *.db-journal
 *.sqlite
 *.sqlite3
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pem
+*.key
 key.properties
-.env
-.env.*
-/docs/evidence/**/device-db/
+signing.properties
+local.properties
+
+# Private evidence and iterative audit archives
+/docs/evidence/
+/docs/reviews/
+/docs/design/
+/docs/documents/
+/docs/archive/
+/docs/diagrams/
+/docs/architecture/
+/docs/reports/
+/docs/APP_FEEDBACK.md
+/docs/DART_CODE_REVIEW.md
+/docs/EVIDENCE.md
+/docs/FUTURE_SCOPE.md
+/docs/GITHUB_READINESS.md
+/docs/INDEX.md
+/docs/PHASE_A_SECURITY_REVIEW.md
+/docs/VERIFICATION.md
+
+# Generated screenshots and profiling outputs; curated docs screenshots live
+# under docs/assets/screenshots/ and are intentionally tracked.
+*.trace
+*.prof
+*.heap
+/screenshots/
+/profiling/
