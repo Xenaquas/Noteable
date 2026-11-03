@@ -26,8 +26,9 @@ class MainActivity: FlutterFragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Private routes, transition frames and recents remain protected.
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // Approved product decision: Screenshots and screen recording are allowed throughout NoteHaven.
+        // Explicitly clear FLAG_SECURE so that screenshots, screen recordings, and task-switcher previews are enabled.
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

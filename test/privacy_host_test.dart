@@ -58,7 +58,7 @@ void main() {
     await tester.pump(const Duration(minutes: 2));
     await tester.pumpAndSettle();
     expect(find.text('PRIVATE BODY'), findsNothing);
-    expect(find.text('Digital Memory is locked'), findsOneWidget);
+    expect(find.text('NoteHaven is locked'), findsOneWidget);
     expect(await authorization.resume(() async => false), isFalse);
     await tester.pump();
     expect(find.text('PRIVATE BODY'), findsNothing);

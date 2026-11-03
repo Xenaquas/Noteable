@@ -89,7 +89,7 @@ class _PrivacyHostState extends ConsumerState<PrivacyHost>
       _authorization.configureAppLock(next.isBiometricEnabled);
       _authorization.configureTimeout(Duration(minutes: next.autoLockMinutes));
     });
-    final shield = _inactive || _authorization.blocked;
+    final shield = _authorization.blocked;
     return Stack(
       children: [
         ExcludeFocus(
@@ -113,7 +113,7 @@ class _PrivacyHostState extends ConsumerState<PrivacyHost>
                             const Icon(Icons.lock_outline, size: 40),
                             const SizedBox(height: 16),
                             Text(
-                              'Digital Memory is locked',
+                              'NoteHaven is locked',
                               style: Theme.of(context).textTheme.titleLarge,
                             ),
                             const SizedBox(height: 16),
@@ -124,7 +124,7 @@ class _PrivacyHostState extends ConsumerState<PrivacyHost>
                               enableSuggestions: false,
                               autocorrect: false,
                               keyboardType: TextInputType.number,
-                              enabled: !_busy && !_inactive,
+                              enabled: !_busy,
                               decoration: const InputDecoration(
                                 labelText: 'PIN',
                               ),
@@ -138,7 +138,7 @@ class _PrivacyHostState extends ConsumerState<PrivacyHost>
                                 ),
                               ),
                             FilledButton(
-                              onPressed: _busy || _inactive
+                              onPressed: _busy
                                   ? null
                                   : () => _unlock(device: false),
                               child: Text(
@@ -146,7 +146,7 @@ class _PrivacyHostState extends ConsumerState<PrivacyHost>
                               ),
                             ),
                             TextButton(
-                              onPressed: _busy || _inactive
+                              onPressed: _busy
                                   ? null
                                   : () => _unlock(device: true),
                               child: const Text('Use device authentication'),
