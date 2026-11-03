@@ -1,12 +1,12 @@
 # NoteHaven Design Signature: The Quiet Journal
 
-**Document Version:** 1.1.0  
-**Phase:** Phase 2 — Flutter Theme Foundation & Screenshot Policy  
+**Document Version:** 1.2.0  
+**Phase:** Phase 3 — The Quiet Journal: Signature Writing Experience  
 **Date:** November 2026  
 **Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
-**Implemented Milestone Commit:** Phase 2 Local Baseline  
+**Implemented Milestone Commit:** `dc405ed`  
 **Project:** `A:\Android Flutter\digital_memory`  
-**Execution Mode:** Theme Foundation & Screenshot Policy implemented; individual screen redesign deferred to Phase 3.
+**Execution Mode:** Note Editor Signature Writing Experience implemented; full editor test suite (24/24) and responsive test suite (70/70) passing.
 
 ---
 
@@ -200,6 +200,16 @@ When accessibility settings disable motion, transitions collapse immediately to 
   - 4-column masonry grid for notes.
   - Dashboard metrics display horizontal summary cards rather than vertical stack.
   - Drawer remains drawer; top TabBar remains top TabBar.
+
+### 7.2 Writing Canvas Constraints (The Quiet Journal Signature)
+The Note Editor (`NoteEditorScreen`) embodies the primary tactile writing sanctuary:
+- **Max Content Width Constraint:** On displays wider than 808dp, the writing canvas is constrained to `maxContentWidth = 760.0`, computing symmetric horizontal gutters `(viewportWidth - 760.0) / 2`. This guarantees an optimal line length of 65–85 characters, preventing eye fatigue and over-extended reading lines.
+- **Mobile and Tablet Adaptation:** Standard 16dp horizontal padding on compact screens ($< 600\text{ dp}$); 24dp tablet gutters on medium screens ($600\text{ dp} \le \text{width} \le 808\text{ dp}$).
+- **Title Typography & Rhythm:** Borderless title input formatted with `headlineMedium` (24sp / weight 700) and calibrated line-height `1.33` for both active text and hint placeholder, matching the relaxed leading of the body canvas.
+- **Sparse Top Bar Hierarchy:** Minimalist AppBar containing Back button, honest status badge (Unsaved, Saving..., Saved, Save failed), Pin toggle, Lock toggle, More options menu, and explicit manual Save icon.
+- **Docked Bottom Toolbar:** Floats immediately above the IME keyboard; houses dedicated Undo and Redo icon buttons directly wired to `QuillController`, primary inline formatting tools, and triggers for media attachments and the extended formatting sheet.
+- **Modal Bottom Sheet Standardization:** All 6 editor modal sheets (Voice Recording, Attachment Source, Attachment Context, Note Options, Category Picker, More Toolbar) strictly render `AppRadii.sheetTopRadius` (24dp).
+- **Reduced-Motion Awareness:** The bottom bar animation and save state badges dynamically inspect `AppMotion.effective(context, duration)` to collapse transitions to `Duration.zero` when system accessibility settings disable animations.
 
 ---
 

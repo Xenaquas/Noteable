@@ -1,17 +1,17 @@
 # NoteHaven Rebrand: Milestone History & Design Decision Log
 
-**Document Version:** 1.1.0  
-**Phase:** Phase 2 — Flutter Theme Foundation & Screenshot Policy  
+**Document Version:** 1.2.0  
+**Phase:** Phase 3 — The Quiet Journal: Signature Writing Experience  
 **Date:** November 2026  
 **Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
-**Implemented Milestone Commit:** Phase 2 Local Baseline  
+**Implemented Milestone Commit:** `dc405ed`  
 **Project:** `A:\Android Flutter\digital_memory`  
 
 ---
 
 ## 1. Milestone Evolution & Provenance
 
-The NoteHaven project has progressed through systematic architectural and UX milestones. This log establishes the verified chain of custody leading through Phase 2:
+The NoteHaven project has progressed through systematic architectural and UX milestones. This log establishes the verified chain of custody leading through Phase 3:
 
 ```mermaid
 flowchart LR
@@ -20,6 +20,7 @@ flowchart LR
     M3 --> M4["Publication Baseline\n(Commit 80e9cb2)\n371/371 tests pass\nHygiene cleanup"]
     M4 --> M5["Phase 1 Rebrand\nDesign signature lock\nQuiet Journal tokens\nZero code change"]
     M5 --> M6["Phase 2 Theme & Security\nAppTokens & ThemeExtension\nFLAG_SECURE removed\nPrivacyHost updated"]
+    M6 --> M7["Phase 3 Signature Writing\n760dp wide-screen constraint\nUndo/Redo toolbar controls\n6 modal sheets standardized"]
 ```
 
 ### Milestone Timeline
@@ -33,7 +34,8 @@ flowchart LR
 | **UX-04A to UX-04C** | `64dd7a7`, `c18f6cb` | Extended FAB with responsive compaction; functional `Private notes` drawer route to `LockedNotesPage`; multi-tap race guards. | Full test suite expanded to 267 tests. |
 | **Publication Hygiene** | `80e9cb2` | Resolved test temp file leaks by routing to workspace volume; validated all 371 host tests passing cleanly in 1m 27s. | Commit `80e9cb2` clean. |
 | **Phase 1 Rebrand** | `80e9cb2` | **Design signature lock: The Quiet Journal.** Full UI audit, semantic token contract, screen mapping, and zero-code specification lock. | Scope locked; Phase 1 complete. |
-| **Phase 2 Rebrand** | Current Local | **Theme Foundation & Screenshot Policy.** `app_tokens.dart` created with `QuietJournalTokens` ThemeExtension; `AppTheme` integrated; `FLAG_SECURE` cleared; `PrivacyHost` unshielded for active capture; brand label unified to NoteHaven. | 28/28 theme/privacy/security tests pass; 0 analyzer warnings; screen capture verified. |
+| **Phase 2 Rebrand** | `2657e4e` | **Theme Foundation & Screenshot Policy.** `app_tokens.dart` created with `QuietJournalTokens` ThemeExtension; `AppTheme` integrated; `FLAG_SECURE` cleared; `PrivacyHost` unshielded for active capture; brand label unified to NoteHaven. | 28/28 theme/privacy/security tests pass; 0 analyzer warnings; screen capture verified. |
+| **Phase 3 Rebrand** | `dc405ed` | **Signature Writing Experience.** Note Editor writing canvas refined with 760dp max content constraint on wide screens; bottom toolbar integrated with dedicated Undo/Redo; all 6 modal sheets standardized to 24dp top radius; 1.33 title leading; reduced-motion bottom bar animation. | 24/24 editor tests pass; 70/70 responsive tests pass; 0 analyzer warnings. |
 
 ---
 
@@ -108,6 +110,25 @@ flowchart LR
 - **Decision:** Update `android:label="NoteHaven"` in `AndroidManifest.xml` and `'NoteHaven is locked'` in `privacy_host.dart`.
 - **Rationale:** Brand consistency is essential across launcher, task-switcher, and lock surfaces.
 
+### DEC-11: Wide-Screen Note Readability & Centered Canvas Constraints
+- **Context:** On tablet, foldable landscape, and desktop viewports, text in the note editor stretched across the entire width of the display, causing excessive horizontal eye scanning and degrading reading/writing comfort.
+- **Decision:** In `NoteEditorScreen.build`, constrain the maximum content width to `760.0 dp` when the viewport width exceeds `808 dp`. Dynamically compute symmetric horizontal gutters: `final gutter = (width - 760.0) / 2;`. Apply this gutter via `SliverPadding` to the Title and Quill Editor body while preserving standard gutters (16dp on mobile, 24dp on tablet) on narrower displays.
+- **Rationale:**
+  - Preserves optimal typographic measure (65–85 characters per line) for long-form note taking.
+  - Implemented cleanly outside `QuillEditorConfig`, preventing internal widget hierarchy alterations that could break test matchers or cause custom style regressions.
+
+### DEC-12: Complete Modal Bottom Sheet Geometry Harmonization in Editor
+- **Context:** Note Editor had six contextual bottom sheets with disparate top radii (e.g., 18dp, 20dp, 28dp): `_recordAudioFlow`, `_showAttachmentSourceSheet`, `_showAttachmentContext`, `_showNoteOptions`, `_showCategoryPicker`, and `_showMoreToolbar`.
+- **Decision:** Standardize all six editor bottom sheets to `shape: RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius)` (`24dp`).
+- **Rationale:** Aligns with `AppRadii.sheetTopRadius` established in Phase 1 and Phase 2, eliminating geometric discordance across modal interactions.
+
+### DEC-13: Integrated Bottom Toolbar Undo/Redo Controls
+- **Context:** Quick note editing frequently requires instant undo and redo, but users previously had to navigate through auxiliary menus or rely exclusively on keyboard shortcuts.
+- **Decision:** Integrate dedicated `Undo` (`Icons.undo`) and `Redo` (`Icons.redo`) icon buttons directly onto the primary `_BottomToolbar`, positioned preceding formatting controls and bound directly to `QuillController.undo()` and `QuillController.redo()`.
+- **Rationale:**
+  - `QuillController` natively tracks change history via `.hasUndo` and `.hasRedo`.
+  - Provides immediate tactile confidence for editing without cluttering the sparse top AppBar.
+
 ---
 
 ## 3. EGM Design Contract & Review Challenges
@@ -159,6 +180,34 @@ In accordance with `egm-draft` and `egm-review` protocols, the design specificat
 | **Combined Privacy & Theme Suite** | Combined run across all 5 test files | 28 | **PASS (28/28 in 1m 45s)** |
 | **Responsive Route Suite** | `test/responsive_routes_test.dart` | 70 | **PASS (70/70 across 6 viewports @ 1.8x/2.0x text scale)** |
 | **Native Screen Capture** | Android Emulator (`emulator-5554`) via `adb exec-out screencap` | 1 capture (2.6MB PNG) | **PASS (Non-black capture verified)** |
+
+---
+
+## 5. Phase 3 Verification & Test Evidence
+
+### 5.1 Changed Source Paths
+
+| File Path | Nature of Change | Purpose |
+| :--- | :--- | :--- |
+| `lib/presentation/widgets/canvas_scaffold.dart` | **Modified** | Integrated `AppMotion.effective(context, AppMotion.fab)` for bottom bar animation to honor reduced-motion accessibility settings. |
+| `lib/presentation/views/note_editor/note_editor_screen.dart` | **Modified** | Applied 760dp wide-screen content constraint with dynamic centering gutters; calibrated title typography line-height to 1.33; unified all 6 modal bottom sheets to `AppRadii.sheetTopRadius` (24dp); standardized category chips (`AppRadii.smRadius`) and editor card (`AppRadii.lgRadius`); integrated dedicated Undo/Redo toolbar icon buttons. |
+| `docs/rebrand/SIGNATURE.md` | **Modified** | Updated to Version 1.2.0; added Section 7.2 Writing Canvas Constraints (760dp width cap, 1.33 title leading, Undo/Redo toolbar controls, modal sheet standardization). |
+| `docs/rebrand/IMPLEMENTATION_LOG.md` | **Modified** | Updated to Version 1.2.0; recorded DEC-11 through DEC-13, updated milestone chain, and detailed Phase 3 test verification results. |
+| `docs/rebrand/QA_MATRIX.md` | **Modified** | Updated to Version 1.2.0; marked QA-EDT-01, QA-EDT-02, and QA-TOK-05 as verified in Phase 3. |
+| `docs/rebrand/HANDOFF.md` | **Modified** | Updated to Version 1.2.0; summarized Phase 3 completion and detailed Phase 4 implementation roadmap. |
+
+### 5.2 Phase 3 Test Suite Execution Results
+
+| Verification Suite | Target Areas | Tests Executed | Result |
+| :--- | :--- | :---: | :---: |
+| **Flutter Static Analysis** | Entire digital_memory project | `flutter analyze --no-pub` | **PASS (0 issues, clean in 50.3s)** |
+| **Editor Autosave Suite** | `test/note_editor_autosave_test.dart` | 1 | **PASS (1/1 in 10s)** |
+| **Editor Save Order Suite** | `test/note_editor_save_order_test.dart` | 10 | **PASS (10/10 in 27s)** |
+| **Editor UX-02A Suite** | `test/note_editor_ux_02a_test.dart` | 11 | **PASS (11/11 in 18s)** |
+| **NoteHaven Editor UX Suite** | `test/notehaven_editor_ux_test.dart` | 2 | **PASS (2/2 in 8s)** |
+| **Combined Editor Test Suite** | All Note Editor test fixtures | 24 | **PASS (24/24)** |
+| **Responsive Route Suite** | `test/responsive_routes_test.dart` | 70 | **PASS (70/70 across 6 viewports @ 1.0x, 1.8x, 2.0x)** |
+| **Theme & Token Suite** | `test/theme/app_theme_test.dart` | 5 | **PASS (5/5)** |
 
 ---
 

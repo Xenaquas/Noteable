@@ -21,6 +21,7 @@ import 'package:video_thumbnail/video_thumbnail.dart';
 
 import '../../../domain/entities/attachment_entity.dart';
 import '../../../domain/entities/note_entity.dart';
+import '../../../core/constants/app_tokens.dart';
 import '../../../core/services/note_authorization.dart';
 import '../../view_models/di.dart';
 import '../../widgets/canvas_scaffold.dart';
@@ -249,20 +250,18 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       return const SizedBox.shrink();
     }
 
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-
     return Semantics(
       container: true,
       liveRegion: true,
       label: 'Note status: $label',
       child: AnimatedSwitcher(
-        duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 180),
+        duration: AppMotion.effective(context, AppMotion.fast),
         child: Container(
           key: ValueKey(label),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: AppRadii.xlRadius,
             border: Border.all(
               color: fg.withValues(alpha: 0.15),
               width: 1,
@@ -509,7 +508,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       isDismissible: false,
       enableDrag: false,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        borderRadius: AppRadii.sheetTopRadius,
       ),
       builder: (ctx) {
         return StatefulBuilder(
@@ -677,7 +676,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       isScrollControlled: true,
       backgroundColor: theme.colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: AppRadii.sheetTopRadius,
       ),
       builder: (ctx) {
         final sheetTheme = Theme.of(ctx);
@@ -1056,7 +1055,11 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final width = MediaQuery.sizeOf(context).width;
-    final gutter = width >= 600 ? 24.0 : 16.0;
+    const maxContentWidth = 760.0;
+    final defaultGutter = width >= 600 ? AppSpacing.xxl : AppSpacing.lg;
+    final gutter = width > (maxContentWidth + defaultGutter * 2)
+        ? (width - maxContentWidth) / 2
+        : defaultGutter;
 
     final slivers = _isLoading
         ? const [SliverToBoxAdapter(child: _EditorSkeleton())]
@@ -1090,7 +1093,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                           width: 1,
                         ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: AppRadii.smRadius,
                         ),
                         showCheckmark: false,
                         onSelected: (_) {
@@ -1118,6 +1121,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     fontWeight: FontWeight.w700,
                     color: colors.onSurface,
                     letterSpacing: -0.4,
+                    height: 1.33,
                   ),
                   decoration: InputDecoration(
                     hintText: 'Title',
@@ -1125,6 +1129,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                       fontWeight: FontWeight.w700,
                       color: colors.onSurfaceVariant.withValues(alpha: 0.45),
                       letterSpacing: -0.4,
+                      height: 1.33,
                     ),
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
@@ -1372,7 +1377,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       context: context,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        borderRadius: AppRadii.sheetTopRadius,
       ),
       builder: (ctx) => SafeArea(
         child: Column(
@@ -1583,7 +1588,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       showDragHandle: true,
       backgroundColor: theme.colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: AppRadii.sheetTopRadius,
       ),
       builder: (ctx) {
         final sheetTheme = Theme.of(ctx);
@@ -1745,7 +1750,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         showDragHandle: true,
         backgroundColor: theme.colorScheme.surfaceContainerLow,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: AppRadii.sheetTopRadius,
         ),
         builder: (ctx) {
           final subTheme = Theme.of(ctx);
@@ -1865,7 +1870,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       useSafeArea: true,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: AppRadii.sheetTopRadius,
       ),
       builder: (context) {
         return DraggableScrollableSheet(
@@ -1931,7 +1936,7 @@ class _EditorCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: locked ? lockedContainerColor : color,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.lgRadius,
         border: locked ? Border.all(color: outlineColor, width: 1) : null,
       ),
       constraints: const BoxConstraints(minHeight: 280),
@@ -2403,6 +2408,26 @@ class _BottomToolbar extends StatelessWidget {
                 onTap: onInsert,
               ),
               const SizedBox(width: 2),
+              _ToolbarButton(
+                icon: Icons.undo,
+                tooltip: 'Undo',
+                color: color,
+                onTap: () {
+                  if (controller.hasUndo) {
+                    controller.undo();
+                  }
+                },
+              ),
+              _ToolbarButton(
+                icon: Icons.redo,
+                tooltip: 'Redo',
+                color: color,
+                onTap: () {
+                  if (controller.hasRedo) {
+                    controller.redo();
+                  }
+                },
+              ),
               _ToolbarButton(
                 icon: Icons.format_bold,
                 tooltip: 'Bold',

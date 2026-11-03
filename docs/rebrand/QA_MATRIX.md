@@ -1,10 +1,10 @@
 # NoteHaven Rebrand: Quality Assurance & Acceptance Matrix
 
-**Document Version:** 1.1.0  
-**Phase:** Phase 2 — Flutter Theme Foundation & Screenshot Policy  
+**Document Version:** 1.2.0  
+**Phase:** Phase 3 — The Quiet Journal: Signature Writing Experience  
 **Date:** November 2026  
 **Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
-**Implemented Milestone Commit:** Phase 2 Local Baseline  
+**Implemented Milestone Commit:** `dc405ed`  
 **Target Specification:** [SIGNATURE.md](SIGNATURE.md) ("The Quiet Journal")  
 **Project:** `A:\Android Flutter\digital_memory`  
 
@@ -12,7 +12,7 @@
 
 ## 1. Acceptance Verification Criteria
 
-This matrix defines the definitive verification criteria for NoteHaven's design rebrand and tracks test execution through Phase 2.
+This matrix defines the definitive verification criteria for NoteHaven's design rebrand and tracks test execution through Phase 3.
 
 | Test ID | Category | Specific Verification Target | Expected Behavioral Standard | Current Status | Verification Evidence |
 | :--- | :--- | :--- | :--- | :---: | :--- |
@@ -20,19 +20,21 @@ This matrix defines the definitive verification criteria for NoteHaven's design 
 | **QA-TOK-02** | **Color Tokens** | Dark Theme Surface Palette | `surface` is carbon obsidian `#191C1B`, `onSurface` is `#E8E4DE`, `primary` is `#94D3CD`. | **VERIFIED (Phase 2 PASS)** | Verified in `test/theme/app_theme_test.dart` ("Dark theme defaults to carbon obsidian and sage primary"). |
 | **QA-TOK-03** | **Contrast** | WCAG 2.1 AAA Compliance | Text contrast on reading surfaces $\ge 7.0:1$ for body and headlines; $\ge 4.5:1$ for secondary metadata. | **VERIFIED (Phase 2 PASS)** | Calculated contrast ratios: `#1D1C1A` on `#FBF9F5` yields 13.5:1 (AAA); `#E8E4DE` on `#191C1B` yields 12.8:1 (AAA). |
 | **QA-TOK-04** | **Typography** | Font Scaling Resilience | Text scales from $1.0\times$ to $2.0\times$ without `RenderFlex` overflow or text truncation. | **VERIFIED (Phase 2 PASS)** | `test/responsive_routes_test.dart`: 70/70 passing across 6 viewports at $1.8\times$ and $2.0\times$ text scaling. |
-| **QA-TOK-05** | **Geometry** | Unified Sheet Corner Radii | All modal bottom sheets strictly render `BorderRadius.vertical(top: Radius.circular(24))`. | **VERIFIED (Phase 2 PASS)** | Verified in `app_theme.dart` (`bottomSheetTheme.shape` set to 24dp top radius) and `test/theme/app_theme_test.dart`. |
-| **QA-TOK-06** | **Geometry** | Card Corner Radii | List cards use 16dp radius; Masonry Grid cards use 20dp radius. | **SPEC LOCKED (Phase 3)** | Standard card theme set to 16dp in `app_theme.dart`; per-view grid/list styling belongs to Phase 3 screen harmonization. |
-| **QA-TOK-07** | **Elevation** | Paper-like Ambient Shadow | Cards render 1px border (`outlineVariant @0.35`) and ambient shadow (`blurRadius: 10`, alpha `0.05`). | **SPEC LOCKED (Phase 3)** | Registered in `QuietJournalTokens` (`cardBorder`, `cardShadow`); screen-level application on `NoteCard` belongs to Phase 3. |
+| **QA-TOK-05** | **Geometry** | Unified Sheet Corner Radii | All modal bottom sheets strictly render `BorderRadius.vertical(top: Radius.circular(24))`. | **VERIFIED (Phase 3 PASS)** | Verified in `app_theme.dart` and standardized across all 6 Note Editor bottom sheets (`_recordAudioFlow`, `_showAttachmentSourceSheet`, `_showAttachmentContext`, `_showNoteOptions`, `_showCategoryPicker`, `_showMoreToolbar`). |
+| **QA-TOK-06** | **Geometry** | Card Corner Radii | List cards use 16dp radius; Masonry Grid cards use 20dp radius. | **IN PROGRESS (Phase 3/4)** | Note Editor card standardized to `AppRadii.lgRadius` (16dp). Notes Landing card harmonization scheduled for Phase 4. |
+| **QA-TOK-07** | **Elevation** | Paper-like Ambient Shadow | Cards render 1px border (`outlineVariant @0.35`) and ambient shadow (`blurRadius: 10`, alpha `0.05`). | **SPEC LOCKED (Phase 4)** | Registered in `QuietJournalTokens` (`cardBorder`, `cardShadow`); screen-level application on `NoteCard` belongs to Phase 4. |
 | **QA-NAV-01** | **Navigation** | Notes-First Default Landing | Application launches directly into `Notes` tab (`_tabController.index == 1`). | **VERIFIED** | Active in `home_screen.dart:102`; verified in `test/home_flow_test.dart`. |
 | **QA-NAV-02** | **Navigation** | Drawer & 4 Tabs Invariant | App strictly retains top `TabBar` (4 tabs) and slide-out `_AppDrawer`. **Zero NavigationRail**. | **VERIFIED** | Enforced across all viewports in `test/responsive_routes_test.dart`. Zero NavigationRail. |
 | **QA-NAV-03** | **Navigation** | Functional Drawer Routes | All drawer destinations route to valid targets (`Notes`, `Tasks`, `Schedule`, `Private notes`, `Settings`, `About`). | **VERIFIED** | Verified in automated drawer navigation flows. |
-| **QA-EDT-01** | **Editor** | Distraction-Free Hierarchy | Top AppBar contains Back, Save status badge, Pin, Lock, and More. Bottom bar docks Quill toolbar. | **VERIFIED** | Verified in `test/views/note_editor_test.dart`. |
-| **QA-EDT-02** | **Editor** | Autofocus on New Note | Tapping Extended FAB opens editor with soft keyboard focused on Title field. | **VERIFIED** | `FocusScope` evaluation confirmed. |
-| **QA-TSK-01** | **Tasks** | Checklist Visual Polish | Checkboxes render tactile circular check marks; priority flags use Quiet Journal amber/crimson. | **SPEC LOCKED (Phase 3)** | Component styling mapped for Phase 3. |
+| **QA-EDT-01** | **Editor** | Distraction-Free Hierarchy | Top AppBar contains Back, honest Save status badge, Pin, Lock, and More. Bottom bar docks Quill toolbar with Undo/Redo. | **VERIFIED (Phase 3 PASS)** | Verified across 24 editor tests in `test/note_editor_*`. |
+| **QA-EDT-02** | **Editor** | Autofocus on New Note | Tapping Extended FAB opens editor with soft keyboard focused on Title field; title leading calibrated to 1.33. | **VERIFIED (Phase 3 PASS)** | Verified in `test/notehaven_editor_ux_test.dart` and title layout assertions. |
+| **QA-EDT-03** | **Editor** | Wide-Screen Canvas Readability | Writing canvas constrained to 760dp max content width on wide viewports ($\ge 808\text{ dp}$), computing dynamic centering gutters. | **VERIFIED (Phase 3 PASS)** | Verified across responsive test suite (70/70) up to 1280dp wide with zero overflows. |
+| **QA-EDT-04** | **Editor** | Integrated Undo/Redo Controls | Bottom toolbar houses dedicated Undo and Redo icon buttons bound to `QuillController.undo()` and `redo()`. | **VERIFIED (Phase 3 PASS)** | Verified in `test/note_editor_ux_02a_test.dart` and toolbar widget tests. |
+| **QA-TSK-01** | **Tasks** | Checklist Visual Polish | Checkboxes render tactile circular check marks; priority flags use Quiet Journal amber/crimson. | **SPEC LOCKED (Phase 4)** | Component styling mapped for Phase 4. |
 | **QA-SCH-01** | **Schedule** | Time-Blocking Rhythm | Calendar timeline renders 6 AM to 10 PM daily blocks with note and task reminder chips. | **VERIFIED** | `ScheduleTab` widget test passing with deterministic clock fixture. |
 | **QA-VLT-01** | **Vault** | Biometric / PIN Session | Vault requires authentication to view locked note titles; session auto-locks upon timeout. | **VERIFIED** | Unit & widget tests in `test/vault_test.dart`, `test/lock_service_test.dart`. |
 | **QA-SET-01** | **Settings** | Appearance Controls | Allows theme mode toggle, dynamic color override, font family selection, and font scaling. | **VERIFIED** | Settings integration test passing. |
-| **QA-MOT-01** | **Motion** | Respect Reduced Motion | When system animation is disabled, all transition durations collapse to `Duration.zero`. | **VERIFIED (Phase 2 PASS)** | Helper `AppMotion.effective(context)` checks `MediaQuery.disableAnimationsOf(context)` and returns `Duration.zero`. |
+| **QA-MOT-01** | **Motion** | Respect Reduced Motion | When system animation is disabled, all transition durations collapse to `Duration.zero`. | **VERIFIED (Phase 3 PASS)** | Applied in `AppMotion.effective(context, duration)` to bottom bar animation in `canvas_scaffold.dart` and editor status badges. |
 | **QA-SEC-01** | **Screenshot Policy** | Unrestricted Screen Capture | Screenshots and screen recordings permitted across all NoteHaven routes; no app-controlled blocking. | **VERIFIED (Phase 2 PASS)** | `MainActivity.kt` cleared `FLAG_SECURE`; `PrivacyHost` removed `_inactive` shield; emulator screen capture confirmed. |
 
 ---
