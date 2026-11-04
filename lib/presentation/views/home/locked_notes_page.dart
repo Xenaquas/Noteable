@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/constants/app_tokens.dart';
+
 import '../../../domain/entities/attachment_entity.dart';
 import '../../../domain/entities/note_entity.dart';
 import '../../../core/services/note_authorization.dart';
@@ -88,10 +90,27 @@ class _LockedNotesPageState extends ConsumerState<LockedNotesPage> {
           decoration: InputDecoration(
             hintText: 'Search locked notes...',
             filled: true,
-            fillColor: colors.surfaceContainerHighest,
+            fillColor: colors.surfaceContainerLow,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none,
+              borderRadius: AppRadii.fullRadius,
+              borderSide: BorderSide(
+                color: colors.outlineVariant.withValues(alpha: 0.35),
+                width: 1.0,
+              ),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: AppRadii.fullRadius,
+              borderSide: BorderSide(
+                color: colors.outlineVariant.withValues(alpha: 0.35),
+                width: 1.0,
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: AppRadii.fullRadius,
+              borderSide: BorderSide(
+                color: colors.primary,
+                width: 1.5,
+              ),
             ),
             prefixIcon: const Icon(Icons.search),
             suffixIcon: _searchCtrl.text.isEmpty

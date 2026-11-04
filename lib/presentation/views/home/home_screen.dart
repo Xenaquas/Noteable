@@ -1713,8 +1713,8 @@ class _AllPaneState extends ConsumerState<_AllPane> {
                                 openElevation: 0,
                                 closedColor: Colors.transparent,
                                 openColor: Theme.of(context).canvasColor,
-                                closedShape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(18),
+                                closedShape: const RoundedRectangleBorder(
+                                  borderRadius: AppRadii.lgRadius,
                                 ),
                                 openBuilder: (_, __) => NotePreviewScreen(
                                   noteId: note.id!,
@@ -1781,7 +1781,7 @@ class _FocusCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadii.lgRadius,
         onTap: onOpen,
         child: Container(
           decoration: BoxDecoration(
@@ -1790,15 +1790,15 @@ class _FocusCard extends StatelessWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: AppRadii.lgRadius,
             border: Border.all(
               color: colors.outlineVariant.withValues(alpha: 0.35),
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 14,
-                offset: const Offset(0, 8),
+                color: colors.onSurface.withValues(alpha: 0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
@@ -1816,7 +1816,7 @@ class _FocusCard extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: priorityColor.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AppRadii.mdRadius,
                     ),
                     child: Row(
                       children: [
@@ -1908,7 +1908,7 @@ class _FocusEmpty extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: colors.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: AppRadii.lgRadius,
           border: Border.all(
             color: colors.outlineVariant.withValues(alpha: 0.35),
           ),
@@ -2019,7 +2019,7 @@ class _FocusListSkeleton extends StatelessWidget {
               height: 24,
               decoration: BoxDecoration(
                 color: colors.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppRadii.mdRadius,
               ),
             ),
           ],
@@ -2252,10 +2252,11 @@ class _TasksPaneState extends ConsumerState<_TasksPane> {
       }
     }
 
+    final colors = Theme.of(context).colorScheme;
     final groups = [
-      _TaskGroup(label: 'Overdue', color: Colors.red, tasks: overdue),
-      _TaskGroup(label: 'Today', color: Colors.blue, tasks: todayTasks),
-      _TaskGroup(label: 'Upcoming', color: Colors.grey, tasks: upcoming),
+      _TaskGroup(label: 'Overdue', color: colors.error, tasks: overdue),
+      _TaskGroup(label: 'Today', color: colors.primary, tasks: todayTasks),
+      _TaskGroup(label: 'Upcoming', color: colors.onSurfaceVariant, tasks: upcoming),
     ];
     return groups.where((g) => g.tasks.isNotEmpty).toList();
   }
@@ -2264,6 +2265,7 @@ class _TasksPaneState extends ConsumerState<_TasksPane> {
     return await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
+            shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
             title: const Text('Delete task?'),
             content: const Text('This will remove the task permanently.'),
             actions: [
@@ -2288,6 +2290,7 @@ class _TasksPaneState extends ConsumerState<_TasksPane> {
     VoidCallback onTap,
   ) {
     return ChoiceChip(
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
       label: Text(label),
       selected: selected,
       onSelected: (_) => onTap(),
@@ -2306,7 +2309,7 @@ class _TaskSkeleton extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.lgRadius,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2465,7 +2468,7 @@ class _TaskRow extends StatelessWidget {
         : _friendlyDate(context, task.dueAt!.toLocal());
     final extraSubtasks = subtasks.length > 2 ? subtasks.length - 2 : 0;
     final background = task.priority == kPriorityHigh
-        ? Colors.red.withValues(alpha: 0.05)
+        ? colors.error.withValues(alpha: 0.05)
         : colors.surfaceContainerLowest;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -2499,9 +2502,15 @@ class _TaskRow extends StatelessWidget {
         ),
         child: Material(
           color: background,
-          borderRadius: BorderRadius.circular(16),
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadii.lgRadius,
+            side: BorderSide(
+              color: colors.outlineVariant.withValues(alpha: 0.35),
+              width: 1.0,
+            ),
+          ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: AppRadii.lgRadius,
             onTap: onToggleExpanded,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -2592,8 +2601,8 @@ class _TaskRow extends StatelessWidget {
                     InkResponse(
                       onTap: onOpenLinkedNote,
                       radius: 16,
-                      child: const Icon(Icons.link,
-                          size: 16, color: Colors.blue),
+                      child: Icon(Icons.link,
+                          size: 16, color: colors.primary),
                     ),
                   ],
                 ],
@@ -2744,7 +2753,7 @@ class _NoteSkeleton extends StatelessWidget {
             width: 120,
             decoration: BoxDecoration(
               color: skeletonBarColor,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppRadii.mdRadius,
             ),
           ),
           const SizedBox(height: 10),
@@ -2753,7 +2762,7 @@ class _NoteSkeleton extends StatelessWidget {
             width: 70,
             decoration: BoxDecoration(
               color: skeletonBarColor,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppRadii.mdRadius,
             ),
           ),
           const SizedBox(height: 12),
@@ -2765,7 +2774,7 @@ class _NoteSkeleton extends StatelessWidget {
                 width: double.infinity,
                 decoration: BoxDecoration(
                   color: skeletonBarColor,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppRadii.mdRadius,
                 ),
               ),
             ),
@@ -3057,7 +3066,7 @@ class _AppDrawer extends StatelessWidget {
           color: Colors.transparent,
           child: ListTile(
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: AppRadii.fullRadius,
             ),
             selected: isSelected,
             selectedTileColor: colors.primaryContainer.withValues(alpha: 0.35),
@@ -3105,7 +3114,7 @@ class _DrawerBranding extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               color: colors.primaryContainer,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppRadii.mdRadius,
             ),
             child: Icon(
               Icons.draw_rounded,

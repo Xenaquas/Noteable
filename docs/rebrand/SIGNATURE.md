@@ -1,7 +1,7 @@
 # NoteHaven Design Signature: The Quiet Journal
 
-**Document Version:** 1.3.0  
-**Phase:** Phase 4 — Notes Landing, Search & Content Discovery  
+**Document Version:** 1.4.0  
+**Phase:** Phase 5 — Tasks, Schedule, Sheets, Navigation & Personalization  
 **Date:** November 2026  
 **Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
 **Implemented Milestone Commit:** `c2426ed`  
@@ -222,6 +222,30 @@ The Notes Landing screen (`_NotesPane`) and Content Discovery (`SearchScreen`) b
   - In `SearchScreen`, locked notes strictly redact search previews to 'Locked Note' and require explicit biometric or PIN authorization (`lockServiceProvider.authorizeNote`) before opening.
 - **Responsive Section Headers:** Section titles (`Pinned`, `Recent notes`) render with unbounded-free typography inside `SliverToBoxAdapter` slivers, preventing horizontal `RenderFlex` overflows at $1.8\times$ and $2.0\times$ font scales on 320dp viewports.
 - **Creation FAB Motion:** Floating action button deployment and retraction utilizes `AppMotion.effective(context, AppMotion.fab)` (220ms, `Curves.easeOut`) collapsing cleanly under reduced motion.
+
+### 7.4 Supporting Surfaces Conformance (Phase 5 Signature)
+The supporting planning, management, and personalization screens share unified Quiet Journal design tokens without modifying their existing business logic:
+- **Tasks & Task Editor (`TasksScreen`, `TaskEditorScreen`):**
+  - Search pill styled with `surfaceContainerLow` and 1px outline stroke; filter chips standardized to `AppRadii.smRadius` (8dp); task tiles use `AppRadii.lgRadius` (16dp) with `Border.all(color: outlineVariant @0.35)` and priority-tinted backgrounds (`error` with alpha 0.05 for high priority); link badges use `colors.primary`.
+  - In `TaskEditorScreen`, input fields use `AppRadii.lgRadius` with `surfaceContainerLow` and 1px borders; chips use `AppRadii.smRadius` (8dp); linked note cards use `AppRadii.lgRadius` (16dp); bottom sheets (`_pickNote`, `_pickDueSheet`, `_pickReminderSheet`, `_showPrioritySheet`) strictly render `AppRadii.sheetTopRadius` (24dp); subtask and delete dialogs use `AppRadii.dialogRadius` (20dp).
+  - Empty states render calm circular badge with `headlineSmall` / `bodyMedium` and `StadiumBorder` action buttons.
+- **Schedule & Event Sheets (`ScheduleTab`):**
+  - Timeline grid maintains calibrated 6 AM to 10 PM daily rhythm with note/task reminder chips.
+  - All event creation, detail, note picker, and all-day bottom sheets strictly render `AppRadii.sheetTopRadius` (24dp).
+  - Event deletion dialogs standardized to `AppRadii.dialogRadius` (20dp) with `StadiumBorder` confirmation buttons.
+  - Empty state renders `StadiumBorder` button with reduced-motion awareness.
+- **Settings & Personalization (`SettingsScreen`, `NotificationCenterScreen`):**
+  - All 7 modal bottom sheets (Notification channels, Note picker, Language, Theme mode, Font family, Font size, Auto-lock timer) strictly render `AppRadii.sheetTopRadius` (24dp).
+  - All system dialogs (Notification info, Restore mode, Restore verified, Passphrase entry, Backup progress) strictly render `AppRadii.dialogRadius` (20dp).
+  - Settings grouped cards and notification info/reminder tiles standardized to `AppRadii.lgRadius` (16dp).
+  - Theme mode cards and radio choice tiles feature Quiet Journal circular avatars and tactile border boundaries.
+- **Private Vault & Locked Notes (`LockedVault`, `LockedNotesPage`):**
+  - Quick vault card standardized to `AppRadii.lgRadius` (16dp) with 1px border.
+  - Quick vault bottom sheet standardized to `AppRadii.sheetTopRadius` (24dp).
+  - Search bar in `LockedNotesPage` standardized to `AppRadii.fullRadius` (28dp pill) with `surfaceContainerLow` and 1px border.
+- **Navigation Drawer (`_AppDrawer`):**
+  - Standardized tile shape to `AppRadii.fullRadius` (28dp pill) with `surfaceContainerLow` and `primaryContainer` active indicators.
+  - Branding header logo uses `AppRadii.mdRadius` (12dp).
 
 ---
 

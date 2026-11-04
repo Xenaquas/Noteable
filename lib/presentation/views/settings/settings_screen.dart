@@ -15,6 +15,7 @@ import '../../../core/services/backup_service.dart';
 import '../../../domain/entities/note_entity.dart';
 import '../../view_models/app_settings_vm.dart';
 import 'notification_center_screen.dart';
+import '../../../core/constants/app_tokens.dart';
 
 const _supportedLocales = [
   Locale('en'),
@@ -68,6 +69,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
       builder: (_) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -134,6 +136,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
         title: Text(title),
         content: Text(body),
         actions: [
@@ -423,6 +426,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final mode = await showDialog<RestoreMode>(
         context: context,
         builder: (ctx) => AlertDialog(
+          shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
           title: const Text('Choose restore mode'),
           content: Text(
             '${inspection.legacy
@@ -473,6 +477,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
+          shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
           title: Text(switch (result.status) {
             RestoreStatus.completed => 'Restore verified',
             RestoreStatus.canceled => 'Restore canceled',
@@ -568,6 +573,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final generation=authorization.generation;
     final navigator=Navigator.of(context,rootNavigator:true);
     final route=DialogRoute<String>(context:context,builder:(ctx)=>AlertDialog(
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
       scrollable:true,
       title:Text(confirm?'Create backup passphrase':'Unlock backup'),
       content:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -591,7 +597,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final token=BackupCancellation(); final status=ValueNotifier<String>('Preparing');
     final navigator=Navigator.of(context,rootNavigator:true);
     final route=DialogRoute<void>(context:context,barrierDismissible:false,builder:(ctx)=>PopScope(canPop:false,
-      child:AlertDialog(title:const Text('Workspace backup'),content:ValueListenableBuilder<String>(valueListenable:status,
+      child:AlertDialog(shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),title:const Text('Workspace backup'),content:ValueListenableBuilder<String>(valueListenable:status,
         builder:(_,value,child)=>Column(mainAxisSize:MainAxisSize.min,children:[const LinearProgressIndicator(),const SizedBox(height:16),Text(value)])),
         actions:[TextButton(onPressed:(){token.cancel();status.value='Canceling safely';},child:const Text('Cancel'))])));
     unawaited(navigator.push(route));
@@ -613,7 +619,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: AppRadii.sheetTopRadius,
       ),
       builder: (_) {
         final height =
@@ -685,7 +691,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final selected = await showModalBottomSheet<Locale>(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: AppRadii.sheetTopRadius,
       ),
       builder: (ctx) => _RadioSheet<Locale>(
         title: 'Language',
@@ -708,7 +714,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: AppRadii.sheetTopRadius,
       ),
       builder: (ctx) => _ThemeModeSheet(
         currentMode: settings.themeMode,
@@ -739,7 +745,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final selected = await showModalBottomSheet<String>(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: AppRadii.sheetTopRadius,
       ),
       builder: (ctx) => _RadioSheet<String>(
         title: 'Font Family',
@@ -761,7 +767,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: AppRadii.sheetTopRadius,
       ),
       builder: (ctx) {
         double temp = settings.fontSizeScale;
@@ -834,7 +840,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final selected = await showModalBottomSheet<int>(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: AppRadii.sheetTopRadius,
       ),
       builder: (ctx) => _RadioSheet<int>(
         title: 'Auto-lock Timer',
@@ -886,7 +892,7 @@ class _GroupCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadii.lgRadius,
         border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
       ),
       child: Column(
@@ -925,7 +931,7 @@ class _ActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return InkWell(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: AppRadii.lgRadius,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

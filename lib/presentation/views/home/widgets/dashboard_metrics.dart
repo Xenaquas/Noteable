@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/constants/app_tokens.dart';
+
 class DashboardMetricData {
   const DashboardMetricData({
     required this.label,
@@ -139,21 +141,21 @@ class _DashboardMetricCard extends StatelessWidget {
         padding: EdgeInsets.all(condensed ? 12 : 16),
         decoration: BoxDecoration(
           color: colors.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: AppRadii.lgRadius,
           border: Border.all(
             color: colors.outlineVariant.withValues(alpha: 0.35),
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 12,
-              offset: const Offset(0, 8),
+              color: colors.onSurface.withValues(alpha: 0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
         child: InkWell(
           onTap: data.onTap,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: AppRadii.lgRadius,
           child: Padding(
             padding: const EdgeInsets.all(2),
             child: Column(

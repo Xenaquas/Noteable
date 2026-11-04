@@ -6,6 +6,7 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:sticky_headers/sticky_headers.dart';
 import 'package:table_calendar/table_calendar.dart';
 
+import '../../../core/constants/app_tokens.dart';
 import '../../../data/local/databases/app_drift_database.dart';
 import '../../view_models/tasks_vm.dart';
 import '../../view_models/di.dart';
@@ -89,9 +90,27 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                             )
                           : null,
                       filled: true,
+                      fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
+                        borderRadius: AppRadii.fullRadius,
+                        borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+                          width: 1.0,
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: AppRadii.fullRadius,
+                        borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+                          width: 1.0,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: AppRadii.fullRadius,
+                        borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
@@ -224,6 +243,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: FilterChip(
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
         selected: selected,
         label: Text('$label ($count)'),
         onSelected: (_) => onSelected(),
@@ -245,6 +265,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
       builder: (_) {
         return SafeArea(
           child: ListView(
@@ -350,6 +371,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     return await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
+            shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
             title: const Text('Delete task?'),
             content: const Text('This will remove the task permanently.'),
             actions: [
@@ -474,7 +496,7 @@ class _TaskTile extends StatelessWidget {
         : _friendlyDate(context, task.dueAt!.toLocal());
     final extraSubtasks = subtasks.length > 2 ? subtasks.length - 2 : 0;
     final background = task.priority == kPriorityHigh
-        ? Colors.red.withValues(alpha: 0.05)
+        ? colors.error.withValues(alpha: 0.05)
         : colors.surfaceContainerLowest;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -508,9 +530,15 @@ class _TaskTile extends StatelessWidget {
         ),
         child: Material(
           color: background,
-          borderRadius: BorderRadius.circular(16),
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadii.lgRadius,
+            side: BorderSide(
+              color: colors.outlineVariant.withValues(alpha: 0.35),
+              width: 1.0,
+            ),
+          ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: AppRadii.lgRadius,
             onTap: onToggleExpanded,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -598,7 +626,7 @@ class _TaskTile extends StatelessWidget {
                   ),
                   if (task.noteId != null) ...[
                     const SizedBox(width: 8),
-                    const Icon(Icons.link, size: 16, color: Colors.blue),
+                    Icon(Icons.link, size: 16, color: colors.primary),
                   ],
                 ],
               ),
@@ -682,34 +710,94 @@ class _EmptyTasks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.checklist_rtl, size: 60, color: colors.primary),
-          const SizedBox(height: 12),
-          const Text('No tasks yet'),
-          const SizedBox(height: 4),
-          const Text('Tap + to add your first task'),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const TaskEditorScreen()),
-            ),
-            icon: const Icon(Icons.add),
-            label: const Text('Add a task'),
+    final textTheme = Theme.of(context).textTheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    Widget content = Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 80,
+                height: 80,
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: colors.primary.withValues(alpha: 0.18),
+                    width: 1.5,
+                  ),
+                ),
+                child: Icon(
+                  Icons.checklist_rtl_rounded,
+                  size: 40,
+                  color: colors.primary,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Semantics(
+                header: true,
+                child: Text(
+                  'No tasks yet',
+                  textAlign: TextAlign.center,
+                  style: textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: colors.onSurface,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Tap + to add your first task',
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 24),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const TaskEditorScreen()),
+                ),
+                icon: const Icon(Icons.add),
+                label: const Text('Add a task'),
+                style: FilledButton.styleFrom(
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 14,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const _AgendaScreen()),
+                ),
+                icon: const Icon(Icons.calendar_today_outlined),
+                label: const Text('Open Agenda'),
+                style: OutlinedButton.styleFrom(
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const _AgendaScreen()),
-            ),
-            icon: const Icon(Icons.calendar_today_outlined),
-            label: const Text('Open Agenda'),
-          ),
-        ],
+        ),
       ),
     );
+
+    if (reduceMotion) return content;
+    return content.animate().fadeIn(duration: 180.ms, curve: Curves.easeOut);
   }
 }
 

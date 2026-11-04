@@ -7,6 +7,8 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:table_calendar/table_calendar.dart';
 
+import '../../../core/constants/app_tokens.dart';
+
 import '../../../data/local/databases/app_drift_database.dart';
 import '../../../domain/entities/note_entity.dart';
 import '../../view_models/di.dart';
@@ -695,6 +697,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
       builder: (_) => QuickAddScheduleSheet(
         initialStart: startLocal,
         schedule: schedule,
@@ -764,6 +767,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
       builder: (sheetContext) {
         final colors = Theme.of(sheetContext).colorScheme;
         if (item.type == _AgendaItemType.schedule) {
@@ -835,6 +839,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                         final confirmed = await showDialog<bool>(
                           context: sheetContext,
                           builder: (dialogContext) => AlertDialog(
+                            shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
                             title: const Text('Delete event?'),
                             content: Text(
                               'Are you sure you want to delete "${schedule.title}"?',
@@ -847,6 +852,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                               ),
                               FilledButton(
                                 style: FilledButton.styleFrom(
+                    shape: const StadiumBorder(),
                                   backgroundColor:
                                       Theme.of(dialogContext).colorScheme.error,
                                   foregroundColor: Theme.of(dialogContext)
@@ -1137,6 +1143,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
       builder: (_) => const _NotePickerSheet(),
     );
   }
@@ -1237,6 +1244,7 @@ class _ScheduleDayView extends StatelessWidget {
                   icon: const Icon(Icons.add),
                   label: const Text('Create Event'),
                   style: FilledButton.styleFrom(
+                    shape: const StadiumBorder(),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 24,
                       vertical: 14,
@@ -1987,6 +1995,7 @@ class _AllDayRow extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
       builder: (_) {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),

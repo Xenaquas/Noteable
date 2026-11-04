@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/constants/app_tokens.dart';
 import '../../../data/local/databases/app_drift_database.dart';
 import '../../../domain/entities/note_entity.dart';
 import '../../../data/repositories/task_repository.dart';
@@ -180,7 +181,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                 ]),
                 const SizedBox(height: 12),
                 InkWell(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppRadii.lgRadius,
                   onTap: () => setState(() => _showMore = !_showMore),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -426,18 +427,18 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     return InputDecoration(
       labelText: label,
       filled: true,
-      fillColor: colors.surfaceContainerHighest,
+      fillColor: colors.surfaceContainerLow,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
+        borderRadius: AppRadii.lgRadius,
+        borderSide: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.35), width: 1.0),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
+        borderRadius: AppRadii.lgRadius,
+        borderSide: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.35), width: 1.0),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: colors.primary, width: 1),
+        borderRadius: AppRadii.lgRadius,
+        borderSide: BorderSide(color: colors.primary, width: 1.5),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
     );
@@ -450,9 +451,9 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
         : _noteChipLabel(_linkedNote!);
     return Material(
       color: colors.primaryContainer.withValues(alpha: 0.3),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: AppRadii.lgRadius,
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadii.lgRadius,
         onTap: _noteId == null
             ? null
             : () {
@@ -465,7 +466,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppRadii.lgRadius,
             border: Border.all(color: colors.primary.withValues(alpha: 0.5)),
           ),
           child: Row(
@@ -504,7 +505,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
       label: Text(_linkedNote == null ? 'Link note' : 'Change note'),
       onPressed: _pickNote,
       backgroundColor: colors.surfaceContainerHighest,
-      shape: const StadiumBorder(),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
       labelStyle: TextStyle(color: colors.onSurfaceVariant),
     );
   }
@@ -530,7 +531,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     required VoidCallback onPressed,
   }) {
     final colors = Theme.of(context).colorScheme;
-    final selectedColor = Colors.blue;
+    final selectedColor = colors.primary;
     return ActionChip(
       label: Text(
         label,
@@ -547,7 +548,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
             ? selectedColor.withValues(alpha: 0.5)
             : colors.outlineVariant.withValues(alpha: 0.4),
       ),
-      shape: const StadiumBorder(),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
       onPressed: onPressed,
     );
   }
@@ -641,6 +642,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
       label: Text(label),
       selectedColor: color.withValues(alpha: 0.18),
       labelStyle: TextStyle(color: selected ? color : null),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
       onSelected: (_) => setState(() => _priority = value),
     );
   }
@@ -649,6 +651,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     final selected = await showModalBottomSheet<NoteEntity>(
       context: context,
       isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
       showDragHandle: true,
       builder: (_) => const _NotePickerSheet(),
     );
@@ -719,6 +722,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
       builder: (_) {
         return _DatePickerSheet(
           initial: _dueAt,
@@ -732,6 +736,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
       builder: (_) {
         return _DatePickerSheet(
           initial: _reminderAt,
@@ -754,6 +759,8 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   void _showPrioritySheet(ColorScheme colors) {
     showModalBottomSheet<void>(
       context: context,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
+      showDragHandle: true,
       builder: (_) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -793,6 +800,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
         title: const Text('Add subtask'),
         content: TextField(
           controller: controller,
@@ -883,14 +891,14 @@ class _NotePickerSheetState extends ConsumerState<_NotePickerSheet> {
                             },
                           ),
                     filled: true,
-                    fillColor: colors.surfaceContainerHighest,
+                    fillColor: colors.surfaceContainerLow,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
+                      borderRadius: AppRadii.fullRadius,
+                      borderSide: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.35), width: 1.0),
                     ),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
+                      borderRadius: AppRadii.fullRadius,
+                      borderSide: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.35), width: 1.0),
                     ),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 20,
@@ -1068,6 +1076,7 @@ class _DatePickerSheetState extends State<_DatePickerSheet> {
     return ChoiceChip(
       label: Text(label),
       selected: selected,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
       onSelected: (_) => setState(() => _selected = date),
     );
   }

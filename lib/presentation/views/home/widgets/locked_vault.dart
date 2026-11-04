@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/constants/app_tokens.dart';
 import '../../../../core/services/lock_service.dart';
 import '../../../../core/services/note_authorization.dart';
 import '../../../../domain/entities/attachment_entity.dart';
@@ -64,7 +65,7 @@ Future<void> showLockedNotesSheet({
     isScrollControlled: true,
     showDragHandle: true,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      borderRadius: AppRadii.sheetTopRadius,
     ),
     builder: (ctx) {
       final controller = DraggableScrollableController();
@@ -195,13 +196,13 @@ class LockedNotesQuickCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: AppRadii.lgRadius,
         child: Container(
           width: 230,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             color: colors.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: AppRadii.lgRadius,
             border: Border.all(
               color: colors.outlineVariant.withValues(alpha: 0.35),
             ),

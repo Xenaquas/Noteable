@@ -36,6 +36,7 @@ class AboutScreen extends StatelessWidget {
               const Text('Version 1.0.0 (build 1)'),
               const SizedBox(height: 16),
               FilledButton.icon(
+                style: FilledButton.styleFrom(shape: const StadiumBorder()),
                 icon: const Icon(Icons.article_outlined),
                 label: const Text('Licenses'),
                 onPressed: () => showLicensePage(context: context),

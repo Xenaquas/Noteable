@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/constants/app_tokens.dart';
+
 import '../../../data/local/databases/app_drift_database.dart';
 import '../../../domain/entities/note_entity.dart';
 import '../../view_models/di.dart';
@@ -232,7 +234,7 @@ class _InfoCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.lgRadius,
         border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
       ),
       child: Row(
@@ -263,14 +265,14 @@ class _ReminderTile extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final time = DateFormat('MMM d • h:mm a').format(item.fireAt);
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: AppRadii.lgRadius,
       onTap: () => _openItem(context),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
           color: colors.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: AppRadii.lgRadius,
           border: Border.all(
             color: colors.outlineVariant.withValues(alpha: 0.5),
           ),

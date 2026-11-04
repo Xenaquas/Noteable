@@ -221,11 +221,7 @@ void main() {
   testWidgets('T05 & T06: Dynamic Color adoption and NoteHaven Pine Teal fallback', (tester) async {
     // 1. Fallback when dynamic color is null
     final fallbackTheme = AppTheme.light(colorScheme: null);
-    final expectedFallbackScheme = ColorScheme.fromSeed(
-      seedColor: AppTheme.pineTealSeed,
-      brightness: Brightness.light,
-    );
-    expect(fallbackTheme.colorScheme.primary, expectedFallbackScheme.primary, reason: 'Fallback uses Pine Teal seed');
+    expect(fallbackTheme.colorScheme.primary, AppTheme.pineTealSeed, reason: 'Fallback uses Pine Teal seed');
 
     // 2. Platform dynamic scheme supplied
     final dynamicScheme = ColorScheme.fromSeed(

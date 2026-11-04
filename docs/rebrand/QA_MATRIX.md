@@ -1,10 +1,10 @@
 # NoteHaven Rebrand: Quality Assurance & Acceptance Matrix
 
-**Document Version:** 1.3.0  
-**Phase:** Phase 4 — Notes Landing, Search & Content Discovery  
+**Document Version:** 1.4.0  
+**Phase:** Phase 5 — Tasks, Schedule, Sheets, Navigation & Personalization  
 **Date:** November 2026  
 **Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
-**Implemented Milestone Commit:** `c2426ed`  
+**Implemented Milestone Commit:** `86cb75c`  
 **Target Specification:** [SIGNATURE.md](SIGNATURE.md) ("The Quiet Journal")  
 **Project:** `A:\Android Flutter\digital_memory`  
 
@@ -32,10 +32,10 @@ This matrix defines the definitive verification criteria for NoteHaven's design 
 | **QA-EDT-04** | **Editor** | Integrated Undo/Redo Controls | Bottom toolbar houses dedicated Undo and Redo icon buttons bound to `QuillController.undo()` and `redo()`. | **VERIFIED (Phase 3 PASS)** | Verified in `test/note_editor_ux_02a_test.dart` and toolbar widget tests. |
 | **QA-DIS-01** | **Discovery** | Search Pill & Redaction | Search pill rendered with `surfaceContainerLow` and 1px outline; search results strictly redact locked notes and gate with biometric/PIN auth. | **VERIFIED (Phase 4 PASS)** | Verified in `test/phase5_search_test.dart` and `test/notehaven_discovery_test.dart`. |
 | **QA-DIS-02** | **Discovery** | Responsive Section Headers | Section headers (`Pinned`, `Recent notes`) render without horizontal unbounded constraints, adapting cleanly at $2.0\times$ font scale on 320dp viewports. | **VERIFIED (Phase 4 PASS)** | Verified across 7 viewports in `test/notes_landing_ux_01a_test.dart` and `test/notehaven_discovery_test.dart`. |
-| **QA-TSK-01** | **Tasks** | Checklist Visual Polish | Checkboxes render tactile circular check marks; priority flags use Quiet Journal amber/crimson. | **SPEC LOCKED (Phase 5)** | Component styling mapped for Phase 5. |
-| **QA-SCH-01** | **Schedule** | Time-Blocking Rhythm | Calendar timeline renders 6 AM to 10 PM daily blocks with note and task reminder chips. | **VERIFIED** | `ScheduleTab` widget test passing with deterministic clock fixture. |
-| **QA-VLT-01** | **Vault** | Biometric / PIN Session | Vault requires authentication to view locked note titles; session auto-locks upon timeout. | **VERIFIED** | Unit & widget tests in `test/vault_test.dart`, `test/lock_service_test.dart`. |
-| **QA-SET-01** | **Settings** | Appearance Controls | Allows theme mode toggle, dynamic color override, font family selection, and font scaling. | **VERIFIED** | Settings integration test passing. |
+| **QA-TSK-01** | **Tasks** | Checklist Visual Polish | Checkboxes render tactile circular check marks; priority flags use Quiet Journal amber/crimson; 16dp cards with 1px border; 8dp filter chips; 24dp sheet top radius; 20dp dialog radius. | **VERIFIED (Phase 5 PASS)** | Verified in `test/phase4_task_editor_test.dart` (4/4), `test/phase4_task_integrity_test.dart` (9/9), and `test/responsive_routes_test.dart`. |
+| **QA-SCH-01** | **Schedule** | Time-Blocking Rhythm | Calendar timeline renders 6 AM to 10 PM daily blocks with note and task reminder chips; event sheets render 24dp sheet top radius; delete dialog renders 20dp dialog radius with StadiumBorder button. | **VERIFIED (Phase 5 PASS)** | Verified in `test/phase5_schedule_test.dart` (10/10) and `test/responsive_routes_test.dart`. |
+| **QA-VLT-01** | **Vault** | Biometric / PIN Session | Vault requires authentication to view locked note titles; session auto-locks upon timeout; search pill uses 28dp pill with 1px border; quick card uses 16dp card; quick sheet uses 24dp sheet. | **VERIFIED (Phase 5 PASS)** | Unit & widget tests in `test/vault_test.dart`, `test/lock_service_test.dart`, and `test/responsive_routes_test.dart`. |
+| **QA-SET-01** | **Settings** | Appearance Controls | Allows theme mode toggle, dynamic color override, font family selection, and font scaling; 7 modal sheets render 24dp sheet top radius; 5 dialogs render 20dp dialog radius; grouped cards use 16dp radius. | **VERIFIED (Phase 5 PASS)** | Verified in `test/phase5_settings_test.dart` (4/4) and `test/responsive_routes_test.dart`. |
 | **QA-MOT-01** | **Motion** | Respect Reduced Motion | When system animation is disabled, all transition durations collapse to `Duration.zero`. | **VERIFIED (Phase 3/4 PASS)** | Applied in `AppMotion.effective(context, duration)` across bottom bar, editor badges, card hover, and creation FAB. |
 | **QA-SEC-01** | **Screenshot Policy** | Unrestricted Screen Capture | Screenshots and screen recordings permitted across all NoteHaven routes; no app-controlled blocking. | **VERIFIED (Phase 2 PASS)** | `MainActivity.kt` cleared `FLAG_SECURE`; `PrivacyHost` removed `_inactive` shield; emulator screen capture confirmed. |
 
