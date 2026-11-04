@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/constants/app_tokens.dart';
 import '../../domain/entities/attachment_entity.dart';
 import '../../domain/entities/note_entity.dart';
 
@@ -38,9 +39,17 @@ class NoteCard extends StatelessWidget {
         : note.contentPlain.trim();
     final accent = theme.colorScheme.primary;
     final locked = note.isLocked;
-    final borderRadius = BorderRadius.circular(isList ? 16 : 18);
+    final borderRadius = isList ? AppRadii.lgRadius : AppRadii.xlRadius;
     final colors = theme.colorScheme;
     final cardColor = note.isPinned ? colors.surfaceContainerLow : colors.surfaceContainer;
+    final QuietJournalTokens tokens = theme.extension<QuietJournalTokens>() ??
+        (theme.brightness == Brightness.dark
+            ? const QuietJournalTokens.dark()
+            : const QuietJournalTokens.light());
+    final borderColor = note.isPinned
+        ? colors.primary.withValues(alpha: 0.5)
+        : tokens.cardBorderColor;
+    final shadows = tokens.cardShadow;
 
     final hasImage = !locked && backgroundImagePath != null && backgroundImagePath!.isNotEmpty;
     final imageFile = hasImage ? File(backgroundImagePath!) : null;
@@ -50,12 +59,74 @@ class NoteCard extends StatelessWidget {
     final content = locked
         ? Padding(
             padding: const EdgeInsets.all(16),
-            child: Row(children: [
-              Icon(Icons.lock_outline, color: accent),
-              const SizedBox(width: 12),
-              Expanded(child: Text('Locked Note', style: theme.textTheme.titleMedium)),
-              if (note.isPinned) Icon(Icons.push_pin, size: 18, color: accent),
-            ]),
+            child: isList
+                ? Row(children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.lock_outline, size: 20, color: accent),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Locked Note',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Tap to unlock',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (note.isPinned) Icon(Icons.push_pin, size: 18, color: accent),
+                  ])
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: 0.12),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(Icons.lock_outline, size: 20, color: accent),
+                          ),
+                          const Spacer(),
+                          if (note.isPinned) Icon(Icons.push_pin, size: 18, color: accent),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Locked Note',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Tap to authenticate',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
           )
         : isList
         ? Padding(
@@ -66,7 +137,7 @@ class NoteCard extends StatelessWidget {
                 // Reserve media space only when there is an image.
                 if (hasImage && imageFile != null)
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppRadii.mdRadius,
                     child: Container(
                       width: 70,
                       height: 70,
@@ -159,6 +230,7 @@ class NoteCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colors.onSurfaceVariant,
+                    height: 1.5,
                   ),
                 ),
               ),
@@ -195,15 +267,16 @@ class NoteCard extends StatelessWidget {
         child: Stack(
           children: [
             AnimatedContainer(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero : const Duration(milliseconds: 160),
+              duration: AppMotion.effective(
+                context,
+                const Duration(milliseconds: 160),
+              ),
               curve: Curves.easeInOut,
               decoration: BoxDecoration(
                 color: hasImage && !isList ? Colors.black : cardColor,
                 borderRadius: borderRadius,
-                border: Border.all(
-                  color: note.isPinned ? colors.primary : colors.outlineVariant,
-                ),
+                border: Border.all(color: borderColor, width: 1.0),
+                boxShadow: shadows,
                 image: imageFile != null && !isList
                     ? DecorationImage(
                         image: FileImage(imageFile),
@@ -263,7 +336,7 @@ class _CategoryChip extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: colors.secondaryContainer,
-        borderRadius: BorderRadius.circular(compact ? 10 : 12),
+        borderRadius: AppRadii.smRadius,
       ),
       child: Text(
         label,
@@ -329,7 +402,7 @@ class _AttachmentBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: AppRadii.smRadius,
         border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.4)),
       ),
       child: Row(
@@ -389,7 +462,7 @@ class _AttachmentPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadii.smRadius,
         border: Border.all(color: colors.outlineVariant),
       ),
       child: Row(
@@ -449,7 +522,7 @@ class _MorePill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadii.smRadius,
       ),
       child: Text('+$count more', style: Theme.of(context).textTheme.labelMedium),
     );

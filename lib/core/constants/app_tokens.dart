@@ -113,6 +113,18 @@ class QuietJournalTokens extends ThemeExtension<QuietJournalTokens> {
   /// Unified modal bottom sheet top corner radius.
   final double bottomSheetRadius;
 
+  /// Soft 1px card boundary stroke.
+  Border get cardBorder => Border.all(color: cardBorderColor, width: 1.0);
+
+  /// Ambient diffused card shadow.
+  List<BoxShadow> get cardShadow => [
+        BoxShadow(
+          color: ambientShadowColor,
+          blurRadius: 10,
+          offset: const Offset(0, 4),
+        ),
+      ];
+
   /// Factory for light theme values.
   const QuietJournalTokens.light({
     this.warmPaperSurface = const Color(0xFFFBF9F5),

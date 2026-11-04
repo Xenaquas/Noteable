@@ -14,6 +14,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import 'package:sticky_headers/sticky_headers.dart';
 
+import '../../../core/constants/app_tokens.dart';
 import '../../../core/services/note_authorization.dart';
 import '../../../data/local/databases/app_drift_database.dart';
 import '../../../domain/entities/attachment_entity.dart';
@@ -438,12 +439,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           floatingActionButton: ValueListenableBuilder<bool>(
             valueListenable: _fabVisible,
             builder: (context, visible, child) {
+              final fabDuration = AppMotion.effective(context, AppMotion.fab);
               return AnimatedSlide(
-                duration: const Duration(milliseconds: 220),
+                duration: fabDuration,
                 offset: visible ? Offset.zero : const Offset(0, 0.4),
-                curve: Curves.easeOut,
+                curve: AppMotion.curveDefault,
                 child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 220),
+                  duration: fabDuration,
                   opacity: visible ? 1 : 0,
                   child: child,
                 ),
@@ -484,13 +486,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     FocusScope.of(context).unfocus();
     try {
       final choice = await showModalBottomSheet<String>(
-        context: context, useSafeArea: true, isScrollControlled: true, showDragHandle: true,
+        context: context,
+        useSafeArea: true,
+        isScrollControlled: true,
+        showDragHandle: true,
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
         builder: (ctx) => SingleChildScrollView(child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           child: Wrap(spacing: 12, runSpacing: 12, children: [
             for (final entry in {'Text note': Icons.note_add_outlined, 'Task': Icons.task_alt, 'Schedule event': Icons.event_outlined}.entries)
-              ActionChip(avatar: Icon(entry.value), label: Text(entry.key),
-                onPressed: () => Navigator.pop(ctx, entry.key)),
+              ActionChip(
+                shape: RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
+                avatar: Icon(entry.value),
+                label: Text(entry.key),
+                onPressed: () => Navigator.pop(ctx, entry.key),
+              ),
           ]),
         )),
       );
@@ -633,7 +643,12 @@ class _NotesPane extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                         backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
                         foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                        shape: const StadiumBorder(),
+                        shape: StadiumBorder(
+                          side: BorderSide(
+                            color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+                            width: 1.0,
+                          ),
+                        ),
                         textStyle: Theme.of(context).textTheme.bodyLarge,
                         alignment: Alignment.centerLeft,
                       ),
@@ -675,8 +690,15 @@ class _NotesPane extends ConsumerWidget {
                           padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 12),
                           child: Semantics(
                             header: true,
-                            child: Text(section.title, style: Theme.of(context)
-                                .textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+                            child: Text(
+                              section.title,
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: section.title == 'Pinned'
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Theme.of(context).colorScheme.onSurface,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -757,7 +779,7 @@ class _NotesPane extends ConsumerWidget {
             closedColor: Colors.transparent,
             openColor: Theme.of(context).canvasColor,
             closedShape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: AppRadii.xlRadius,
             ),
             openBuilder: (_, __) => NotePreviewScreen(
               noteId: note.id!,
@@ -795,7 +817,7 @@ class _NotesPane extends ConsumerWidget {
               closedColor: Colors.transparent,
               openColor: Theme.of(context).canvasColor,
               closedShape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: AppRadii.lgRadius,
               ),
               openBuilder: (_, __) => NotePreviewScreen(
                 noteId: note.id!,
@@ -2819,6 +2841,7 @@ class _EmptyState extends StatelessWidget {
                   icon: const Icon(Icons.edit_note_rounded),
                   label: const Text('Create your first note'),
                   style: FilledButton.styleFrom(
+                    shape: const StadiumBorder(),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 24,
                       vertical: 14,

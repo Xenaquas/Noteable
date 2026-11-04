@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import '../../../core/constants/app_tokens.dart';
 import '../../../data/local/databases/app_drift_database.dart';
 import '../../view_models/di.dart';
 import '../../view_models/search_vm.dart';
@@ -78,12 +79,29 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 hintText: 'Search notes and tasks...',
                 prefixIcon: const Icon(Icons.search),
                 filled: true,
-                fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
                 contentPadding:
-                    const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                    const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
+                  borderRadius: AppRadii.fullRadius,
+                  borderSide: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+                    width: 1.0,
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: AppRadii.fullRadius,
+                  borderSide: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+                    width: 1.0,
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: AppRadii.fullRadius,
+                  borderSide: BorderSide(
+                    color: Theme.of(context).colorScheme.primary,
+                    width: 1.5,
+                  ),
                 ),
                 suffixIcon: vm.query.isEmpty
                     ? null
@@ -153,6 +171,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   ) {
     final vm = ref.watch(searchVmProvider);
     return ChoiceChip(
+      shape: RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
       label: Text(label),
       selected: vm.filter == value,
       onSelected: (_) => ref.read(searchVmProvider).setFilter(value),
@@ -238,7 +257,7 @@ class _EmptyState extends StatelessWidget {
                       label: const Text('Clear search'),
                       style: OutlinedButton.styleFrom(
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: AppRadii.smRadius,
                         ),
                       ),
                     ),
@@ -316,7 +335,7 @@ class _SearchSkeleton extends StatelessWidget {
             height: 80,
             decoration: BoxDecoration(
               color: base.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: AppRadii.lgRadius,
             ),
           ),
         );
@@ -333,49 +352,69 @@ class _SearchTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: colors.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(14),
-      child: ListTile(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainer,
+        borderRadius: AppRadii.lgRadius,
+        border: Border.all(
+          color: colors.outlineVariant.withValues(alpha: 0.35),
+          width: 1.0,
         ),
-        leading: CircleAvatar(
-          backgroundColor: colors.primary.withValues(alpha: 0.12),
-          child: Icon(
-            item.type == SearchResultType.note ? Icons.note_alt : Icons.task_alt,
-            color: colors.primary,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: AppRadii.lgRadius,
+        child: ListTile(
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadii.lgRadius,
           ),
+          leading: CircleAvatar(
+            backgroundColor: colors.primary.withValues(alpha: 0.12),
+            child: Icon(
+              item.type == SearchResultType.note ? Icons.note_alt : Icons.task_alt,
+              color: colors.primary,
+            ),
+          ),
+          title: Text(_title),
+          subtitle: _subtitle(context),
+          trailing: item.type == SearchResultType.note
+              ? Chip(
+                  shape: RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
+                  label: Text(item.note!.category),
+                  visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
+                )
+              : _priorityChip(item.task!, colors),
+          onTap: () async {
+            if (item.type == SearchResultType.note) {
+              if (item.note!.isLocked) {
+                final ok = await ref.read(lockServiceProvider).authorizeNote(
+                  context: context,
+                  noteId: item.note!.id!,
+                );
+                if (!ok) return;
+              }
+              if (!context.mounted) return;
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => NoteEditorScreen(noteId: item.note!.id),
+                ),
+              );
+            } else {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => TaskEditorScreen(task: item.task!),
+                ),
+              );
+            }
+          },
         ),
-        title: Text(_title),
-        subtitle: _subtitle(context),
-        trailing: item.type == SearchResultType.note
-            ? Chip(
-                label: Text(item.note!.category),
-                visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
-              )
-            : _priorityChip(item.task!, colors),
-        onTap: () {
-          if (item.type == SearchResultType.note) {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => NoteEditorScreen(noteId: item.note!.id),
-              ),
-            );
-          } else {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => TaskEditorScreen(task: item.task!),
-              ),
-            );
-          }
-        },
       ),
     );
   }
 
   String get _title {
     if (item.type == SearchResultType.note) {
+      if (item.note!.isLocked) return 'Locked Note';
       final title = item.note!.title;
       return title.isEmpty ? 'Untitled' : title;
     }
@@ -384,6 +423,12 @@ class _SearchTile extends ConsumerWidget {
 
   Widget? _subtitle(BuildContext context) {
     if (item.type == SearchResultType.note) {
+      if (item.note!.isLocked) {
+        return Text(
+          'Tap to authenticate and view note',
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        );
+      }
       final text = item.note!.contentPlain.trim();
       if (text.isEmpty) return const Text('Start writing...');
       final snippet = text.length > 120 ? '${text.substring(0, 120)}...' : text;
@@ -419,7 +464,7 @@ class _SearchTile extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: AppRadii.smRadius,
       ),
       child: Text(
         label,

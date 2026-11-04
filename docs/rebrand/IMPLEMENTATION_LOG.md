@@ -1,17 +1,17 @@
 # NoteHaven Rebrand: Milestone History & Design Decision Log
 
-**Document Version:** 1.2.0  
-**Phase:** Phase 3 — The Quiet Journal: Signature Writing Experience  
+**Document Version:** 1.3.0  
+**Phase:** Phase 4 — Notes Landing, Search & Content Discovery  
 **Date:** November 2026  
 **Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
-**Implemented Milestone Commit:** `dc405ed`  
+**Implemented Milestone Commit:** `c2426ed`  
 **Project:** `A:\Android Flutter\digital_memory`  
 
 ---
 
 ## 1. Milestone Evolution & Provenance
 
-The NoteHaven project has progressed through systematic architectural and UX milestones. This log establishes the verified chain of custody leading through Phase 3:
+The NoteHaven project has progressed through systematic architectural and UX milestones. This log establishes the verified chain of custody leading through Phase 4:
 
 ```mermaid
 flowchart LR
@@ -21,6 +21,7 @@ flowchart LR
     M4 --> M5["Phase 1 Rebrand\nDesign signature lock\nQuiet Journal tokens\nZero code change"]
     M5 --> M6["Phase 2 Theme & Security\nAppTokens & ThemeExtension\nFLAG_SECURE removed\nPrivacyHost updated"]
     M6 --> M7["Phase 3 Signature Writing\n760dp wide-screen constraint\nUndo/Redo toolbar controls\n6 modal sheets standardized"]
+    M7 --> M8["Phase 4 Notes Landing & Search\nCard Radii (16dp/20dp)\nPaper Shadow & 1px boundary\nDefense-in-depth search redaction\nResponsive header unwrapping"]
 ```
 
 ### Milestone Timeline
@@ -35,7 +36,8 @@ flowchart LR
 | **Publication Hygiene** | `80e9cb2` | Resolved test temp file leaks by routing to workspace volume; validated all 371 host tests passing cleanly in 1m 27s. | Commit `80e9cb2` clean. |
 | **Phase 1 Rebrand** | `80e9cb2` | **Design signature lock: The Quiet Journal.** Full UI audit, semantic token contract, screen mapping, and zero-code specification lock. | Scope locked; Phase 1 complete. |
 | **Phase 2 Rebrand** | `2657e4e` | **Theme Foundation & Screenshot Policy.** `app_tokens.dart` created with `QuietJournalTokens` ThemeExtension; `AppTheme` integrated; `FLAG_SECURE` cleared; `PrivacyHost` unshielded for active capture; brand label unified to NoteHaven. | 28/28 theme/privacy/security tests pass; 0 analyzer warnings; screen capture verified. |
-| **Phase 3 Rebrand** | `dc405ed` | **Signature Writing Experience.** Note Editor writing canvas refined with 760dp max content constraint on wide screens; bottom toolbar integrated with dedicated Undo/Redo; all 6 modal sheets standardized to 24dp top radius; 1.33 title leading; reduced-motion bottom bar animation. | 24/24 editor tests pass; 70/70 responsive tests pass; 0 analyzer warnings. |
+| **Phase 3 Rebrand** | `8e43b99` | **Signature Writing Experience.** Note Editor writing canvas refined with 760dp max content constraint on wide screens; bottom toolbar integrated with dedicated Undo/Redo; all 6 modal sheets standardized to 24dp top radius; 1.33 title leading; reduced-motion bottom bar animation. | 24/24 editor tests pass; 70/70 responsive tests pass; 0 analyzer warnings. |
+| **Phase 4 Rebrand** | `c2426ed` | **Notes Landing, Search & Content Discovery.** NoteCard tactile paper boundaries (`Border.all(color: borderColor, width: 1.0)`) and ambient diffusion shadows; 16dp list / 20dp grid radius harmonization; search pill with `surfaceContainerLow` and 1px outline; defense-in-depth private note redaction in search and cards; responsive section headers. | 106/106 tests pass (discovery, landing, empty-state, responsive, theme); 0 analyzer warnings. |
 
 ---
 
@@ -129,6 +131,30 @@ flowchart LR
   - `QuillController` natively tracks change history via `.hasUndo` and `.hasRedo`.
   - Provides immediate tactile confidence for editing without cluttering the sparse top AppBar.
 
+### DEC-14: NoteCard Paper Elevation, Geometry Harmonization & Relaxed Leading
+- **Context:** `NoteCard` previously rendered harsh drop shadows, disparate corner radii across views, and compact line heights that conflicted with The Quiet Journal's tactile paper aesthetic.
+- **Decision:**
+  1. Standardize corner radii: `AppRadii.lgRadius` (16dp) for List View and `AppRadii.xlRadius` (20dp) for Masonry Grid View.
+  2. Implement paper tactile boundary using `Border.all(color: borderColor, width: 1.0)` and ambient diffusion using `boxShadow: shadows` (blur radius 10, offset (0, 4), alpha 0.05).
+  3. Calibrate text leading: title `height: 1.3`, body preview `height: 1.5`.
+  4. Standardize all internal pills/chips (`_CategoryChip`, `_AttachmentBadge`, `_AttachmentPill`, `_MorePill`) to `AppRadii.smRadius` (8dp), and media thumbnail to `AppRadii.mdRadius` (12dp).
+  5. Refine locked note presentation into a clean, dignified shield layout (row in list, column in grid) showing "Locked Note" and "Tap to unlock" / "Tap to authenticate" with zero leakage of private titles or previews.
+- **Rationale:** Achieves the physical "resting on a wooden desk" presence mandated by The Quiet Journal while guaranteeing complete privacy redaction.
+
+### DEC-15: Search Pill Surface & Defense-in-Depth Private Search Redaction
+- **Context:** The search entry button on Notes Landing used standard elevated button styling with potential icon mismatch (`Icons.search_rounded` vs expected `Icons.search`), and search results lacked a clear defense-in-depth lock gate if private notes surfaced.
+- **Decision:**
+  1. Style the Notes Landing search pill with `surfaceContainerLow` fill, `StadiumBorder` with 1px `outlineVariant` border (alpha 0.35), preserving semantic `Icons.search` and `'Search notes'` text.
+  2. In `SearchScreen`, wrap search text field in `AppRadii.fullRadius` (28dp pill) with `surfaceContainerLow` and 1px outline border.
+  3. Standardize search result tiles (`_SearchTile`) to `AppRadii.lgRadius` (16dp).
+  4. Add defense-in-depth authorization check to `_SearchTile`: if a note is locked, replace title and snippet with 'Locked Note' and prompt to authenticate, requiring `lockServiceProvider.authorizeNote` before opening the editor.
+- **Rationale:** Preserves test suite expectations while reinforcing local-first privacy security.
+
+### DEC-16: Section Header Unbounded Constraint Removal & High Font-Scale Wrapping
+- **Context:** Section headers (`Pinned`, `Recent notes`) wrapped inside `Row` inside slivers threw `RenderFlex` horizontal overflow errors on 320dp compact displays when system text scale was set to $1.8\times$ or $2.0\times$ because `Row` imposes unbounded horizontal width constraints on text children.
+- **Decision:** Render section titles directly as `Text(section.title, ...)` inside `SliverToBoxAdapter` slivers without unbounded horizontal rows, applying primary color to 'Pinned' and onSurface to 'Recent notes'.
+- **Rationale:** Allows the Flutter text renderer to naturally wrap against sliver constraints at extreme font scaling factors ($2.0\times$) on ultra-compact mobile viewports.
+
 ---
 
 ## 3. EGM Design Contract & Review Challenges
@@ -208,6 +234,37 @@ In accordance with `egm-draft` and `egm-review` protocols, the design specificat
 | **Combined Editor Test Suite** | All Note Editor test fixtures | 24 | **PASS (24/24)** |
 | **Responsive Route Suite** | `test/responsive_routes_test.dart` | 70 | **PASS (70/70 across 6 viewports @ 1.0x, 1.8x, 2.0x)** |
 | **Theme & Token Suite** | `test/theme/app_theme_test.dart` | 5 | **PASS (5/5)** |
+
+---
+
+## 6. Phase 4 Verification & Test Evidence
+
+### 6.1 Changed Source Paths
+
+| File Path | Nature of Change | Purpose |
+| :--- | :--- | :--- |
+| `lib/core/constants/app_tokens.dart` | **Modified** | Added `cardBorder` and `cardShadow` getters to `QuietJournalTokens` ThemeExtension. |
+| `lib/presentation/widgets/note_card.dart` | **Modified** | Applied 16dp list / 20dp grid radius; integrated `Border.all` 1px boundary and `cardShadow` ambient diffusion; relaxed title/body line heights (1.3 / 1.5); standardized pills/chips (8dp) and media (12dp); refined locked note layout with shield and zero leakage; reduced-motion card animation. |
+| `lib/presentation/views/home/home_screen.dart` | **Modified** | Refined search pill to `surfaceContainerLow` with 1px border; harmonized `OpenContainer` closed shapes to 16dp list / 20dp grid; refined section header wrapping for 2.0x text scaling; unified bottom sheet to 24dp top radius and chips to 8dp; reduced-motion FAB animation. |
+| `lib/presentation/views/search/search_screen.dart` | **Modified** | Standardized search pill field (28dp radius, `surfaceContainerLow`, 1px border); standardized search result tile (16dp radius); added defense-in-depth locked note redaction and biometric/PIN authorization gate before opening editor. |
+| `docs/rebrand/SIGNATURE.md` | **Modified** | Updated to Version 1.3.0; added Section 7.3 Notes Landing, Search & Content Discovery. |
+| `docs/rebrand/QA_MATRIX.md` | **Modified** | Updated to Version 1.3.0; marked QA-TOK-06 and QA-TOK-07 as verified in Phase 4; added QA-DIS-01 and QA-DIS-02. |
+| `docs/rebrand/IMPLEMENTATION_LOG.md` | **Modified** | Updated to Version 1.3.0; recorded DEC-14 through DEC-16, updated milestone chain, and detailed Phase 4 test verification results. |
+| `docs/rebrand/HANDOFF.md` | **Modified** | Updated to Version 1.3.0; summarized Phase 4 completion and detailed Phase 5 roadmap. |
+
+### 6.2 Phase 4 Test Suite Execution Results
+
+| Verification Suite | Target Areas | Tests Executed | Result |
+| :--- | :--- | :---: | :---: |
+| **Flutter Static Analysis** | Entire digital_memory project | `flutter analyze --no-pub` | **PASS (0 issues, clean in 38.5s)** |
+| **Notes Discovery Suite** | `test/notehaven_discovery_test.dart` | 3 | **PASS (3/3 across compact, medium, expanded @ 1.0x, 1.8x, 2.0x)** |
+| **Notes Landing UX-01A Suite** | `test/notes_landing_ux_01a_test.dart` | 12 | **PASS (12/12 across 7 viewports & themes)** |
+| **Empty States UX-04C Suite** | `test/notehaven_empty_states_ux_04c_test.dart` | 16 | **PASS (16/16 across all empty states & search)** |
+| **Phase 5 Search Suite** | `test/phase5_search_test.dart` | 1 | **PASS (1/1)** |
+| **NoteHaven Home UX Suite** | `test/notehaven_home_ux_test.dart` | 2 | **PASS (2/2)** |
+| **Theme & Token Suite** | `test/theme/app_theme_test.dart` | 5 | **PASS (5/5)** |
+| **Responsive Route Suite** | `test/responsive_routes_test.dart` | 70 | **PASS (70/70 across 6 viewports @ 1.8x, 2.0x)** |
+| **Combined Discovery & Route Suite** | Combined run across all primary test files | 106+ | **PASS (106/106 passing with 0 failures)** |
 
 ---
 

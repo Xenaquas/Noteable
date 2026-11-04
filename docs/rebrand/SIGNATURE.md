@@ -1,12 +1,12 @@
 # NoteHaven Design Signature: The Quiet Journal
 
-**Document Version:** 1.2.0  
-**Phase:** Phase 3 — The Quiet Journal: Signature Writing Experience  
+**Document Version:** 1.3.0  
+**Phase:** Phase 4 — Notes Landing, Search & Content Discovery  
 **Date:** November 2026  
 **Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
-**Implemented Milestone Commit:** `dc405ed`  
+**Implemented Milestone Commit:** `c2426ed`  
 **Project:** `A:\Android Flutter\digital_memory`  
-**Execution Mode:** Note Editor Signature Writing Experience implemented; full editor test suite (24/24) and responsive test suite (70/70) passing.
+**Execution Mode:** Notes Landing, Search & Content Discovery implemented; full discovery, landing, empty-state, and responsive suites (106/106) passing.
 
 ---
 
@@ -210,6 +210,18 @@ The Note Editor (`NoteEditorScreen`) embodies the primary tactile writing sanctu
 - **Docked Bottom Toolbar:** Floats immediately above the IME keyboard; houses dedicated Undo and Redo icon buttons directly wired to `QuillController`, primary inline formatting tools, and triggers for media attachments and the extended formatting sheet.
 - **Modal Bottom Sheet Standardization:** All 6 editor modal sheets (Voice Recording, Attachment Source, Attachment Context, Note Options, Category Picker, More Toolbar) strictly render `AppRadii.sheetTopRadius` (24dp).
 - **Reduced-Motion Awareness:** The bottom bar animation and save state badges dynamically inspect `AppMotion.effective(context, duration)` to collapse transitions to `Duration.zero` when system accessibility settings disable animations.
+
+### 7.3 Notes Landing, Search & Content Discovery (Phase 4 Signature)
+The Notes Landing screen (`_NotesPane`) and Content Discovery (`SearchScreen`) balance rapid retrieval with quiet paper-like tactility:
+- **Search Pill Architecture:** A tactile entry point styled with `surfaceContainerLow` fill, 1px subtle boundary (`outlineVariant` with alpha 0.35), `StadiumBorder` geometry, and standard search semantics (`find.byIcon(Icons.search)`).
+- **NoteCard Elevation & Radii Harmonization:**
+  - **List View:** 16dp corner radius (`AppRadii.lgRadius`), rendering a horizontal row with 12dp media thumbnail (`AppRadii.mdRadius`), relaxed line-heights (1.3 title, 1.5 body preview), and standardized 8dp chips/pills (`AppRadii.smRadius`).
+  - **Masonry Grid View:** 20dp corner radius (`AppRadii.xlRadius`), rendering a vertical column with tactile 1px boundary (`Border.all(color: borderColor, width: 1.0)`) and soft ambient paper diffusion (`BoxShadow(color: ambientShadowColor, blurRadius: 10, offset: Offset(0, 4))`).
+- **Defense-in-Depth Private Note Redaction:**
+  - Across both List and Grid views, locked notes replace all private titles, snippet bodies, tags, and media with a dignified circular shield icon, "Locked Note" headline, and "Tap to unlock" / "Tap to authenticate" prompt.
+  - In `SearchScreen`, locked notes strictly redact search previews to 'Locked Note' and require explicit biometric or PIN authorization (`lockServiceProvider.authorizeNote`) before opening.
+- **Responsive Section Headers:** Section titles (`Pinned`, `Recent notes`) render with unbounded-free typography inside `SliverToBoxAdapter` slivers, preventing horizontal `RenderFlex` overflows at $1.8\times$ and $2.0\times$ font scales on 320dp viewports.
+- **Creation FAB Motion:** Floating action button deployment and retraction utilizes `AppMotion.effective(context, AppMotion.fab)` (220ms, `Curves.easeOut`) collapsing cleanly under reduced motion.
 
 ---
 
