@@ -7,7 +7,7 @@ export '../constants/app_tokens.dart';
 
 class AppTheme {
   /// NoteHaven Pine Teal primary brand seed.
-  static const Color pineTealSeed = Color(0xFF2D6A6A);
+  static const Color pineTealSeed = Color(0xFF276863);
 
   static ThemeData light({
     String fontFamily = 'Roboto',
@@ -17,35 +17,31 @@ class AppTheme {
     Color? highlightColor,
     ColorScheme? colorScheme,
   }) {
-    final scheme = _buildScheme(
-      brightness: Brightness.light,
-      baseScheme: colorScheme,
-      highlightColor: highlightColor,
+    final scheme = _resolveAppearance(
+      _buildScheme(
+        brightness: Brightness.light,
+        baseScheme: colorScheme,
+        highlightColor: highlightColor,
+      ),
+      canvasColor,
+      textColor,
     );
-    final surface = (canvasColor != null &&
-            ThemeData.estimateBrightnessForColor(canvasColor) == Brightness.dark)
-        ? scheme.surface
-        : (canvasColor ?? scheme.surface);
+    final surface = scheme.surface;
 
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      colorScheme: scheme.copyWith(surface: surface),
+      colorScheme: scheme,
+      fontFamily: 'Roboto',
+      visualDensity: VisualDensity.standard,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       scaffoldBackgroundColor: surface,
       canvasColor: surface,
       cardColor: surface,
-      extensions: const [
-        QuietJournalTokens.light(),
-      ],
+      extensions: [QuietJournalTokens.fromScheme(scheme)],
     );
 
-    return _applyCustomizations(
-      base,
-      fontFamily,
-      fontSizeScale,
-      textColor,
-      surface,
-    );
+    return _applyCustomizations(base, fontFamily, fontSizeScale, surface);
   }
 
   static ThemeData dark({
@@ -56,93 +52,57 @@ class AppTheme {
     Color? highlightColor,
     ColorScheme? colorScheme,
   }) {
-    final scheme = _buildScheme(
-      brightness: Brightness.dark,
-      baseScheme: colorScheme,
-      highlightColor: highlightColor,
+    final scheme = _resolveAppearance(
+      _buildScheme(
+        brightness: Brightness.dark,
+        baseScheme: colorScheme,
+        highlightColor: highlightColor,
+      ),
+      canvasColor,
+      textColor,
     );
-    final surface = (canvasColor != null &&
-            ThemeData.estimateBrightnessForColor(canvasColor) == Brightness.light)
-        ? scheme.surface
-        : (canvasColor ?? scheme.surface);
+    final surface = scheme.surface;
 
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      colorScheme: scheme.copyWith(surface: surface),
+      colorScheme: scheme,
+      fontFamily: 'Roboto',
+      visualDensity: VisualDensity.standard,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       scaffoldBackgroundColor: surface,
       canvasColor: surface,
       cardColor: surface,
-      extensions: const [
-        QuietJournalTokens.dark(),
-      ],
+      extensions: [QuietJournalTokens.fromScheme(scheme)],
     );
 
-    return _applyCustomizations(
-      base,
-      fontFamily,
-      fontSizeScale,
-      textColor,
-      surface,
-    );
+    return _applyCustomizations(base, fontFamily, fontSizeScale, surface);
   }
 
   static ThemeData _applyCustomizations(
     ThemeData base,
     String fontFamily,
     double fontSizeScale,
-    Color? textColor,
     Color surface,
   ) {
-    TextTheme textTheme;
-    if (fontFamily == 'Roboto' || fontFamily.isEmpty) {
-      textTheme = base.textTheme;
-    } else {
-      try {
-        textTheme = GoogleFonts.getTextTheme(fontFamily, base.textTheme);
-      } catch (_) {
-        textTheme = base.textTheme.apply(fontFamily: fontFamily);
-      }
-    }
-
-    if (fontSizeScale != 1.0) {
-      textTheme = textTheme.copyWith(
-        displayLarge: _scaleTextStyle(textTheme.displayLarge, fontSizeScale),
-        displayMedium: _scaleTextStyle(textTheme.displayMedium, fontSizeScale),
-        displaySmall: _scaleTextStyle(textTheme.displaySmall, fontSizeScale),
-        headlineLarge: _scaleTextStyle(textTheme.headlineLarge, fontSizeScale),
-        headlineMedium: _scaleTextStyle(
-          textTheme.headlineMedium,
-          fontSizeScale,
-        ),
-        headlineSmall: _scaleTextStyle(textTheme.headlineSmall, fontSizeScale),
-        titleLarge: _scaleTextStyle(textTheme.titleLarge, fontSizeScale),
-        titleMedium: _scaleTextStyle(textTheme.titleMedium, fontSizeScale),
-        titleSmall: _scaleTextStyle(textTheme.titleSmall, fontSizeScale),
-        bodyLarge: _scaleTextStyle(textTheme.bodyLarge, fontSizeScale),
-        bodyMedium: _scaleTextStyle(textTheme.bodyMedium, fontSizeScale),
-        bodySmall: _scaleTextStyle(textTheme.bodySmall, fontSizeScale),
-        labelLarge: _scaleTextStyle(textTheme.labelLarge, fontSizeScale),
-        labelMedium: _scaleTextStyle(textTheme.labelMedium, fontSizeScale),
-        labelSmall: _scaleTextStyle(textTheme.labelSmall, fontSizeScale),
-      );
-    }
-
-    final effectiveOnSurface = (base.brightness == Brightness.dark &&
-            textColor != null &&
-            ThemeData.estimateBrightnessForColor(textColor) == Brightness.dark)
-        ? base.colorScheme.onSurface
-        : (textColor ?? base.colorScheme.onSurface);
-
-    if (textColor != null && effectiveOnSurface == textColor) {
-      textTheme = textTheme.apply(
-        bodyColor: textColor,
-        displayColor: textColor,
-      );
-    }
+    final familyTheme = _fontTheme(
+      base.typography.englishLike.merge(base.textTheme),
+      fontFamily,
+    );
+    final textTheme = familyTheme
+        .copyWith(
+          bodyLarge: familyTheme.bodyLarge?.copyWith(height: 1.56),
+          bodyMedium: familyTheme.bodyMedium?.copyWith(height: 1.5),
+        )
+        .apply(fontSizeFactor: fontSizeScale);
+    final effectiveOnSurface = base.colorScheme.onSurface;
 
     return base.copyWith(
       textTheme: textTheme,
+      primaryTextTheme: _fontTheme(
+        base.typography.englishLike.merge(base.primaryTextTheme),
+        fontFamily,
+      ).apply(fontSizeFactor: fontSizeScale),
       appBarTheme: base.appBarTheme.copyWith(
         backgroundColor: surface,
         foregroundColor: effectiveOnSurface,
@@ -161,24 +121,34 @@ class AppTheme {
         backgroundColor: base.colorScheme.surface,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.sheet)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadii.sheet),
+          ),
         ),
       ),
       dialogTheme: base.dialogTheme.copyWith(
         backgroundColor: base.colorScheme.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.xl)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.xl),
+        ),
       ),
       cardTheme: base.cardTheme.copyWith(
+        elevation: 0,
         color: base.colorScheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.lg)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+        ),
       ),
       floatingActionButtonTheme: base.floatingActionButtonTheme.copyWith(
         elevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.lg)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.lg),
+        ),
       ),
       tabBarTheme: base.tabBarTheme.copyWith(
+        splashBorderRadius: AppRadii.fullRadius,
         labelColor: base.colorScheme.primary,
         unselectedLabelColor: base.colorScheme.onSurfaceVariant,
         indicatorColor: base.colorScheme.primary,
@@ -194,7 +164,9 @@ class AppTheme {
           color: base.colorScheme.onInverseSurface,
         ),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.md)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.md),
+        ),
       ),
       listTileTheme: base.listTileTheme.copyWith(
         iconColor: effectiveOnSurface.withValues(alpha: 0.9),
@@ -235,17 +207,17 @@ class AppTheme {
 
     if (brightness == Brightness.light) {
       return seed.copyWith(
-        surface: const Color(0xFFFBF9F5),
+        surface: const Color(0xFFF7F6F2),
         surfaceContainerLowest: const Color(0xFFFFFFFF),
         surfaceContainerLow: const Color(0xFFF5F2EB),
         surfaceContainer: const Color(0xFFEFECE5),
         surfaceContainerHigh: const Color(0xFFE9E6DF),
         surfaceContainerHighest: const Color(0xFFE3DFD8),
-        onSurface: const Color(0xFF1D1C1A),
+        onSurface: const Color(0xFF202A28),
         onSurfaceVariant: const Color(0xFF524C46),
         outline: const Color(0xFF857F78),
         outlineVariant: const Color(0xFFD8D2C9),
-        primary: const Color(0xFF2D6A6A),
+        primary: pineTealSeed,
         onPrimary: const Color(0xFFFFFFFF),
         primaryContainer: const Color(0xFFD5E8E4),
         onPrimaryContainer: const Color(0xFF04201F),
@@ -264,7 +236,7 @@ class AppTheme {
         onSurfaceVariant: const Color(0xFFA8A39C),
         outline: const Color(0xFF857F78),
         outlineVariant: const Color(0xFF484540),
-        primary: const Color(0xFF94D3CD),
+        primary: const Color(0xFF95D4CE),
         onPrimary: const Color(0xFF003737),
         primaryContainer: const Color(0xFF164E4E),
         onPrimaryContainer: const Color(0xFFB0EFE9),
@@ -274,8 +246,51 @@ class AppTheme {
     }
   }
 
-  static TextStyle? _scaleTextStyle(TextStyle? style, double scale) {
-    if (style == null) return null;
-    return style.copyWith(fontSize: (style.fontSize ?? 14) * scale);
+  static TextTheme _fontTheme(TextTheme textTheme, String family) {
+    if (family.isEmpty || family == 'Roboto') {
+      return textTheme.apply(fontFamily: 'Roboto');
+    }
+    try {
+      return GoogleFonts.getTextTheme(family, textTheme);
+    } catch (_) {
+      return textTheme.apply(fontFamily: family);
+    }
+  }
+
+  /// Resolve display safety without rewriting any stored user selection.
+  static ColorScheme _resolveAppearance(
+    ColorScheme scheme,
+    Color? canvas,
+    Color? text,
+  ) {
+    if (canvas != null &&
+        canvas.a == 1 &&
+        ThemeData.estimateBrightnessForColor(canvas) == scheme.brightness &&
+        _contrast(canvas, scheme.onSurface) >= 4.5 &&
+        _contrast(canvas, scheme.onSurfaceVariant) >= 4.5) {
+      scheme = scheme.copyWith(surface: canvas);
+    }
+    final surfaces = [
+      scheme.surface,
+      scheme.surfaceContainerLowest,
+      scheme.surfaceContainerLow,
+      scheme.surfaceContainer,
+      scheme.surfaceContainerHigh,
+      scheme.surfaceContainerHighest,
+    ];
+    if (text != null &&
+        text.a == 1 &&
+        surfaces.every((surface) => _contrast(surface, text) >= 4.5)) {
+      scheme = scheme.copyWith(onSurface: text);
+    }
+    return scheme;
+  }
+
+  static double _contrast(Color a, Color b) {
+    final first = a.computeLuminance();
+    final second = b.computeLuminance();
+    return first > second
+        ? (first + 0.05) / (second + 0.05)
+        : (second + 0.05) / (first + 0.05);
   }
 }

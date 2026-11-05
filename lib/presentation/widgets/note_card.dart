@@ -43,9 +43,7 @@ class NoteCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final cardColor = note.isPinned ? colors.surfaceContainerLow : colors.surfaceContainer;
     final QuietJournalTokens tokens = theme.extension<QuietJournalTokens>() ??
-        (theme.brightness == Brightness.dark
-            ? const QuietJournalTokens.dark()
-            : const QuietJournalTokens.light());
+        QuietJournalTokens.fromScheme(colors);
     final borderColor = note.isPinned
         ? colors.primary.withValues(alpha: 0.5)
         : tokens.cardBorderColor;

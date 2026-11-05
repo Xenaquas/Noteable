@@ -53,9 +53,15 @@ abstract final class AppRadii {
   static const BorderRadius mdRadius = BorderRadius.all(Radius.circular(md));
   static const BorderRadius lgRadius = BorderRadius.all(Radius.circular(lg));
   static const BorderRadius xlRadius = BorderRadius.all(Radius.circular(xl));
-  static const BorderRadius dialogRadius = BorderRadius.all(Radius.circular(xl));
-  static const BorderRadius sheetTopRadius = BorderRadius.vertical(top: Radius.circular(sheet));
-  static const BorderRadius fullRadius = BorderRadius.all(Radius.circular(full));
+  static const BorderRadius dialogRadius = BorderRadius.all(
+    Radius.circular(xl),
+  );
+  static const BorderRadius sheetTopRadius = BorderRadius.vertical(
+    top: Radius.circular(sheet),
+  );
+  static const BorderRadius fullRadius = BorderRadius.all(
+    Radius.circular(full),
+  );
 }
 
 /// Purposeful motion and transition timing tokens.
@@ -119,32 +125,29 @@ class QuietJournalTokens extends ThemeExtension<QuietJournalTokens> {
 
   /// Ambient diffused card shadow.
   List<BoxShadow> get cardShadow => [
-        BoxShadow(
-          color: ambientShadowColor,
-          blurRadius: 10,
-          offset: const Offset(0, 4),
-        ),
-      ];
+    BoxShadow(
+      color: ambientShadowColor,
+      blurRadius: 10,
+      offset: const Offset(0, 4),
+    ),
+  ];
 
-  /// Factory for light theme values.
-  const QuietJournalTokens.light({
-    this.warmPaperSurface = const Color(0xFFFBF9F5),
-    this.cardBorderColor = const Color(0x59D8D2C9),
-    this.ambientShadowColor = const Color(0x0D1D1C1A),
-    this.cardRadiusList = AppRadii.lg,
-    this.cardRadiusGrid = AppRadii.xl,
-    this.bottomSheetRadius = AppRadii.sheet,
-  });
-
-  /// Factory for dark theme values.
-  const QuietJournalTokens.dark({
-    this.warmPaperSurface = const Color(0xFF191C1B),
-    this.cardBorderColor = const Color(0x66484540),
-    this.ambientShadowColor = Colors.transparent,
-    this.cardRadiusList = AppRadii.lg,
-    this.cardRadiusGrid = AppRadii.xl,
-    this.bottomSheetRadius = AppRadii.sheet,
-  });
+  /// Derive decorative depth from the resolved palette, including user colors.
+  factory QuietJournalTokens.fromScheme(ColorScheme scheme) {
+    final dark = scheme.brightness == Brightness.dark;
+    return QuietJournalTokens(
+      warmPaperSurface: scheme.surface,
+      cardBorderColor: scheme.outlineVariant.withValues(
+        alpha: dark ? 0.4 : 0.35,
+      ),
+      ambientShadowColor: dark
+          ? Colors.transparent
+          : scheme.onSurface.withValues(alpha: 0.05),
+      cardRadiusList: AppRadii.lg,
+      cardRadiusGrid: AppRadii.xl,
+      bottomSheetRadius: AppRadii.sheet,
+    );
+  }
 
   @override
   QuietJournalTokens copyWith({
@@ -169,12 +172,21 @@ class QuietJournalTokens extends ThemeExtension<QuietJournalTokens> {
   QuietJournalTokens lerp(ThemeExtension<QuietJournalTokens>? other, double t) {
     if (other is! QuietJournalTokens) return this;
     return QuietJournalTokens(
-      warmPaperSurface: Color.lerp(warmPaperSurface, other.warmPaperSurface, t) ?? warmPaperSurface,
-      cardBorderColor: Color.lerp(cardBorderColor, other.cardBorderColor, t) ?? cardBorderColor,
-      ambientShadowColor: Color.lerp(ambientShadowColor, other.ambientShadowColor, t) ?? ambientShadowColor,
-      cardRadiusList: cardRadiusList + (other.cardRadiusList - cardRadiusList) * t,
-      cardRadiusGrid: cardRadiusGrid + (other.cardRadiusGrid - cardRadiusGrid) * t,
-      bottomSheetRadius: bottomSheetRadius + (other.bottomSheetRadius - bottomSheetRadius) * t,
+      warmPaperSurface:
+          Color.lerp(warmPaperSurface, other.warmPaperSurface, t) ??
+          warmPaperSurface,
+      cardBorderColor:
+          Color.lerp(cardBorderColor, other.cardBorderColor, t) ??
+          cardBorderColor,
+      ambientShadowColor:
+          Color.lerp(ambientShadowColor, other.ambientShadowColor, t) ??
+          ambientShadowColor,
+      cardRadiusList:
+          cardRadiusList + (other.cardRadiusList - cardRadiusList) * t,
+      cardRadiusGrid:
+          cardRadiusGrid + (other.cardRadiusGrid - cardRadiusGrid) * t,
+      bottomSheetRadius:
+          bottomSheetRadius + (other.bottomSheetRadius - bottomSheetRadius) * t,
     );
   }
 }

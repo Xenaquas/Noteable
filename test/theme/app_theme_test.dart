@@ -10,18 +10,18 @@ void main() {
       final theme = AppTheme.light();
 
       // Surface tokens
-      expect(theme.colorScheme.surface, const Color(0xFFFBF9F5));
+      expect(theme.colorScheme.surface, const Color(0xFFF7F6F2));
       expect(theme.colorScheme.surfaceContainerLow, const Color(0xFFF5F2EB));
       expect(theme.colorScheme.surfaceContainer, const Color(0xFFEFECE5));
       expect(theme.colorScheme.surfaceContainerHigh, const Color(0xFFE9E6DF));
       expect(theme.colorScheme.surfaceContainerHighest, const Color(0xFFE3DFD8));
 
       // Text tokens
-      expect(theme.colorScheme.onSurface, const Color(0xFF1D1C1A));
+      expect(theme.colorScheme.onSurface, const Color(0xFF202A28));
       expect(theme.colorScheme.onSurfaceVariant, const Color(0xFF524C46));
 
       // Brand accent tokens
-      expect(theme.colorScheme.primary, const Color(0xFF2D6A6A));
+      expect(theme.colorScheme.primary, const Color(0xFF276863));
       expect(theme.colorScheme.onPrimary, const Color(0xFFFFFFFF));
       expect(theme.colorScheme.primaryContainer, const Color(0xFFD5E8E4));
       expect(theme.colorScheme.onPrimaryContainer, const Color(0xFF04201F));
@@ -48,7 +48,7 @@ void main() {
       // QuietJournalTokens extension registered
       final tokens = theme.extension<QuietJournalTokens>();
       expect(tokens, isNotNull);
-      expect(tokens!.warmPaperSurface, const Color(0xFFFBF9F5));
+      expect(tokens!.warmPaperSurface, const Color(0xFFF7F6F2));
       expect(tokens.cardRadiusList, AppRadii.lg);
       expect(tokens.cardRadiusGrid, AppRadii.xl);
       expect(tokens.bottomSheetRadius, AppRadii.sheet);
@@ -69,7 +69,7 @@ void main() {
       expect(theme.colorScheme.onSurfaceVariant, const Color(0xFFA8A39C));
 
       // Brand accent tokens
-      expect(theme.colorScheme.primary, const Color(0xFF94D3CD));
+      expect(theme.colorScheme.primary, const Color(0xFF95D4CE));
       expect(theme.colorScheme.onPrimary, const Color(0xFF003737));
       expect(theme.colorScheme.primaryContainer, const Color(0xFF164E4E));
       expect(theme.colorScheme.onPrimaryContainer, const Color(0xFFB0EFE9));
@@ -113,8 +113,8 @@ void main() {
     });
 
     test('QuietJournalTokens copyWith and lerp operate correctly', () {
-      const tokensA = QuietJournalTokens.light();
-      const tokensB = QuietJournalTokens.dark();
+      final tokensA = AppTheme.light().extension<QuietJournalTokens>()!;
+      final tokensB = AppTheme.dark().extension<QuietJournalTokens>()!;
 
       final lerped = tokensA.lerp(tokensB, 0.5);
       expect(lerped.cardRadiusList, AppRadii.lg);
