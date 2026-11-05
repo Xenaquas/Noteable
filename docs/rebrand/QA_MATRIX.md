@@ -1,10 +1,10 @@
 # NoteHaven Rebrand: Quality Assurance & Acceptance Matrix
 
-**Document Version:** 2.2.0  
-**Phase:** UI Modernization Phase 3 — Notes-First Dashboard, Content Discovery & Empty-State Polish  
+**Document Version:** 2.3.0  
+**Phase:** UI Modernization Phase 4 — Tasks, Calendar, Agenda & Event Interaction  
 **Date:** November 2026  
 **Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
-**Current Git Milestone Commit:** `69ed83e18a8041c2c3116a445cb495db838b9759` (`69ed83e`)  
+**Current Git Milestone Commit:** `1128b7245b7f25be248677c77c0fcbf4f0bf209a` (`1128b72`)  
 **Target Specification:** [SIGNATURE.md](SIGNATURE.md) ("The Quiet Journal")  
 **Project:** `A:\Android Flutter\digital_memory`  
 
@@ -19,16 +19,16 @@ Reconciled directly from the supplied Claude/Gemini forensic teardown documents 
 | **U1** | Single create control per screen; remove duplicate creation buttons | All, Notes, Tasks, Schedule | P0 | **ACCEPT** | Follows Material 3 single primary action rule; eliminates visual clutter of multiple "New task" buttons on Tasks and duplicate CTAs on Notes. Segmented pill unifies primary & secondary creation. | **Phase 2 (VERIFIED)** |
 | **U2** | Remove launch alarm snackbar; show hint on first reminder; lift toasts above FAB | All / Home | P0 | **ACCEPT** | Prevents disruptive startup warning banners regarding inexact alarms; suppressed inexact alarm notice from `synchronizationWarning`; verified `SnackBarBehavior.floating`. | **Phase 2 (VERIFIED)** |
 | **U3** | Fix tab splash squares | TabBar (All tabs) | P0 | **ACCEPT** | Eliminates boxy grey rectangular touch overlays on active tabs by setting transparent dividers, pill splash border radii, and pill `overlayColor`. | **Phase 2 (VERIFIED)** |
-| **U4** | Contrast compliance: Focus chips, past dates, text under 4.5:1 | Schedule, All | P0 | **ACCEPT** | Resolves low-contrast peach-on-cream labels; guarantees WCAG 2.1 AA/AAA compliance ($\ge 4.5:1$ for all text). | **Phase 1 (VERIFIED)** |
+| **U4** | Contrast compliance: Focus chips, past dates, text under 4.5:1 | Schedule, All | P0 | **ACCEPT** | Resolves low-contrast peach-on-cream labels; guarantees WCAG 2.1 AA/AAA compliance ($\ge 4.5:1$ for all text). | **Phase 4 (VERIFIED)** |
 | **U5** | Consistent header: floating search pill, tab hints, grid toggle only on Notes | All screens | P0 | **ACCEPT** | Unifies top header into steady `NoteHaven` title; grid toggle & sort restricted to Notes view; contextual search pills placed in pane bodies. | **Phase 2 (VERIFIED)** |
 | **U6** | Bottom padding clearance so content is never hidden behind FAB | All lists & empty states | P0 | **ACCEPT** | Adds dynamic bottom clearance `_fabClearance(context)` across all panes and schedule views, solving content occlusion behind FAB. | **Phase 2 (VERIFIED)** |
 | **U7** | Today dashboard restructure; streamline bento cards | Today (`_AllPane`), Drawer | P1 | **ACCEPT** | Notes-first reordering: Recent notes at top, priority tasks next, consolidated Quick Access cards at bottom with real file/note counts; removed oversized "Setup" badge and duplicate privacy cards. | **Phase 3 (VERIFIED)** |
 | **U8** | Create menu as labeled pills with clear chevron | Extended FAB | P1 | **MODIFY** | Segmented creation pill with 1-tap contextual creation on active tab and chevron button opening accessible vertical creation sheet. | **Phase 2 (VERIFIED)** |
-| **U9** | Schedule: collapsible calendar, single filter row, day/week modes, now line | ScheduleTab | P1 | **ACCEPT** | Reduces 6-row header chrome overload on Schedule; ensures first event is visible without scrolling on standard displays. | **Phase 5** |
+| **U9** | Schedule: collapsible calendar, single filter row, day/week modes, now line | ScheduleTab | P1 | **ACCEPT** | Relocates TableCalendar directly below header above summary info; replaces zero-count badges with single non-zero legend row; adds active Now line. | **Phase 4 (VERIFIED)** |
 | **U10** | Standardize Drawer to NavigationDrawer spec with 56dp tile rows | Drawer (`_AppDrawer`) | P1 | **MODIFY** | Standardized drawer tiles to 28dp pill geometry with 56dp tile height; connected real routes for File Manager, Reminders, About, Settings, Vault. | **Phase 2 (VERIFIED)** |
 | **U11** | Settings restructure; 16dp grouped cards; unified 24dp modal sheets | SettingsScreen | P1 | **ACCEPT** | Eliminates title wrapping at 2.0x text scale; groups settings into 16dp cards with 24dp bottom sheets and 20dp dialogs. | **Phase 5** |
-| **U12** | Task sections, counts, clean filter chips | TasksScreen | P1 | **MODIFY** | Organizes tasks into clean sections with counter chips while preserving existing completion toggle behavior and task-reminder persistence. | **Phase 5** |
-| **U13** | Terminology harmonization: use Event for calendar items; clean Focus label | Schedule, All | P1 | **MODIFY** | Standardizes "Event" for calendar items while retaining the tab label "Schedule" to avoid breaking routing and tests. | **Phase 5** |
+| **U12** | Task sections, counts, clean filter chips | TasksScreen | P1 | **MODIFY** | Organizes tasks into clean sections with counter chips (`All (N)`, `Pending (N)`, `Done (N)`, `Priority (N)`); scan hierarchy; reversible completion toggle. | **Phase 4 (VERIFIED)** |
+| **U13** | Terminology harmonization: use Event for calendar items; clean Focus label | Schedule, All | P1 | **MODIFY** | Standardizes "Event" for calendar items and "New event" on the Schedule FAB while retaining the tab label "Schedule" for structural stability. | **Phase 4 (VERIFIED)** |
 | **U14** | Empty states: calm illustration badge, starter pills, single headline | Notes, Tasks, Schedule | P1 | **ACCEPT** | Updated with Quiet Journal circular illustration badges, editorial copy, and single prominent creation CTA; compact dashboard section empty state. | **Phase 3 (VERIFIED)** |
 | **U15** | Explicit theme: Pine Teal & Warm Alabaster default with dynamic color option | Whole app | P1 | **ACCEPT** | Core Phase 1 goal! Centralizes `#F7F6F2` canvas, `#276863` pine teal, `#95D4CE` mint, `#202A28` ink with light/dark semantic schemes. | **Phase 1 (VERIFIED)** |
 | **U16** | Comprehensive motion pass with reduced-motion check | Whole app | P2 | **ACCEPT** | Enforces `AppMotion.effective(context, duration)` to collapse animations to `Duration.zero` under reduced motion. | **Phase 1 (VERIFIED)** |
@@ -64,6 +64,11 @@ Reconciled directly from the supplied Claude/Gemini forensic teardown documents 
 | **QA-CRD-01** | **Card Legibility** | NoteCard Clear Visual Hierarchy | Clean reading order: Title, 2-line body preview (in both List and Grid views), category chip, modified date, and attachment badges; strict defense-in-depth secret redaction. | **VERIFIED (Phase 3 PASS)** | Verified in `note_card.dart` and `test/notes_landing_ux_01a_test.dart` (12/12 PASS). |
 | **QA-EMP-01** | **Empty State Polish** | Calm Illustration Badge & Single Creation CTA | Quiet Journal empty state with circular illustration badges and warm editorial copy; compact dashboard section empty state (`_RecentNotesDashboardEmpty`); single prominent creation CTA. | **VERIFIED (Phase 3 PASS)** | Verified in `home_screen.dart` and `test/notehaven_empty_states_ux_04c_test.dart` (16/16 PASS). |
 | **QA-MOT-02** | **Motion & Tactile** | Quiet Journal Ripple & Reduced Motion Shimmer | NoteCard tactile ink ripple (`splashColor` / `highlightColor` with primary alpha 0.1/0.05); skeleton shimmers respect `MediaQuery.disableAnimationsOf(context)`; smooth fade-through `OpenContainer`. | **VERIFIED (Phase 3 PASS)** | Verified in `note_card.dart`, `app_tokens.dart`, and `app_theme_test.dart`. |
+| **QA-TSK-01** | **Task Scan Hierarchy** | Title, Due Date, High Priority, Subtasks, Linked Note | Checkbox (26dp round), title, priority badge (`High`), due date with overdue warning, subtasks progress (`X/Y`), and linked note pill. | **VERIFIED (Phase 4 PASS)** | Verified in `home_screen.dart` (`_TaskRow`), `tasks_screen.dart`, and `test/phase4_task_editor_test.dart`. |
+| **QA-TSK-02** | **Task Filtering & Undo** | Live Counts & Reversible Completion Toggle | Consolidated horizontal filter chip row (`All`, `Pending`, `Done`, `Priority`) with live counts; distinct empty states; floating SnackBar with reversible Undo action. | **VERIFIED (Phase 4 PASS)** | Verified in `home_screen.dart` (`_TasksPaneState`), `tasks_screen.dart`, and `test/phase4_task_integrity_test.dart`. |
+| **QA-SCH-01** | **Schedule Hierarchy** | Calendar Above Secondary Chrome | `TableCalendar` positioned directly below header; first event/hour visible above fold without scrolling; consolidated non-zero legend chips. | **VERIFIED (Phase 4 PASS)** | Verified in `schedule_tab.dart` and `test/phase5_schedule_test.dart`. |
+| **QA-SCH-02** | **Schedule Now Line** | Temporal Awareness Indicator | Dynamic "Now line" indicator bar in Day view during active hours (6 AM to 10 PM) on current day. | **VERIFIED (Phase 4 PASS)** | Verified in `schedule_tab.dart` (`_ScheduleDayView`). |
+| **QA-EVT-01** | **Terminology Harmonization** | "Event" Standardization | Standardized "Event" for calendar items (`_AgendaItemType.schedule`) and "New event" on the Schedule FAB; tab label preserved as "Schedule". | **VERIFIED (Phase 4 PASS)** | Verified in `schedule_tab.dart` and `home_screen.dart`. |
 
 ---
 

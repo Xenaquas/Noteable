@@ -220,221 +220,273 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     }
 
     return CustomScrollView(
-      slivers: [SliverToBoxAdapter(child:Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 12,
-            runSpacing: 8,
+      slivers: [
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Schedule',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Schedule',
+                          style:
+                              Theme.of(context).textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
                         ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          tooltip: 'Create event',
+                          icon: const Icon(Icons.add_circle_outline, size: 20),
+                          onPressed: () => _showQuickAddSheet(DateTime(
+                            _selectedDay.year,
+                            _selectedDay.month,
+                            _selectedDay.day,
+                            DateTime.now().hour,
+                          )),
+                        ),
+                      ],
+                    ),
+                    SegmentedButton<_ScheduleViewMode>(
+                      segments: const [
+                        ButtonSegment(
+                          value: _ScheduleViewMode.today,
+                          label: Text('Today'),
+                          icon: Icon(Icons.today_outlined),
+                        ),
+                        ButtonSegment(
+                          value: _ScheduleViewMode.week,
+                          label: Text('Week'),
+                          icon: Icon(Icons.calendar_view_week_outlined),
+                        ),
+                      ],
+                      selected: {_viewMode},
+                      onSelectionChanged: (value) {
+                        setState(() {
+                          _viewMode = value.first;
+                          if (_viewMode == _ScheduleViewMode.today) {
+                            final now = DateTime.now();
+                            _selectedDay = _dayKey(now);
+                            _focusedDay = _selectedDay;
+                          }
+                        });
+                        _loadWeek(_focusedDay);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+                child: TableCalendar(
+                  focusedDay: _focusedDay,
+                  firstDay: DateTime.utc(2020),
+                  lastDay: DateTime.utc(2030),
+                  calendarFormat: CalendarFormat.week,
+                  daysOfWeekHeight:
+                      max(24, MediaQuery.textScalerOf(context).scale(14) + 8),
+                  availableGestures: _viewMode == _ScheduleViewMode.week
+                      ? AvailableGestures.horizontalSwipe
+                      : AvailableGestures.none,
+                  headerStyle: const HeaderStyle(
+                    formatButtonVisible: false,
+                    titleCentered: true,
+                    leftChevronVisible: false,
+                    rightChevronVisible: false,
                   ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: 'Create event',
-                    icon: const Icon(Icons.add_circle_outline, size: 20),
-                    onPressed: () => _showQuickAddSheet(DateTime(
-                      _selectedDay.year,
-                      _selectedDay.month,
-                      _selectedDay.day,
-                      DateTime.now().hour,
-                    )),
+                  daysOfWeekStyle: DaysOfWeekStyle(
+                    weekdayStyle: TextStyle(
+                      color: colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    weekendStyle: TextStyle(
+                      color: colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ],
-              ),
-              SegmentedButton<_ScheduleViewMode>(
-                segments: const [
-                  ButtonSegment(
-                    value: _ScheduleViewMode.today,
-                    label: Text('Today'),
-                    icon: Icon(Icons.today_outlined),
+                  selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
+                  eventLoader: calendarEvents,
+                  calendarBuilders: CalendarBuilders(
+                    markerBuilder: (context, day, events) {
+                      if (events.isEmpty) return const SizedBox.shrink();
+                      final markers = <Color>[];
+                      for (final e in events) {
+                        if (e is Schedule) {
+                          markers.add(colors.primary);
+                        } else if (e is Task) {
+                          markers.add(
+                            e.priority == kPriorityHigh
+                                ? colors.error
+                                : colors.secondary,
+                          );
+                        } else if (e is _NoteReminder) {
+                          markers.add(colors.tertiary);
+                        }
+                      }
+                      final unique = <Color>[];
+                      for (final c in markers) {
+                        if (unique.contains(c)) continue;
+                        unique.add(c);
+                      }
+                      return Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final c in unique.take(3))
+                              Container(
+                                margin:
+                                    const EdgeInsets.symmetric(horizontal: 1.5),
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                    color: c, shape: BoxShape.circle),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
-                  ButtonSegment(
-                    value: _ScheduleViewMode.week,
-                    label: Text('Week'),
-                    icon: Icon(Icons.calendar_view_week_outlined),
+                  enabledDayPredicate: _viewMode == _ScheduleViewMode.week
+                      ? null
+                      : (day) => isSameDay(day, _selectedDay),
+                  onDaySelected: (selectedDay, focusedDay) {
+                    if (_viewMode != _ScheduleViewMode.week) return;
+                    setState(() {
+                      _selectedDay = _dayKey(selectedDay);
+                      _focusedDay = focusedDay;
+                    });
+                  },
+                  onPageChanged: (focusedDay) {
+                    if (_viewMode != _ScheduleViewMode.week) return;
+                    _focusedDay = focusedDay;
+                    _loadWeek(focusedDay);
+                  },
+                  calendarStyle: CalendarStyle(
+                    outsideDaysVisible: false,
+                    todayDecoration: BoxDecoration(
+                      color: colors.primary.withValues(alpha: 0.15),
+                      shape: BoxShape.circle,
+                    ),
+                    selectedDecoration: BoxDecoration(
+                      color: colors.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    selectedTextStyle: TextStyle(
+                      color: colors.onPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    todayTextStyle: TextStyle(
+                      color: colors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    defaultTextStyle: TextStyle(
+                      color: colors.onSurface,
+                    ),
+                    weekendTextStyle: TextStyle(
+                      color: colors.onSurface,
+                    ),
+                    markerSize: 5,
+                    markerDecoration: BoxDecoration(
+                      color: colors.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    markersMaxCount: 3,
+                    markerMargin: const EdgeInsets.symmetric(horizontal: 1.5),
                   ),
-                ],
-                selected: {_viewMode},
-                onSelectionChanged: (value) {
-                  setState(() {
-                    _viewMode = value.first;
-                    if (_viewMode == _ScheduleViewMode.today) {
-                      final now = DateTime.now();
-                      _selectedDay = _dayKey(now);
-                      _focusedDay = _selectedDay;
-                    }
-                  });
-                  _loadWeek(_focusedDay);
-                },
+                ),
               ),
-            ],
-          ),
-        ),
-        _SummaryStrip(
-          date: _selectedDay,
-          schedules: daySchedules,
-          tasks: dayTasks,
-          notes: dayNotes,
-          focusCount: timelineItems
-              .where((i) => i.type == _AgendaItemType.focus)
-              .length,
-          nextLabel: _nextUpcomingLabel(
-            context,
-            daySchedules,
-            dayTasks,
-            dayNotes,
-            timelineItems,
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _LegendChip(
-                label: 'Schedules',
-                color: colors.primary,
-                selected: _showSchedules,
-                onSelected: (v) => setState(() => _showSchedules = v),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                child: Row(
+                  children: [
+                    _LegendChip(
+                      label: daySchedules.isEmpty
+                          ? 'Events'
+                          : 'Events (${daySchedules.length})',
+                      color: colors.primary,
+                      selected: _showSchedules,
+                      onSelected: (v) => setState(() => _showSchedules = v),
+                    ),
+                    const SizedBox(width: 8),
+                    _LegendChip(
+                      label:
+                          dayTasks.isEmpty ? 'Tasks' : 'Tasks (${dayTasks.length})',
+                      color: colors.secondary,
+                      selected: _showTasks,
+                      onSelected: (v) => setState(() => _showTasks = v),
+                    ),
+                    const SizedBox(width: 8),
+                    _LegendChip(
+                      label: dayNotes.isEmpty
+                          ? 'Reminders'
+                          : 'Reminders (${dayNotes.length})',
+                      color: colors.tertiary,
+                      selected: _showNotes,
+                      onSelected: (v) => setState(() => _showNotes = v),
+                    ),
+                    const SizedBox(width: 8),
+                    _LegendChip(
+                      label: focusTasks.isEmpty
+                          ? 'Focus'
+                          : 'Focus (${focusTasks.length})',
+                      color: colors.primaryContainer,
+                      selected: _showFocus,
+                      onSelected: (v) => setState(() => _showFocus = v),
+                      filled: true,
+                    ),
+                    const SizedBox(width: 8),
+                    FilterChip(
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: AppRadii.smRadius,
+                      ),
+                      label: const Text('Hide completed'),
+                      selected: _hideCompletedTasks,
+                      onSelected: (v) =>
+                          setState(() => _hideCompletedTasks = v),
+                    ),
+                  ],
+                ),
               ),
-              _LegendChip(
-                label: 'Tasks',
-                color: colors.secondary,
-                selected: _showTasks,
-                onSelected: (v) => setState(() => _showTasks = v),
-              ),
-              _LegendChip(
-                label: 'Notes',
-                color: colors.tertiary,
-                selected: _showNotes,
-                onSelected: (v) => setState(() => _showNotes = v),
-              ),
-              _LegendChip(
-                label: 'Focus',
-                color: colors.primaryContainer,
-                selected: _showFocus,
-                onSelected: (v) => setState(() => _showFocus = v),
-                filled: true,
-              ),
-              FilterChip(
-                label: const Text('Hide completed'),
-                selected: _hideCompletedTasks,
-                onSelected: (v) =>
-                    setState(() => _hideCompletedTasks = v),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: TableCalendar(
-            focusedDay: _focusedDay,
-            firstDay: DateTime.utc(2020),
-            lastDay: DateTime.utc(2030),
-            calendarFormat: CalendarFormat.week,
-            daysOfWeekHeight: max(24, MediaQuery.textScalerOf(context).scale(14) + 8),
-            availableGestures: _viewMode == _ScheduleViewMode.week
-                ? AvailableGestures.horizontalSwipe
-                : AvailableGestures.none,
-            headerStyle: const HeaderStyle(
-              formatButtonVisible: false,
-              titleCentered: true,
-              leftChevronVisible: false,
-              rightChevronVisible: false,
-            ),
-            daysOfWeekStyle: DaysOfWeekStyle(
-              weekdayStyle: TextStyle(color: colors.onSurfaceVariant),
-              weekendStyle: TextStyle(color: colors.onSurfaceVariant),
-            ),
-            selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-            eventLoader: calendarEvents,
-            calendarBuilders: CalendarBuilders(
-              markerBuilder: (context, day, events) {
-                if (events.isEmpty) return const SizedBox.shrink();
-                final markers = <Color>[];
-                for (final e in events) {
-                  if (e is Schedule) {
-                    markers.add(colors.primary);
-                  } else if (e is Task) {
-                    markers.add(
-                      e.priority == kPriorityHigh
-                          ? colors.error
-                          : colors.secondary,
-                    );
-                  } else if (e is _NoteReminder) {
-                    markers.add(colors.tertiary);
-                  }
-                }
-                final unique = <Color>[];
-                for (final c in markers) {
-                  if (unique.contains(c)) continue;
-                  unique.add(c);
-                }
-                return Align(
-                  alignment: Alignment.bottomCenter,
+              if (_nextUpcomingLabel(
+                      context, daySchedules, dayTasks, dayNotes, timelineItems) !=
+                  'No upcoming items')
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      for (final c in unique.take(3))
-                        Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                          width: 6,
-                          height: 6,
-                          decoration:
-                              BoxDecoration(color: c, shape: BoxShape.circle),
+                      Icon(Icons.upcoming_outlined,
+                          size: 14, color: colors.primary),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _nextUpcomingLabel(context, daySchedules, dayTasks,
+                              dayNotes, timelineItems),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                         ),
+                      ),
                     ],
                   ),
-                );
-              },
-            ),
-            enabledDayPredicate: _viewMode == _ScheduleViewMode.week
-                ? null
-                : (day) => isSameDay(day, _selectedDay),
-            onDaySelected: (selectedDay, focusedDay) {
-              if (_viewMode != _ScheduleViewMode.week) return;
-              setState(() {
-                _selectedDay = _dayKey(selectedDay);
-                _focusedDay = focusedDay;
-              });
-            },
-            onPageChanged: (focusedDay) {
-              if (_viewMode != _ScheduleViewMode.week) return;
-              _focusedDay = focusedDay;
-              _loadWeek(focusedDay);
-            },
-            calendarStyle: CalendarStyle(
-              outsideDaysVisible: false,
-              todayDecoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
-              ),
-              selectedDecoration: BoxDecoration(
-                color: colors.primary,
-                shape: BoxShape.circle,
-              ),
-              selectedTextStyle: TextStyle(color: colors.onPrimary),
-              markerSize: 5,
-              markerDecoration: BoxDecoration(
-                color: colors.primary,
-                shape: BoxShape.circle,
-              ),
-              markersMaxCount: 3,
-              markerMargin: const EdgeInsets.symmetric(horizontal: 1.5),
-            ),
+                ),
+            ],
           ),
         ),
-      ])),
         SliverFillRemaining(
           hasScrollBody: true,
           child: PageTransitionSwitcher(
@@ -1268,6 +1320,13 @@ class _ScheduleDayView extends StatelessWidget {
           .fadeIn(duration: 180.ms, curve: Curves.easeOut);
     }
 
+    final isToday = isSameDay(selectedDay, DateTime.now());
+    final now = DateTime.now();
+    final showNowLine = isToday && now.hour >= startHour && now.hour <= endHour;
+    final nowTop = showNowLine
+        ? (((now.hour - startHour) * 60.0 + now.minute) / 60.0) * _hourHeight
+        : 0.0;
+
     return Column(
       children: [
         if (allDay.isNotEmpty)
@@ -1366,6 +1425,31 @@ class _ScheduleDayView extends StatelessWidget {
                                         ? null
                                         : (dy) => onResize(item.schedule!, dy),
                                   ),
+                                if (showNowLine)
+                                  Positioned(
+                                    top: nowTop - 4,
+                                    left: 0,
+                                    right: 0,
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 8,
+                                          height: 8,
+                                          decoration: BoxDecoration(
+                                            color: colors.error,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: Container(
+                                            height: 2,
+                                            color: colors.error
+                                                .withValues(alpha: 0.85),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                               ],
                             ),
                           );
@@ -1425,142 +1509,6 @@ class _ScheduleDayView extends StatelessWidget {
   }
 }
 
-class _SummaryStrip extends StatelessWidget {
-  const _SummaryStrip({
-    required this.date,
-    required this.schedules,
-    required this.tasks,
-    required this.notes,
-    required this.focusCount,
-    required this.nextLabel,
-  });
-
-  final DateTime date;
-  final List<Schedule> schedules;
-  final List<Task> tasks;
-  final List<_NoteReminder> notes;
-  final int focusCount;
-  final String nextLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final dateLabel = MaterialLocalizations.of(context).formatMediumDate(date);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.4)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              dateLabel,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                _CountChip(
-                  label: 'Schedules',
-                  count: schedules.length,
-                  color: colors.primary,
-                ),
-                _CountChip(
-                  label: 'Tasks',
-                  count: tasks.length,
-                  color: colors.secondary,
-                ),
-                _CountChip(
-                  label: 'Notes',
-                  count: notes.length,
-                  color: colors.tertiary,
-                ),
-                _CountChip(
-                  label: 'Focus',
-                  count: focusCount,
-                  color: colors.primaryContainer,
-                  filled: true,
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Icon(Icons.upcoming_outlined,
-                    size: 16, color: colors.onSurfaceVariant),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    nextLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CountChip extends StatelessWidget {
-  const _CountChip({
-    required this.label,
-    required this.count,
-    required this.color,
-    this.filled = false,
-  });
-
-  final String label;
-  final int count;
-  final Color color;
-  final bool filled;
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = filled ? color.withValues(alpha: 0.2) : color.withValues(alpha: 0.12);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 6),
-          Flexible(child:Text(
-            '$label $count',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                ),
-          )),
-        ],
-      ),
-    );
-  }
-}
-
 class _LegendChip extends StatelessWidget {
   const _LegendChip({
     required this.label,
@@ -1579,12 +1527,13 @@ class _LegendChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FilterChip(
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
       selected: selected,
       label: Text(label),
       onSelected: onSelected,
       avatar: Container(
-        width: 10,
-        height: 10,
+        width: 8,
+        height: 8,
         decoration: BoxDecoration(
           color: filled ? color : color.withValues(alpha: 0.9),
           shape: BoxShape.circle,
@@ -1829,7 +1778,7 @@ class _TimelineBlock extends StatelessWidget {
       case _AgendaItemType.focus:
         return 'Focus';
       case _AgendaItemType.schedule:
-        return 'Schedule';
+        return 'Event';
     }
   }
 

@@ -309,4 +309,52 @@ Typography is anchored on native Android **Roboto** with dynamic fallback to Goo
 
 ---
 
+## 10. UI Modernization Phase 4: Tasks, Calendar, Agenda & Event Interaction
+
+### 10.1 Tasks Scan Hierarchy & Interaction Flow (U12)
+- **Primary Creation Action & Clutter Removal (U1, U12):**
+  - Eliminated the three-way New Task CTA duplication (banner CTA, inline header button, and floating action button).
+  - Primary creation is unified under the persistent segmented FAB (`'New task'` contextual action), keeping the list clean and focused.
+- **Filter Row & Live Counts Consolidation:**
+  - Consolidated the overlapping `Done` filter and `Show completed` switch row into a single horizontal, scrollable filter chip row.
+  - Filter chips provide real-time counts: `All (N)`, `Pending (N)`, `Done (N)`, `Priority (N)`.
+  - Non-wrapping horizontal scroll ensures zero layout clipping on narrow mobile viewports (down to 320dp).
+- **Task Row Scan Hierarchy:**
+  - **Checkbox:** 26dp tactile circular checkbox with smooth check animation and distinct completion styling.
+  - **Title:** High-contrast `titleMedium` / `bodyMedium` ink; strikethrough with muted opacity when completed.
+  - **Priority Badge:** High-priority badge (`'High'`) rendered in soft `errorContainer` / warning tone when task priority is elevated.
+  - **Due Date & Overdue Warning:** Formatted date stamp; dynamically highlighted in `colors.error` when past due, with urgent flag icon.
+  - **Subtasks Progress:** Discrete progress badge (`X/Y` completed) shown only when subtasks exist.
+  - **Linked Note Indicator:** Discrete note pill (`Icons.description_outlined`, `'Note'`) displayed when the task is associated with a note.
+- **Reversible Task Completion (Undo SnackBar):**
+  - Toggling a task immediately completes/re-activates it and surfaces a floating `SnackBar` with an `'Undo'` action.
+  - Tapping `'Undo'` calls `tasksVm.toggleComplete(task)` to revert the task state immediately and idempotently.
+- **Distinct Empty State Hierarchy (U14):**
+  - **True Empty (`_EmptyTasks`):** Shown when the user has zero tasks in the system. Features Quiet Journal circular checklist badge, warm headline (*"No tasks yet"*), editorial guidance, and a prominent `'Create your first task'` CTA.
+  - **Filtered Empty (`_FilteredEmptyTasks`):** Shown when a filter returns zero matches (e.g. all pending tasks completed, or no priority tasks). Displays an encouraging status (*"All caught up!"*, *"No completed tasks"*, etc.) with a helpful `'View all tasks'` button. Strictly omits "Create your first task" to prevent misleading user expectations.
+
+### 10.2 Streamlined Schedule Layout & Calendar Header (U9, U13)
+- **Inverted Header & Calendar Hierarchy (U9):**
+  - Relocated `TableCalendar` directly below the Schedule tab title and view mode toggle, ABOVE all secondary summary metrics and filter controls.
+  - First agenda item / timeline hour is immediately visible above the fold on standard mobile displays (360dp–400dp height) without requiring scrolling.
+- **Consolidated Legend & Filter Chips:**
+  - Removed repeated zero-count badges (`_CountChip`) and redundant summary text (`_SummaryStrip`).
+  - Implemented a unified horizontal `_LegendChip` strip showing live counts only when non-zero (`Events (N)`, `Tasks (N)`, `Reminders (N)`, `Focus (N)`), plus a toggle chip for `'Hide completed'`.
+- **Terminology Harmonization (U13):**
+  - Standardized "Event" as the user-facing term for calendar schedule items (`_AgendaItemType.schedule`).
+  - Schedule tab FAB displays `'New event'` consistently across the application shell.
+  - Preserved the tab label `'Schedule'` for structural routing stability.
+- **Contrast & Legibility Compliance (U4):**
+  - Guaranteed $\ge 4.5:1$ contrast for past dates, inactive calendar days, and legend labels in both light and dark themes.
+  - Color-coded agenda chips:
+    - Events: `colors.primary`
+    - Tasks: `colors.secondary`
+    - Notes / Reminders: `colors.tertiary`
+    - Focus Blocks: `colors.primaryContainer`
+- **Dynamic "Now Line" Time Indicator:**
+  - Added an active "Now line" (horizontal colored indicator bar with glowing dot) in `_ScheduleDayView` when viewing today during active daily hours (6 AM to 10 PM).
+  - Automatically calculates vertical offset based on the current hour and minute for instant temporal orientation.
+
+---
+
 *End of NoteHaven Design Signature.*

@@ -22,7 +22,6 @@ class TasksScreen extends ConsumerStatefulWidget {
 class _TasksScreenState extends ConsumerState<TasksScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   final Set<int> _expandedTaskIds = {};
-  bool _showCompleted = false;
 
   @override
   void initState() {
@@ -39,10 +38,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   @override
   Widget build(BuildContext context) {
     final vm = ref.watch(tasksVmProvider);
-    final showCompleted = _showCompleted || vm.filter == TaskFilter.done;
-    final visibleTasks = showCompleted
-        ? vm.tasks
-        : vm.tasks.where((t) => !t.isCompleted).toList();
+    final visibleTasks = vm.tasks;
     final groups = _buildGroups(visibleTasks, Theme.of(context).colorScheme);
     final allCount = vm.allTasks.length;
     final pendingCount = vm.allTasks.where((t) => !t.isCompleted).length;
@@ -148,23 +144,6 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Text(
-                        'Show completed',
-                        style: Theme.of(context).textTheme.labelMedium,
-                      ),
-                      const SizedBox(width: 6),
-                      Switch.adaptive(
-                        value: showCompleted,
-                        onChanged: (value) =>
-                            setState(() => _showCompleted = value),
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
@@ -195,9 +174,29 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                                             _toggleExpanded(task.id),
                                         onToggle: () async {
                                           HapticFeedback.lightImpact();
+                                          final wasCompleted = task.isCompleted;
                                           await ref
                                               .read(tasksVmProvider)
                                               .toggleComplete(task);
+                                          if (!context.mounted) return;
+                                          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text(wasCompleted
+                                                  ? 'Task marked pending'
+                                                  : 'Task completed'),
+                                              behavior: SnackBarBehavior.floating,
+                                              duration: const Duration(seconds: 3),
+                                              action: SnackBarAction(
+                                                label: 'Undo',
+                                                onPressed: () {
+                                                  ref
+                                                      .read(tasksVmProvider)
+                                                      .toggleComplete(task);
+                                                },
+                                              ),
+                                            ),
+                                          );
                                         },
                                         onDelete: () async {
                                           HapticFeedback.heavyImpact();
@@ -328,8 +327,13 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     final overdue = <Task>[];
     final todayTasks = <Task>[];
     final upcoming = <Task>[];
+    final completed = <Task>[];
 
     for (final task in tasks) {
+      if (task.isCompleted) {
+        completed.add(task);
+        continue;
+      }
       final due = task.dueAt?.toLocal();
       if (due == null) {
         upcoming.add(task);
@@ -353,6 +357,12 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         color: colors.onSurfaceVariant,
         tasks: upcoming,
       ),
+      if (completed.isNotEmpty)
+        _TaskGroup(
+          label: 'Completed',
+          color: colors.outline,
+          tasks: completed,
+        ),
     ];
     return groups.where((g) => g.tasks.isNotEmpty).toList();
   }

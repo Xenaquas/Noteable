@@ -1,13 +1,13 @@
 # NoteHaven Rebrand: Milestone History & Design Decision Log
 
-**Document Version:** 2.2.0  
-**Phase:** UI Modernization Phase 3 — Notes-First Dashboard, Content Discovery & Empty-State Polish  
+**Document Version:** 2.3.0  
+**Phase:** UI Modernization Phase 4 — Tasks, Calendar, Agenda & Event Interaction  
 **Date:** November 2026  
 **Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
-**Current Milestone Commit:** `69ed83e18a8041c2c3116a445cb495db838b9759` (`69ed83e`)  
+**Current Milestone Commit:** `1128b7245b7f25be248677c77c0fcbf4f0bf209a` (`1128b72`)  
 **Project:** `A:\Android Flutter\digital_memory`  
 **Primary Reviewer:** Antigravity Coding IDE / EGM Review  
-**Execution:** Notes-First Dashboard, Content Discovery & Empty-State Polish (Zero feature / screen regressions)  
+**Execution:** Tasks, Calendar, Agenda & Event Interaction (Zero feature / screen regressions)  
 
 ---
 
@@ -886,6 +886,127 @@ In accordance with EGM engineering standards, an adversarial design review of th
   - `flutter test test/notehaven_theme_ux_04b_test.dart`: **14 / 14 PASS**
 - **Total Tests Verified:** **66 / 66 PASS across 8 suites.**
 - **Phase 3 Verification Gate:** **ALL CRITERIA VERIFIED (PASS / GO)**.
+
+---
+
+## 12. UI Modernization Phase 4: Tasks, Calendar, Agenda & Event Interaction
+
+### 12.1 Tasks Tab Restructure & Scan Hierarchy (U12, U1)
+- **Elimination of Duplicate Creation Controls:**
+  - Removed multiple conflicting "New task" buttons, consolidating task creation under the persistent contextual FAB (`'New task'`).
+- **Consolidation of Filter Controls & Redundant Switches:**
+  - Eliminated the redundant `Show completed` toggle switch row that conflicted with the `Done` filter.
+  - Implemented a unified, horizontally scrollable filter chip row with real-time counters:
+    - `All (N)`: displays all existing tasks.
+    - `Pending (N)`: displays only active/incomplete tasks.
+    - `Done (N)`: displays only completed tasks.
+    - `Priority (N)`: displays high-priority pending tasks.
+  - Placed chips in a `SingleChildScrollView(scrollDirection: Axis.horizontal)` with `AppSpacing.sm` padding, guaranteeing zero text wrapping on compact viewports down to 320dp.
+- **Task Row Scan Hierarchy & Typography:**
+  - **Checkbox:** 26dp rounded checkbox with tactile touch target.
+  - **Title:** High-contrast `bodyLarge` / `titleSmall` ink; strikethrough with muted opacity when marked done.
+  - **Priority Badge:** High priority rendered with clear `High` pill in soft warning tone (`errorContainer`).
+  - **Due Date:** Formatted localized date stamp; dynamically highlighted in `colors.error` with alert icon when overdue.
+  - **Subtasks Progress:** Subtask tree displays `X/Y` progress indicator only when subtasks exist.
+  - **Linked Note Pill:** Note association rendered as a discrete pill (`Icons.description_outlined`, `'Note'`).
+- **Completed Section at Bottom:**
+  - Grouped tasks into `Due Today`, `Upcoming`, `No Due Date`, and `Completed` at the bottom of the visible list when completed tasks are shown.
+
+### 12.2 Task Completion Feedback & Reversible Undo State Machine
+- **Tactile Toggle & Floating SnackBar:**
+  - Checking or unchecking a task immediately calls `tasksVm.toggleComplete(task)` and displays a floating `SnackBar` (`SnackBarBehavior.floating`).
+  - Action labeled `'Undo'` allows the user to immediately reverse the completion status without state corruption or duplicate database entries.
+- **Distinct Empty State Hierarchy (U14):**
+  - **True Empty (`_EmptyTasks`):** Rendered when `vm.allTasks.isEmpty`. Features Quiet Journal circular illustration badge, calm headline (*"No tasks yet"*), and `'Create your first task'` CTA.
+  - **Filtered Empty (`_FilteredEmptyTasks`):** Rendered when `visibleTasks.isEmpty && vm.allTasks.isNotEmpty`. Dynamically displays encouraging contextual status (*"All caught up!"*, *"No completed tasks"*, etc.) with a `'View all tasks'` button. Strictly omits "Create your first task" on filtered views.
+
+### 12.3 Streamlined Schedule Layout & Calendar Header (U9, U4)
+- **Inverted Calendar & Summary Ordering (U9):**
+  - Moved `TableCalendar` directly below the Schedule header row (`Wrap` with title and view mode toggle), positioning it ABOVE secondary summary information.
+  - Ensures the first event / timeline hour is visible above the fold on standard mobile displays without requiring scrolling.
+- **Consolidated Legend & Filter Chips:**
+  - Removed repeated zero-count badges (`_CountChip`) and redundant summary text (`_SummaryStrip`).
+  - Implemented a unified horizontal `_LegendChip` strip showing live counts only when non-zero (`Events (N)`, `Tasks (N)`, `Reminders (N)`, `Focus (N)`), plus a toggle chip for `'Hide completed'`.
+- **Contrast & Legibility Compliance (U4):**
+  - Guaranteed $\ge 4.5:1$ contrast for past dates, inactive calendar days, and legend labels in both light and dark themes.
+  - Standardized semantic event colors:
+    - Events: `colors.primary`
+    - Tasks: `colors.secondary`
+    - Reminders: `colors.tertiary`
+    - Focus: `colors.primaryContainer`
+- **Dynamic "Now Line" Indicator:**
+  - Added an active "Now line" (horizontal indicator bar with glowing dot) in `_ScheduleDayView` when viewing today during active daily hours (6 AM to 10 PM).
+  - Automatically calculates vertical offset based on current hour and minute.
+
+### 12.4 Terminology Harmonization (U13)
+- **Standardized "Event" Terminology:**
+  - Standardized user-facing copy to "Event" for calendar items (`_AgendaItemType.schedule`).
+  - Schedule tab FAB displays `'New event'` consistently across the application shell.
+  - Retained the tab label `'Schedule'` for navigation and test compatibility.
+
+---
+
+### 12.5 Architectural Decisions (Phase 4 Modernization)
+
+#### DEC-37: Consolidation of Done Filter & Removal of "Show Completed" Switch
+- **Decision:** Remove the redundant `_showCompleted` boolean and switch row; rely on the `Done` filter chip and task group partitioning.
+- **Rationale:** Two conflicting controls for viewing completed tasks created ambiguity; a unified filter row provides cleaner scannability.
+
+#### DEC-38: Live Counts in Filter Chips & Horizontal Scroll Protection
+- **Decision:** Display live task counts in each filter chip (`All (N)`, `Pending (N)`, `Done (N)`, `Priority (N)`) and place them in a single horizontal scroll view.
+- **Rationale:** Provides instant visibility into workload while guaranteeing zero text wrapping on narrow devices.
+
+#### DEC-39: Distinct Empty States for True Empty vs Filtered Empty
+- **Decision:** Split empty state rendering into `_EmptyTasks` (0 total tasks) and `_FilteredEmptyTasks` (tasks exist but none match filter).
+- **Rationale:** Prevents misleading users with "Create your first task" when tasks exist but are simply filtered out, offering "View all tasks" instead.
+
+#### DEC-40: Inverted Schedule Hierarchy (Calendar Directly Under Header)
+- **Decision:** Move `TableCalendar` directly below the Schedule header row, above the legend and filter chips.
+- **Rationale:** Fulfills U9 by reducing 6-row chrome clutter and placing the active day and first agenda event immediately above the fold.
+
+#### DEC-41: Consolidated Schedule Non-Zero Legend Strip
+- **Decision:** Remove `_SummaryStrip` and `_CountChip` zero-count badges in favor of a single horizontal `_LegendChip` row displaying counts only when $>0$.
+- **Rationale:** Removes redundant zero badges ("0 Events", "0 Tasks") that crowded the screen without providing value.
+
+#### DEC-42: Standardized Event Nomenclature
+- **Decision:** Change Schedule FAB tooltip/label from "New schedule" to "New event" and standardize agenda item labels to "Event".
+- **Rationale:** Harmonizes calendar terminology across the app while keeping the top tab label "Schedule".
+
+---
+
+### 12.6 Modified Files Manifest
+
+| File | Purpose / Modifications |
+| :--- | :--- |
+| `lib/presentation/views/home/home_screen.dart` | Updated Schedule FAB label to `'New event'`; refined `_TasksPane` filter chips with live counts; removed redundant completed switch; added task scan hierarchy badges, overdue styling, and reversible Undo SnackBar; added `_FilteredEmptyTasks`. |
+| `lib/presentation/views/tasks/tasks_screen.dart` | Synchronized standalone `TasksScreen` with `_TasksPane`: removed redundant switch, added `Completed` task section, and added reversible Undo SnackBar. |
+| `lib/presentation/views/schedule/schedule_tab.dart` | Reordered `TableCalendar` directly below header (above fold); consolidated filter chips into single non-zero `_LegendChip` row; removed unused `_SummaryStrip` and `_CountChip`; added active "Now line" in Day view; standardized `_typeLabel()` to `'Event'`; wrapped header row in `Wrap` for narrow viewport overflow safety. |
+| `docs/rebrand/SIGNATURE.md` | Added Section 10 documenting Phase 4 design signature updates. |
+| `docs/rebrand/QA_MATRIX.md` | Updated version to 2.3.0, marked U4, U9, U12, U13 verified, and added Phase 4 QA acceptance criteria (`QA-TSK-01`, `QA-TSK-02`, `QA-SCH-01`, `QA-SCH-02`, `QA-EVT-01`). |
+| `docs/rebrand/IMPLEMENTATION_LOG.md` | Updated version to 2.3.0, recorded Section 12 with DEC-37 to DEC-42, modified files, and test results. |
+| `docs/rebrand/HANDOFF.md` | Updated to Version 2.3.0, Phase 4 Complete, Mermaid diagram, and Phase 4 STOP gate. |
+
+---
+
+### 12.7 Verification Test Execution Summary
+
+- **Static Analysis:**
+  - Command: `flutter analyze --no-pub`
+  - Result: **0 issues found! (Clean - ran in 23.0s)**
+- **Test Suites Executed:**
+  - `flutter test test/phase4_task_editor_test.dart`: **5 / 5 PASS**
+  - `flutter test test/phase4_task_integrity_test.dart`: **8 / 8 PASS**
+  - `flutter test test/phase5_schedule_test.dart`: **10 / 10 PASS**
+  - `flutter test test/notehaven_empty_states_ux_04c_test.dart`: **16 / 16 PASS**
+  - `flutter test test/notehaven_home_ux_test.dart`: **1 / 1 PASS**
+  - `flutter test test/notehaven_navigation_ux_04a_test.dart`: **12 / 12 PASS**
+  - `flutter test test/notehaven_responsive_ux_04a_r_test.dart`: **5 / 5 PASS**
+  - `flutter test test/notes_landing_ux_01a_test.dart`: **12 / 12 PASS**
+  - `flutter test test/widget_test.dart`: **1 / 1 PASS**
+  - `flutter test test/theme/app_theme_test.dart`: **5 / 5 PASS**
+  - `flutter test test/notehaven_theme_ux_04b_test.dart`: **14 / 14 PASS**
+- **Total Tests Verified:** **89 / 89 PASS across 11 suites.**
+- **Phase 4 Verification Gate:** **ALL CRITERIA VERIFIED (PASS / GO)**.
 
 ---
 

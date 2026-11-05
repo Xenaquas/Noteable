@@ -602,7 +602,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final primaryLabel = tab == 2
         ? 'New task'
         : tab == 3
-            ? 'New schedule'
+            ? 'New event'
             : 'New note';
 
     void onPrimaryTap() {
@@ -2424,15 +2424,17 @@ class _TasksPane extends ConsumerStatefulWidget {
 
 class _TasksPaneState extends ConsumerState<_TasksPane> {
   final Set<int> _expandedTaskIds = {};
-  bool _showCompleted = false;
 
   @override
   Widget build(BuildContext context) {
     final vm = ref.watch(tasksVmProvider);
-    final showCompleted = _showCompleted || vm.filter == TaskFilter.done;
-    final visibleTasks = showCompleted
-        ? vm.tasks
-        : vm.tasks.where((t) => !t.isCompleted).toList();
+    final allTasks = vm.allTasks;
+    final allCount = allTasks.length;
+    final pendingCount = allTasks.where((t) => !t.isCompleted).length;
+    final doneCount = allTasks.where((t) => t.isCompleted).length;
+    final priorityCount =
+        allTasks.where((t) => t.priority == kPriorityHigh).length;
+    final visibleTasks = vm.tasks;
     final groups = _buildTaskGroups(visibleTasks);
 
     return SmoothRefreshIndicator(
@@ -2492,62 +2494,44 @@ class _TasksPaneState extends ConsumerState<_TasksPane> {
             ),
           ),
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(
                 children: [
                   _filterChip(
                     context,
                     'All',
+                    allCount,
                     vm.filter == TaskFilter.all,
                     () => ref.read(tasksVmProvider).setFilter(TaskFilter.all),
                   ),
+                  const SizedBox(width: 8),
                   _filterChip(
                     context,
                     'Pending',
+                    pendingCount,
                     vm.filter == TaskFilter.active,
                     () =>
                         ref.read(tasksVmProvider).setFilter(TaskFilter.active),
                   ),
+                  const SizedBox(width: 8),
                   _filterChip(
                     context,
                     'Done',
+                    doneCount,
                     vm.filter == TaskFilter.done,
                     () => ref.read(tasksVmProvider).setFilter(TaskFilter.done),
                   ),
+                  const SizedBox(width: 8),
                   _filterChip(
                     context,
                     'Priority',
+                    priorityCount,
                     vm.filter == TaskFilter.priority,
                     () => ref
                         .read(tasksVmProvider)
                         .setFilter(TaskFilter.priority),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Flexible(
-                    child: Text(
-                      'Show completed',
-                      style: Theme.of(context).textTheme.labelMedium,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Switch.adaptive(
-                    value: showCompleted,
-                    onChanged: (value) =>
-                        setState(() => _showCompleted = value),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ],
               ),
@@ -2565,9 +2549,18 @@ class _TasksPaneState extends ConsumerState<_TasksPane> {
           else if (visibleTasks.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
-              child: _EmptyTasks(
-                onAction: () => widget.onOpenTaskEditor(),
-              ),
+              child: vm.allTasks.isEmpty
+                  ? _EmptyTasks(
+                      onAction: () => widget.onOpenTaskEditor(),
+                    )
+                  : _FilteredEmptyTasks(
+                      filter: vm.filter,
+                      search: vm.search,
+                      onClear: () {
+                        ref.read(tasksVmProvider).setFilter(TaskFilter.all);
+                        ref.read(tasksVmProvider).setSearch('');
+                      },
+                    ),
             )
           else
             SliverPadding(
@@ -2582,6 +2575,7 @@ class _TasksPaneState extends ConsumerState<_TasksPane> {
                         header: _TaskSectionHeader(
                           label: group.label,
                           color: group.color,
+                          count: group.tasks.length,
                         ),
                         content: Column(
                           children: [
@@ -2595,9 +2589,29 @@ class _TasksPaneState extends ConsumerState<_TasksPane> {
                                     _toggleExpanded(task.id),
                                 onToggle: () async {
                                   HapticFeedback.lightImpact();
+                                  final wasCompleted = task.isCompleted;
                                   await ref
                                       .read(tasksVmProvider)
                                       .toggleComplete(task);
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(wasCompleted
+                                          ? 'Task marked pending'
+                                          : 'Task completed'),
+                                      behavior: SnackBarBehavior.floating,
+                                      duration: const Duration(seconds: 3),
+                                      action: SnackBarAction(
+                                        label: 'Undo',
+                                        onPressed: () {
+                                          ref
+                                              .read(tasksVmProvider)
+                                              .toggleComplete(task);
+                                        },
+                                      ),
+                                    ),
+                                  );
                                 },
                                 onDelete: () async {
                                   final confirmed =
@@ -2649,8 +2663,13 @@ class _TasksPaneState extends ConsumerState<_TasksPane> {
     final overdue = <Task>[];
     final todayTasks = <Task>[];
     final upcoming = <Task>[];
+    final completed = <Task>[];
 
     for (final task in tasks) {
+      if (task.isCompleted) {
+        completed.add(task);
+        continue;
+      }
       final due = task.dueAt?.toLocal();
       if (due == null) {
         upcoming.add(task);
@@ -2671,6 +2690,8 @@ class _TasksPaneState extends ConsumerState<_TasksPane> {
       _TaskGroup(label: 'Overdue', color: colors.error, tasks: overdue),
       _TaskGroup(label: 'Today', color: colors.primary, tasks: todayTasks),
       _TaskGroup(label: 'Upcoming', color: colors.onSurfaceVariant, tasks: upcoming),
+      if (completed.isNotEmpty)
+        _TaskGroup(label: 'Completed', color: colors.outline, tasks: completed),
     ];
     return groups.where((g) => g.tasks.isNotEmpty).toList();
   }
@@ -2697,15 +2718,16 @@ class _TasksPaneState extends ConsumerState<_TasksPane> {
         false;
   }
 
-  ChoiceChip _filterChip(
+  Widget _filterChip(
     BuildContext context,
     String label,
+    int count,
     bool selected,
     VoidCallback onTap,
   ) {
-    return ChoiceChip(
+    return FilterChip(
       shape: const RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
-      label: Text(label),
+      label: Text('$label ($count)'),
       selected: selected,
       onSelected: (_) => onTap(),
     );
@@ -2790,10 +2812,12 @@ class _TaskSectionHeader extends StatelessWidget {
   const _TaskSectionHeader({
     required this.label,
     required this.color,
+    this.count,
   });
 
   final String label;
   final Color color;
+  final int? count;
 
   @override
   Widget build(BuildContext context) {
@@ -2809,8 +2833,11 @@ class _TaskSectionHeader extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            label,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(color: color),
+            count != null ? '$label ($count)' : label,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                ),
           ),
         ],
       ),
@@ -2877,11 +2904,17 @@ class _TaskRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final due = task.dueAt?.toLocal();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final isOverdue = due != null &&
+        !task.isCompleted &&
+        DateTime(due.year, due.month, due.day).isBefore(today);
     final dueLabel = task.dueAt == null
         ? null
         : _friendlyDate(context, task.dueAt!.toLocal());
     final extraSubtasks = subtasks.length > 2 ? subtasks.length - 2 : 0;
-    final background = task.priority == kPriorityHigh
+    final background = task.priority == kPriorityHigh && !task.isCompleted
         ? colors.error.withValues(alpha: 0.05)
         : colors.surfaceContainerLowest;
     return Padding(
@@ -2946,20 +2979,118 @@ class _TaskRow extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w700,
+                                color: task.isCompleted
+                                    ? colors.onSurface.withValues(alpha: 0.45)
+                                    : colors.onSurface,
                                 decoration: task.isCompleted
                                     ? TextDecoration.lineThrough
                                     : null,
                               ),
                         ),
-                        if (dueLabel != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            dueLabel,
-                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                  color: colors.onSurfaceVariant,
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (task.priority == kPriorityHigh)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: colors.errorContainer,
+                                  borderRadius: BorderRadius.circular(4),
                                 ),
-                          ),
-                        ],
+                                child: Text(
+                                  'High',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelSmall
+                                      ?.copyWith(
+                                        color: colors.onErrorContainer,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 10,
+                                      ),
+                                ),
+                              ),
+                            if (dueLabel != null)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.schedule,
+                                    size: 13,
+                                    color: isOverdue
+                                        ? colors.error
+                                        : colors.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    dueLabel,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(
+                                          color: isOverdue
+                                              ? colors.error
+                                              : colors.onSurfaceVariant,
+                                          fontWeight: isOverdue
+                                              ? FontWeight.w600
+                                              : FontWeight.w500,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            if (subtasks.isNotEmpty)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.checklist,
+                                    size: 13,
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    '${subtasks.where((s) => s.isCompleted).length}/${subtasks.length}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            if (onOpenLinkedNote != null)
+                              InkWell(
+                                onTap: onOpenLinkedNote,
+                                borderRadius: BorderRadius.circular(4),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 2, vertical: 1),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.link,
+                                          size: 14, color: colors.primary),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        'Note',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelSmall
+                                            ?.copyWith(
+                                              color: colors.primary,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                         if (isExpanded && task.description?.isNotEmpty == true) ...[
                           const SizedBox(height: 6),
                           Text(
@@ -3378,6 +3509,104 @@ class _EmptyTasks extends StatelessWidget {
     return content
         .animate()
         .fadeIn(duration: 180.ms, curve: Curves.easeOut);
+  }
+}
+
+class _FilteredEmptyTasks extends StatelessWidget {
+  const _FilteredEmptyTasks({
+    required this.filter,
+    required this.search,
+    required this.onClear,
+  });
+
+  final TaskFilter filter;
+  final String search;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    String title;
+    String message;
+    IconData icon;
+
+    if (search.trim().isNotEmpty) {
+      icon = Icons.search_off_rounded;
+      title = 'No matching tasks';
+      message = 'No tasks found for "$search". Try checking for typos or clear your search.';
+    } else {
+      switch (filter) {
+        case TaskFilter.active:
+          icon = Icons.task_alt_rounded;
+          title = 'All caught up!';
+          message = 'You have no pending tasks. Enjoy your day or create a new one.';
+          break;
+        case TaskFilter.done:
+          icon = Icons.done_all_rounded;
+          title = 'No completed tasks';
+          message = 'Tasks you finish will be archived here for your records.';
+          break;
+        case TaskFilter.priority:
+          icon = Icons.star_border_rounded;
+          title = 'No priority tasks';
+          message = 'Mark high-priority tasks to keep your top goals in focus.';
+          break;
+        case TaskFilter.all:
+          icon = Icons.task_alt_rounded;
+          title = 'No tasks found';
+          message = 'No tasks match the current criteria.';
+          break;
+      }
+    }
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHighest,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 32, color: colors.onSurfaceVariant),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: colors.onSurface,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextButton.icon(
+                onPressed: onClear,
+                icon: const Icon(Icons.refresh, size: 16),
+                label: const Text('View all tasks'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
