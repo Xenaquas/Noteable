@@ -1,55 +1,60 @@
-# NoteHaven UI Modernization: Phase 2 Handoff & Milestone Sign-Off
+# NoteHaven UI Modernization: Phase 3 Handoff & Milestone Sign-Off
 
-**Document Version:** 2.1.0  
-**Phase:** UI Modernization Phase 2 — Shared Application Shell, Contextual Creation & Overlay Reliability  
-**Status:** PHASE 2 COMPLETE — SHARED SHELL, CONTEXTUAL CREATION & OVERLAYS VERIFIED  
+**Document Version:** 2.2.0  
+**Phase:** UI Modernization Phase 3 — Notes-First Dashboard, Content Discovery & Empty-State Polish  
+**Status:** PHASE 3 COMPLETE — NOTES-FIRST DASHBOARD, CONTENT DISCOVERY & EMPTY-STATE POLISH VERIFIED  
 **Date:** November 2026  
 **Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
-**Current Milestone Commit:** `8fbf67b8d83e4236334f60b78ac3cebab1dcaf0d` (`8fbf67b`)  
+**Current Milestone Commit:** `69ed83e18a8041c2c3116a445cb495db838b9759` (`69ed83e`)  
 **Target Specification:** [SIGNATURE.md](SIGNATURE.md) ("The Quiet Journal")  
 **Project:** `A:\Android Flutter\digital_memory`  
 **Authoritative Reviewer:** Antigravity Coding IDE / EGM Review  
-**Execution Guarantee:** Shared AppBar, TabBar touch overlays, segmented creation pill, layout clearance, inexact alarm toast suppression, and drawer route completeness implemented and verified; zero feature, screen, or database regressions; static analysis (0 issues) and core test suites (50/50 tests) passing cleanly.
+**Execution Guarantee:** Notes-first dashboard sliver sequencing, Quick Access card consolidation, oversized setup removal, neutral time greeting, uniform section headers, NoteCard readable preview in list view, calm empty state row, tactile ink ripples, and reduced-motion compliance verified; zero feature, screen, or database regressions; static analysis (0 issues) and core test suites (66/66 tests) passing cleanly.
 
 ---
 
-## 1. Executive Summary: Phase 2 Achievements
+## 1. Executive Summary: Phase 3 Achievements
 
-Phase 2 resolves systemic UI issues **U1, U2, U3, U5, U6, U8, and U10**, delivering a unified application shell, contextual creation experience, and dependable overlay physics:
+Phase 3 resolves systemic UI issues **U7 and U14**, along with dashboard and card content discovery enhancements:
 
-1. **Shared AppBar Architecture & Stability (U5):**
-   - Established a steady, non-jumping header layout across `All`, `Notes`, `Tasks`, and `Schedule` with static `NoteHaven` branding.
-   - Relocated search affordances to pane bodies (`Search notes and tasks` on All, `Search notes` on Notes, `Search tasks` on Tasks) with zero fake search on Schedule.
-   - Scoped Grid/Masonry toggle and Sort controls exclusively to the Notes tab; scoped Today jump action exclusively to Schedule; removed redundant AppBar popup menu items.
+1. **Notes-First Dashboard Sliver Sequencing (U7):**
+   - Reordered `_AllPane` slivers to establish an immediate, notes-first visual hierarchy:
+     1. Greeting card (`_GreetingHeader`) with calm time-based greeting.
+     2. Contextual search pill (`'Search notes and tasks'`).
+     3. **Recent Notes section** (`_DashboardSectionHeader` + list of up to 5 recent notes).
+     4. **Focus Now section** (`_DashboardSectionHeader` + prioritized tasks).
+     5. **Quick Access utilities** (`_QuickAccessCard` for File Manager and Private Vault).
+   - Notes are immediately visible without scrolling past heavy metric tiles.
 
-2. **TabBar Touch Ripple & Highlight Normalization (U3):**
-   - Eliminated boxy grey rectangular touch highlights by specifying `splashBorderRadius: BorderRadius.circular(20)` and explicit `overlayColor` utilizing primary color at 12% alpha.
-   - Standardized on `TabBarIndicatorSize.label` with transparent dividers (`dividerColor: Colors.transparent`).
+2. **Consolidation of Privacy Entry Points & Setup Card Removal (U7):**
+   - Removed the oversized "Setup Private Notes" callout card and duplicate privacy cards.
+   - Consolidated private vault access into a single, clean 16dp `_QuickAccessCard` (`Icons.lock_outline`, `'Private Vault'`, count of locked notes).
+   - Consolidated File Manager access into an adjacent `_QuickAccessCard` (`Icons.folder_outlined`, `'File Manager'`, count of attached files).
+   - Preserved full functional routing to `/private` (`LockedNotesPage`) and `/attachments` (`AttachmentsScreen`).
 
-3. **Segmented Contextual Creation Pill (U1, U8):**
-   - Combined conflicting multi-FAB elements into a unified `Material` pill with `StadiumBorder`, elevation `3.0`, and subtle vertical divider.
-   - Primary action provides instant 1-tap dispatch based on active tab (`New note` on All/Notes, `New task` on Tasks, `New schedule` on Schedule).
-   - Secondary action provides an attached speed-dial trigger with chevron opening an accessible vertical modal sheet (`Text note`, `Task`, `Schedule event`).
-   - Removed duplicate `FilledButton.icon('New task')` from Tasks pane header.
+3. **Calm Empty States & Single Creation CTA Guarantee (U14):**
+   - Built `_RecentNotesDashboardEmpty`: a quiet, compact row with circular book badge (`Icons.auto_stories_outlined`), warm title (`'No notes yet'`), subtle caption (`'Capture your first thought'`), and subtle text button (`'Write'`).
+   - Prevents full-screen empty state illustrations from pushing task content off-screen.
+   - Leaves primary creation affordance to the persistent segmented FAB, fulfilling the single prominent CTA rule.
+   - Refined main Notes empty state with Quiet Journal circular illustration badge and editorial guidance.
 
-4. **Dynamic Layout Clearance Contract (U6):**
-   - Implemented dynamic calculation `(56.0 * textScaler) + 32.0 + bottomInset` and appended bottom clearance padding across `_AllPane`, `_NotesPane`, `_TasksPane`, and `ScheduleTab`.
-   - Content and empty states never clip or hide behind the floating creation pill on any device form factor.
+4. **Neutral Human Greeting & Uniform Section Headers:**
+   - Replaced generic "explorer" copy with neutral, warm human copy based on time of day (`Good morning`, `Good afternoon`, `Good evening`, `Good night`) and editorial subtitle: *"Your quiet space for notes, tasks, and daily focus."*
+   - Built reusable `_DashboardSectionHeader` component with consistent `titleMedium` typography, `FontWeight.w700`, and unified padding across all sections.
 
-5. **Inexact Alarm Notice Suppression & Floating Toasts (U2):**
-   - Suppressed Android 14+ default inexact alarm warnings from `tasksVm.synchronizationWarning`, eliminating jarring startup warning snackbars.
-   - Verified `SnackBarBehavior.floating` with rounded corners elevating above floating controls.
+5. **NoteCard Legibility Hierarchy & List View Preview:**
+   - Added a clear 2-line plain-text body preview in List View matching Grid View scannability (`maxLines: 2, overflow: TextOverflow.ellipsis`).
+   - Positioned formatted modified date stamp alongside category chip in List view; prevented duplicate date displays in the attachment row.
+   - Preserved strict defense-in-depth secret redaction: locked notes show zero body preview or metadata leakage in both widget rendering and the accessibility semantics tree.
 
-6. **Drawer Normalization & Real Route Discoverability (U10):**
-   - Reorganized `_AppDrawer` under `Workspace` and `Personal & Preferences` headers.
-   - Formatted all navigation items as 28dp pill `ListTile` widgets with min 48dp touch heights.
-   - Connected live routes for `File Manager` (`/attachments`), `Private notes` (`/private`), `Reminders` (`/reminders`), `Settings` (`/settings`), and `About` (`/about`).
-   - Strictly enforced **zero NavigationRail** invariant across all viewports (320dp to 1600dp).
+6. **Tactile Motion & Reduced-Motion Adaptations:**
+   - Added Quiet Journal tactile ink ripples to `NoteCard` (`splashColor` / `highlightColor` with primary alpha 0.1 / 0.05).
+   - Shimmer skeletons and animated transitions check `MediaQuery.disableAnimationsOf(context)` to collapse animations when reduced motion is requested.
 
 7. **Zero Regression & Clean Verification:**
-   - Code changes strictly isolated to `home_screen.dart`, `schedule_tab.dart`, and `tasks_vm.dart`. Zero database, autosave, or schema modifications.
-   - `flutter analyze --no-pub`: **0 issues found** (clean).
-   - 50/50 tests passing across 7 core widget, theme, and navigation suites.
+   - Code changes strictly isolated to `home_screen.dart` and `note_card.dart`. Zero database, persistence, or viewmodel regressions.
+   - `flutter analyze --no-pub`: **0 issues found** (clean in 30.4s).
+   - **66 / 66 tests passing** across 8 test suites.
 
 ---
 
@@ -57,10 +62,10 @@ Phase 2 resolves systemic UI issues **U1, U2, U3, U5, U6, U8, and U10**, deliver
 
 | Document | File Path | Scope & Core Deliverable |
 | :--- | :--- | :--- |
-| **Design Signature** | [SIGNATURE.md](SIGNATURE.md) | Canonical specification for "The Quiet Journal", including Section 8 detailing Phase 2 shared shell, creation pill, TabBar normalization, and clearance contracts. |
-| **QA Matrix** | [QA_MATRIX.md](QA_MATRIX.md) | Definitive U1–U17 gap matrix updated with Phase 2 verification status for U1, U2, U3, U5, U6, U8, and U10, plus QA-SHL-01 through QA-DWR-01 criteria. |
-| **Implementation Log** | [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md) | Section 10 documenting Phase 2 implementation details, decisions DEC-25 through DEC-30, files changed, and test execution results. |
-| **Handoff Document** | [HANDOFF.md](HANDOFF.md) | Phase 2 executive sign-off, verification status, and Phase 3 transition readiness. |
+| **Design Signature** | [SIGNATURE.md](SIGNATURE.md) | Canonical specification for "The Quiet Journal", including Section 9 detailing Phase 3 notes-first dashboard, content discovery, and empty-state polish. |
+| **QA Matrix** | [QA_MATRIX.md](QA_MATRIX.md) | Definitive U1–U17 gap matrix updated with Phase 3 verification status for U7 and U14, plus QA-DSH-01 through QA-MOT-02 criteria. |
+| **Implementation Log** | [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md) | Section 11 documenting Phase 3 implementation details, decisions DEC-31 through DEC-36, files changed, and test execution results. |
+| **Handoff Document** | [HANDOFF.md](HANDOFF.md) | Phase 3 executive sign-off, verification status, and Phase 4 transition readiness. |
 
 ---
 
@@ -70,20 +75,19 @@ Phase 2 resolves systemic UI issues **U1, U2, U3, U5, U6, U8, and U10**, deliver
 flowchart TD
     P1["Phase 1: Source Audit & Theme Foundation (COMPLETE)\n• The Quiet Journal identity locked\n• U1–U17 issue matrix established\n• AppTheme & QuietJournalTokens normalized\n• Zero screen changes / Clean test pass"] --> P2
     P2["Phase 2: Shared Shell, Contextual Creation & Overlays (COMPLETE)\n• Steady AppBar & contextual search pills (U5)\n• TabBar pill ripple normalization (U3)\n• Segmented creation pill & speed dial (U1, U8)\n• Dynamic FAB clearance padding (U6)\n• Inexact alarm snackbar suppression (U2)\n• Standardized drawer routes (U10)\n• Zero NavigationRail invariant preserved"] --> P3
-    P3["Phase 3: The Quiet Journal: Signature Writing Experience\n• Writing canvas 760dp constraint on wide displays\n• Title typography & line-height 1.33\n• Sparse top bar (Back, Pin, Lock, Options)\n• Docked bottom Quill toolbar & Undo/Redo\n• Honest save states & reduced-motion micro-interactions"] --> P4
-    P4["Phase 4: Notes Landing, Search & Content Discovery\n• Notes-first landing & category controls\n• 16dp list / 20dp grid Quiet Journal card boundaries\n• Defense-in-depth search & private note redaction\n• Calm empty states with starter prompts"] --> P5
-    P5["Phase 5: Supporting Surfaces & Personalization\n• Tasks & Schedule timeline conformance\n• Settings 16dp grouped cards\n• Vault authentication harmonization\n• End-to-end device acceptance"]
+    P3["Phase 3: Notes-First Dashboard & Content Discovery (COMPLETE)\n• Notes-first dashboard sliver reordering (U7)\n• Consolidated Quick Access cards & setup removal (U7)\n• Compact dashboard empty row & single primary CTA (U14)\n• Neutral time greeting & uniform section headers\n• NoteCard readable preview & metadata hierarchy in list view\n• Tactile ripples & reduced-motion shimmer compliance"] --> P4
+    P4["Phase 4: Supporting Screens, Schedule, Tasks & Settings Polish\n• Schedule collapsible calendar & event terminology (U9, U13)\n• Tasks sections, counts & clean filter chips (U12)\n• Settings grouped 16dp cards & 24dp modal sheets (U11)\n• End-to-end device acceptance & responsive verification"]
 ```
 
 ---
 
-## 4. Phase 3 Prerequisites & Ready State
+## 4. Phase 4 Prerequisites & Ready State
 
-When initiating **UI Modernization Phase 3**, the implementer has:
-- A stable, verified application shell with steady navigation and zero jumping headers.
-- A centralized theme and token system with `QuietJournalTokens`.
-- Dynamic layout clearance ensuring overlays never clip content.
-- Clear scope boundaries: The Note Editor writing experience, 760dp wide-screen canvas constraints, typography leading, docked Quill bottom toolbar, and honest save-state indicators, without modifying note storage engines or rich-text Quill controllers.
+When initiating **UI Modernization Phase 4**, the implementer has:
+- A verified, notes-first dashboard with quiet empty states and consolidated Quick Access cards.
+- Legible NoteCards in both Grid and List modes with clear metadata hierarchy.
+- A steady application shell, segmented creation pill, and dynamic layout clearance.
+- Clear scope boundaries: Refine Schedule timeline, Tasks sections/counts, and Settings grouped cards without breaking event recurrence, task completion logic, or Riverpod providers.
 
 ---
 
@@ -91,23 +95,23 @@ When initiating **UI Modernization Phase 3**, the implementer has:
 
 ```
 ================================================================================
-                                PHASE 2 STOP GATE
+                                PHASE 3 STOP GATE
 ================================================================================
-  UI Modernization Phase 2 (Shared Application Shell, Contextual Creation
-  & Overlay Reliability) is 100% COMPLETE and VERIFIED.
+  UI Modernization Phase 3 (Notes-First Dashboard, Content Discovery &
+  Empty-State Polish) is 100% COMPLETE and VERIFIED.
 
-  - Shared AppBar: Steady NoteHaven title across All, Notes, Tasks, Schedule (U5).
-  - TabBar touch overlay: Pill ripple, transparent baseline, zero boxy grey squares (U3).
-  - Creation control: Unified segmented pill with contextual 1-tap dispatch & speed dial (U1, U8).
-  - Layout clearance: Dynamic (56 * textScaler) + 32 + bottomInset padding (U6).
-  - Overlay reliability: Launch inexact alarm toast suppressed; floating snackbars (U2).
-  - Drawer completeness: Grouped headers, 28dp pills, real routes for all stubs (U10).
+  - Notes-First Dashboard: Recent Notes elevated to top sliver in _AllPane (U7).
+  - Quick Access: File Manager and Private Vault consolidated; oversized setup removed (U7).
+  - Empty-State Polish: Compact inline dashboard row; single prominent creation CTA (U14).
+  - Editorial Polish: Neutral time greeting; uniform _DashboardSectionHeader.
+  - NoteCard Hierarchy: 2-line body preview in list view; modified date; tactile ripples.
+  - Category Filtering: Recorded as future roadmap feature (no decorative debt).
   - Static analysis: 0 issues found (clean).
-  - Core test suites: 50 / 50 tests passed across 7 suites.
+  - Test suites: 66 / 66 tests passed across 8 suites.
   - Zero push guarantee: All changes remain local.
 
-  HALTING AS INSTRUCTED. DO NOT PROCEED TO PHASE 3 WITHOUT EXPLICIT USER DIRECTION.
+  HALTING AS INSTRUCTED. DO NOT PROCEED TO PHASE 4 WITHOUT EXPLICIT USER DIRECTION.
 ================================================================================
 ```
 
-*End of NoteHaven UI Modernization Phase 2 Handoff Document.*
+*End of NoteHaven UI Modernization Phase 3 Handoff Document.*

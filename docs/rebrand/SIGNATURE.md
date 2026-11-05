@@ -1,12 +1,12 @@
 # NoteHaven Design Signature: The Quiet Journal
 
-**Document Version:** 2.1.0  
-**Phase:** UI Modernization Phase 2 — Shared Application Shell, Contextual Creation & Overlay Reliability  
+**Document Version:** 2.2.0  
+**Phase:** UI Modernization Phase 3 — Notes-First Dashboard, Content Discovery & Empty-State Polish  
 **Date:** November 2026  
 **Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
-**Current Git Milestone Commit:** `8fbf67b8d83e4236334f60b78ac3cebab1dcaf0d` (`8fbf67b`)  
+**Current Git Milestone Commit:** `69ed83e18a8041c2c3116a445cb495db838b9759` (`69ed83e`)  
 **Project:** `A:\Android Flutter\digital_memory`  
-**Status:** DESIGN SIGNATURE LOCKED, THEME FOUNDATION VERIFIED & PHASE 2 SHARED SHELL VERIFIED  
+**Status:** DESIGN SIGNATURE LOCKED, THEME FOUNDATION VERIFIED, SHELL & PHASE 3 DASHBOARD VERIFIED  
 
 ---
 
@@ -259,6 +259,53 @@ Typography is anchored on native Android **Roboto** with dynamic fallback to Goo
     - `Settings`: `/settings` (`SettingsScreen`)
     - `About`: `/about` (`AboutScreen`)
 - **Strict Invariant Maintained:** Zero `NavigationRail` injected across any viewport width (320dp to 1600dp).
+
+---
+
+## 9. UI Modernization Phase 3: Notes-First Dashboard, Content Discovery & Empty-State Polish
+
+### 9.1 Notes-First Dashboard Architecture (U7)
+- **Sliver Sequencing:**
+  - Placed **Recent notes** immediately beneath the search pill at the top of the All dashboard, prioritizing personal thought capture over utility widgets.
+  - Positioned **Focus now** (priority and near-due tasks) directly below Recent notes, maintaining daily productivity rhythm.
+  - Relocated **Quick access** utilities (File Manager and Private Vault) to the bottom of the feed.
+- **Section Header Standardization:**
+  - Implemented unified `_DashboardSectionHeader` widget across all dashboard sections.
+  - Provides semantically tagged header text (`titleMedium`, 700 weight), optional secondary subtitle, and trailing action controls (`View all`, `Open tasks`, `done_all`, sort menu).
+- **Human Greeting Voice:**
+  - Eradicated generic "explorer" language. Dynamic time greeting returns neutral, warm copy (`Good morning`, `Good afternoon`, `Good evening`, `Good night`).
+  - Subtitle emphasizes calm personal journal utility: *"Your quiet space for notes, tasks, and daily focus."*
+- **Consolidated Utilities & Removal of "Setup" (U7):**
+  - Removed the oversized "Setup" card from dashboard metrics.
+  - Merged conflicting, redundant privacy entry points into a single, compact `_QuickAccessCard` for Private Vault.
+  - Real, accurate counts: displays `$attachmentsTotal attached files` and accurate locked note count.
+
+### 9.2 Content Discovery & NoteCard Refinement
+- **Legibility Hierarchy:**
+  - Title: 2 lines maximum with ellipsis, high-contrast headline ink.
+  - Readable Preview: Added 2-line plain-text snippet preview in List view ($1.4\times$ leading) matching Grid view scannability.
+  - Category Badge: Compact 8dp pill badge with `secondaryContainer` styling.
+  - Date Stamp: Localized relative/abbreviated date stamp alongside category.
+  - Attachments Metadata: Clean badges indicating file types (`PDF`, `Image`, etc.) and overflow indicators (`+N more`).
+- **Defense-in-Depth Redaction:**
+  - Locked notes completely suppress titles, body previews, category tags, and attachment counts from both widget tree and accessibility semantics tree.
+- **Category Filter Roadmapping:**
+  - Confirmed that `HomeViewModel` does not currently maintain category filtering state.
+  - Per specification, category filter chips were not added as non-functional decorative UI, and category filtering has been formally logged as a future architecture enhancement.
+
+### 9.3 Empty-State Polish & Single Creation CTA (U14)
+- **Visual Design:**
+  - Calm Quiet Journal circular illustration badge (40dp icon in soft primary circle with 1.5px border).
+  - Single, definitive headline: *"Every thought starts somewhere."*
+  - Warm editorial guidance: *"Capture an idea, write a thought, or save something worth remembering."*
+- **Single CTA Rule:**
+  - Only one prominent New Note CTA is rendered (`FilledButton.icon(label: 'Create your first note')`), harmonizing with the persistent creation FAB.
+  - On the All dashboard, an inline empty state (`_RecentNotesDashboardEmpty`) offers a quiet, compact row with a subtle "Write" button without duplicating full-page empty state chrome.
+
+### 9.4 Purposeful Motion & Tactile Feedback
+- **Ink Feedback:** Explicit `splashColor` (10% primary) and `highlightColor` (5% primary) applied to card surfaces.
+- **Shimmer Compliance:** Shimmer animations in skeleton states explicitly query `MediaQuery.disableAnimationsOf(context)` and collapse under reduced motion.
+- **Container Transitions:** Note preview routes open via smooth fade-through `OpenContainer` transitions.
 
 ---
 

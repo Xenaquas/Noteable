@@ -32,7 +32,6 @@ import '../schedule/schedule_tab.dart';
 import '../../view_models/tasks_vm.dart';
 import '../../widgets/smooth_refresh_indicator.dart';
 import '../home/locked_notes_page.dart';
-import 'widgets/dashboard_metrics.dart';
 import 'widgets/locked_vault.dart';
 import '../about/about_screen.dart';
 import '../settings/notification_center_screen.dart';
@@ -691,17 +690,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   String _greeting() {
     final hour = DateTime.now().hour;
-    String timeGreeting;
     if (hour >= 5 && hour < 12) {
-      timeGreeting = 'Good morning';
+      return 'Good morning';
     } else if (hour >= 12 && hour < 17) {
-      timeGreeting = 'Good afternoon';
+      return 'Good afternoon';
     } else if (hour >= 17 && hour < 22) {
-      timeGreeting = 'Good evening';
+      return 'Good evening';
     } else {
-      timeGreeting = 'Good night';
+      return 'Good night';
     }
-    return '$timeGreeting, explorer';
   }
 }
 
@@ -1544,10 +1541,6 @@ class _AllPaneState extends ConsumerState<_AllPane> {
         final recentNotes = _recentNotes(notesVm.notes);
         final lockedNotes = notesVm.notes.where((n) => n.isLocked).toList();
         final attachmentsTotal = _attachmentTotal(notesVm);
-        final useWrapMetrics = constraints.maxWidth >= 900;
-        final metricsLoading =
-            (notesVm.isLoading && notesVm.notes.isEmpty) ||
-                (tasksVm.isLoading && tasksVm.allTasks.isEmpty);
 
         return SmoothRefreshIndicator(
           onRefresh: () async {
@@ -1605,221 +1598,40 @@ class _AllPaneState extends ConsumerState<_AllPane> {
                     ),
                   ),
                 ),
+                // 3. RECENT NOTES SECTION (Notes-First Discovery)
                 SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                    child: DashboardMetrics(
-                      metrics: [
-                        DashboardMetricData(
-                          label: 'File Manager',
-                          value: '$attachmentsTotal',
-                          subtitle: 'Media files',
-                          icon: Icons.insert_drive_file_outlined,
-                          color: colors.tertiary,
-                          onTap: () => _openAttachments(context),
-                        ),
-                        DashboardMetricData(
-                          label: 'Secret',
-                          value: lockedNotes.isEmpty
-                              ? 'Setup'
-                              : '${lockedNotes.length}',
-                          subtitle: lockedNotes.isEmpty
-                              ? 'Tap to lock notes'
-                              : 'Private notes',
-                          icon: Icons.lock_outline_rounded,
-                          color: colors.secondaryContainer,
-                          onTap: () => _openVault(context, lockedNotes),
-                        ),
-                      ],
-                      useWrap: useWrapMetrics,
-                      condensed: _collapseProgress > 0.05,
-                      isLoading: metricsLoading,
-                    ),
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                    child: AnimatedBuilder(
-                      animation: widget.vaultSession,
-                      builder: (context, _) => LockedNotesQuickCard(
-                        lockedCount: lockedNotes.length,
-                        unlocked: widget.vaultSession.unlocked,
-                        onTap: () => _openVault(context, lockedNotes),
-                      ),
-                    ),
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: 12,
-                      runSpacing: 8,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Focus now',
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w800),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Do these first.',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: colors.onSurfaceVariant),
-                            ),
-                          ],
-                        ),
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            IconButton(
-                              tooltip: 'Mark all done',
-                              onPressed: focusTasks.isEmpty
-                                  ? null
-                                  : () async {
-                                      try {
-                                        await ref
-                                            .read(tasksVmProvider)
-                                            .markTasksComplete(focusTasks);
-                                      } catch (_) {
-                                        if (!context.mounted) return;
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Could not complete all focus tasks.',
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                    },
-                              icon: const Icon(Icons.done_all),
-                            ),
-                            PopupMenuButton<FocusSort>(
-                              tooltip: 'Sort focus tasks',
-                              onSelected: ref.read(tasksVmProvider).setFocusSort,
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(
-                                  value: FocusSort.priority,
-                                  child: Text('Priority first'),
-                                ),
-                                PopupMenuItem(
-                                  value: FocusSort.due,
-                                  child: Text('Due date'),
-                                ),
-                                PopupMenuItem(
-                                  value: FocusSort.updated,
-                                  child: Text('Recently updated'),
-                                ),
-                              ],
-                              icon: const Icon(Icons.sort),
-                            ),
-                            TextButton(
-                              onPressed: widget.onShowTasks,
-                              child: const Text('Open tasks'),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (tasksVm.isLoading)
-                  const _FocusListSkeleton()
-                else if (focusTasks.isEmpty)
-                  SliverToBoxAdapter(
-                    child: _FocusEmpty(
-                      onAddTask: () => widget.onOpenTaskEditor(),
-                    ),
-                  )
-                else
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: 230,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                        scrollDirection: Axis.horizontal,
-                        physics: const BouncingScrollPhysics(),
-                        itemBuilder: (context, index) {
-                          final task = focusTasks[index];
-                          return SizedBox(
-                            width: 320,
-                            child: _FocusCard(
-                              task: task,
-                              onOpen: () => widget.onOpenTaskEditor(task: task),
-                              onToggle: () async {
-                                HapticFeedback.lightImpact();
-                                final ok = await ref
-                                    .read(tasksVmProvider)
-                                    .toggleCompleteSafe(task);
-                                if (!ok && context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Could not update task. Please try again.',
-                                      ),
-                                    ),
-                                  );
-                                }
-                              },
-                            ),
-                          );
-                        },
-                        separatorBuilder: (_, __) => const SizedBox(width: 12),
-                        itemCount: focusTasks.length,
-                      ),
-                    ),
-                  ),
-                const SliverToBoxAdapter(child: SizedBox(height: 8)),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Recent notes',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        TextButton(
-                          onPressed: widget.onShowNotes,
-                          child: const Text('View all'),
-                        ),
-                      ],
+                  child: _DashboardSectionHeader(
+                    title: 'Recent notes',
+                    subtitle: 'Latest captured thoughts',
+                    action: TextButton(
+                      onPressed: widget.onShowNotes,
+                      child: const Text('View all'),
                     ),
                   ),
                 ),
                 if (notesVm.isLoading && recentNotes.isEmpty)
                   _ContentListBuilder.masonry(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                     crossAxisCount: gridCount,
                     mainAxisSpacing: 16,
                     crossAxisSpacing: 16,
                     itemCount: 6,
-                    itemBuilder: (_, __) => const _NoteSkeleton()
-                        .animate(onPlay: (c) => c.repeat())
-                        .shimmer(duration: 1200.ms),
+                    itemBuilder: (context, __) => MediaQuery.disableAnimationsOf(context)
+                        ? const _NoteSkeleton()
+                        : const _NoteSkeleton()
+                            .animate(onPlay: (c) => c.repeat())
+                            .shimmer(duration: 1200.ms),
                   )
                 else if (recentNotes.isEmpty)
                   SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                      child: _EmptyState(
-                        onAction: () => widget.onOpenNote(),
-                      ),
+                    child: _RecentNotesDashboardEmpty(
+                      onAddNote: () => widget.onOpenNote(),
                     ),
                   )
                 else
                   (viewMode == ViewMode.grid
                       ? _ContentListBuilder.masonry(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                           crossAxisCount: gridCount,
                           mainAxisSpacing: 16,
                           crossAxisSpacing: 16,
@@ -1872,7 +1684,7 @@ class _AllPaneState extends ConsumerState<_AllPane> {
                           },
                         )
                       : _ContentListBuilder.list(
-                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                           itemCount: recentNotes.length,
                           itemBuilder: (context, index) {
                             final note = recentNotes[index];
@@ -1929,7 +1741,171 @@ class _AllPaneState extends ConsumerState<_AllPane> {
                             );
                           },
                         )),
+                // 4. FOCUS NOW SECTION (Actionable Tasks)
+                SliverToBoxAdapter(
+                  child: _DashboardSectionHeader(
+                    title: 'Focus now',
+                    subtitle: 'Priority and upcoming tasks',
+                    action: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Mark all done',
+                          iconSize: 20,
+                          visualDensity: VisualDensity.compact,
+                          onPressed: focusTasks.isEmpty
+                              ? null
+                              : () async {
+                                  try {
+                                    await ref
+                                        .read(tasksVmProvider)
+                                        .markTasksComplete(focusTasks);
+                                  } catch (_) {
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(
+                                      context,
+                                    ).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Could not complete all focus tasks.',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                },
+                          icon: const Icon(Icons.done_all),
+                        ),
+                        PopupMenuButton<FocusSort>(
+                          tooltip: 'Sort focus tasks',
+                          iconSize: 20,
+                          onSelected: ref.read(tasksVmProvider).setFocusSort,
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: FocusSort.priority,
+                              child: Text('Priority first'),
+                            ),
+                            PopupMenuItem(
+                              value: FocusSort.due,
+                              child: Text('Due date'),
+                            ),
+                            PopupMenuItem(
+                              value: FocusSort.updated,
+                              child: Text('Recently updated'),
+                            ),
+                          ],
+                          icon: const Icon(Icons.sort),
+                        ),
+                        TextButton(
+                          onPressed: widget.onShowTasks,
+                          child: const Text('Open tasks'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (tasksVm.isLoading)
+                  const _FocusListSkeleton()
+                else if (focusTasks.isEmpty)
                   SliverToBoxAdapter(
+                    child: _FocusEmpty(
+                      onAddTask: () => widget.onOpenTaskEditor(),
+                    ),
+                  )
+                else
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: 230,
+                      child: ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        itemBuilder: (context, index) {
+                          final task = focusTasks[index];
+                          return SizedBox(
+                            width: 320,
+                            child: _FocusCard(
+                              task: task,
+                              onOpen: () => widget.onOpenTaskEditor(task: task),
+                              onToggle: () async {
+                                HapticFeedback.lightImpact();
+                                final ok = await ref
+                                    .read(tasksVmProvider)
+                                    .toggleCompleteSafe(task);
+                                if (!ok && context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Could not update task. Please try again.',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                            ),
+                          );
+                        },
+                        separatorBuilder: (_, __) => const SizedBox(width: 12),
+                        itemCount: focusTasks.length,
+                      ),
+                    ),
+                  ),
+                // 5. QUICK ACCESS SECTION (Consolidated Utilities)
+                const SliverToBoxAdapter(
+                  child: _DashboardSectionHeader(
+                    title: 'Quick access',
+                    subtitle: 'Files and private vault',
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: LayoutBuilder(
+                      builder: (context, c) {
+                        final fileCard = _QuickAccessCard(
+                          title: 'File Manager',
+                          subtitle: attachmentsTotal == 1
+                              ? '1 attached file'
+                              : '$attachmentsTotal attached files',
+                          icon: Icons.folder_open_outlined,
+                          onTap: () => _openAttachments(context),
+                        );
+                        final vaultCard = AnimatedBuilder(
+                          animation: widget.vaultSession,
+                          builder: (context, _) => _QuickAccessCard(
+                            title: 'Private Vault',
+                            subtitle: lockedNotes.isEmpty
+                                ? 'No locked notes'
+                                : '${lockedNotes.length} locked ${lockedNotes.length == 1 ? 'note' : 'notes'}',
+                            icon: lockedNotes.isEmpty
+                                ? Icons.lock_outline_rounded
+                                : (widget.vaultSession.unlocked
+                                    ? Icons.lock_open_rounded
+                                    : Icons.lock_outline_rounded),
+                            onTap: () => _openVault(context, lockedNotes),
+                          ),
+                        );
+
+                        if (c.maxWidth >= 540) {
+                          return Row(
+                            children: [
+                              Expanded(child: fileCard),
+                              const SizedBox(width: 12),
+                              Expanded(child: vaultCard),
+                            ],
+                          );
+                        }
+                        return Column(
+                          children: [
+                            fileCard,
+                            const SizedBox(height: 8),
+                            vaultCard,
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
                     child: SizedBox(height: _fabClearance(context)),
                   ),
               ],
@@ -1937,6 +1913,230 @@ class _AllPaneState extends ConsumerState<_AllPane> {
           ),
         );
       },
+    );
+  }
+}
+
+class _DashboardSectionHeader extends StatelessWidget {
+  const _DashboardSectionHeader({
+    required this.title,
+    this.subtitle,
+    this.action,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (action != null) action!,
+        ],
+      ),
+    );
+  }
+}
+
+class _RecentNotesDashboardEmpty extends StatelessWidget {
+  const _RecentNotesDashboardEmpty({required this.onAddNote});
+
+  final VoidCallback onAddNote;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: colors.surfaceContainer,
+          borderRadius: AppRadii.lgRadius,
+          border: Border.all(
+            color: colors.outlineVariant.withValues(alpha: 0.35),
+            width: 1.0,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: colors.primary.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.auto_stories_outlined,
+                size: 20,
+                color: colors.primary,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'No notes yet',
+                    style: textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Tap "New note" to begin writing.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            TextButton.icon(
+              onPressed: onAddNote,
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('Write'),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickAccessCard extends StatelessWidget {
+  const _QuickAccessCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadii.lgRadius,
+        splashColor: colors.primary.withValues(alpha: 0.1),
+        highlightColor: colors.primary.withValues(alpha: 0.05),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerHighest,
+            borderRadius: AppRadii.lgRadius,
+            border: Border.all(
+              color: colors.outlineVariant.withValues(alpha: 0.35),
+              width: 1.0,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: colors.onSurface.withValues(alpha: 0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  icon,
+                  color: colors.primary,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: colors.onSurface,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: colors.onSurfaceVariant.withValues(alpha: 0.6),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -2841,21 +3041,26 @@ class _GreetingHeader extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.lgRadius,
+        border: Border.all(
+          color: colors.outlineVariant.withValues(alpha: 0.35),
+          width: 1.0,
+        ),
       ),
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             greeting,
             style: textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
-            'Ready to capture ideas?',
+            'Your quiet space for notes, tasks, and daily focus.',
             style: textTheme.bodyMedium?.copyWith(
               color: colors.onSurfaceVariant,
             ),

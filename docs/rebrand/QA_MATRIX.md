@@ -1,10 +1,10 @@
 # NoteHaven Rebrand: Quality Assurance & Acceptance Matrix
 
-**Document Version:** 2.1.0  
-**Phase:** UI Modernization Phase 2 — Shared Application Shell, Contextual Creation & Overlay Reliability  
+**Document Version:** 2.2.0  
+**Phase:** UI Modernization Phase 3 — Notes-First Dashboard, Content Discovery & Empty-State Polish  
 **Date:** November 2026  
 **Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
-**Current Git Milestone Commit:** `8fbf67b8d83e4236334f60b78ac3cebab1dcaf0d` (`8fbf67b`)  
+**Current Git Milestone Commit:** `69ed83e18a8041c2c3116a445cb495db838b9759` (`69ed83e`)  
 **Target Specification:** [SIGNATURE.md](SIGNATURE.md) ("The Quiet Journal")  
 **Project:** `A:\Android Flutter\digital_memory`  
 
@@ -22,14 +22,14 @@ Reconciled directly from the supplied Claude/Gemini forensic teardown documents 
 | **U4** | Contrast compliance: Focus chips, past dates, text under 4.5:1 | Schedule, All | P0 | **ACCEPT** | Resolves low-contrast peach-on-cream labels; guarantees WCAG 2.1 AA/AAA compliance ($\ge 4.5:1$ for all text). | **Phase 1 (VERIFIED)** |
 | **U5** | Consistent header: floating search pill, tab hints, grid toggle only on Notes | All screens | P0 | **ACCEPT** | Unifies top header into steady `NoteHaven` title; grid toggle & sort restricted to Notes view; contextual search pills placed in pane bodies. | **Phase 2 (VERIFIED)** |
 | **U6** | Bottom padding clearance so content is never hidden behind FAB | All lists & empty states | P0 | **ACCEPT** | Adds dynamic bottom clearance `_fabClearance(context)` across all panes and schedule views, solving content occlusion behind FAB. | **Phase 2 (VERIFIED)** |
-| **U7** | Today dashboard restructure; streamline bento cards | Today (`_AllPane`), Drawer | P1 | **MODIFY** | Streamline bento cards into unified 3-column row, eliminating duplicate Secret / Locked notes banner while preserving live stats. | **Phase 5** |
+| **U7** | Today dashboard restructure; streamline bento cards | Today (`_AllPane`), Drawer | P1 | **ACCEPT** | Notes-first reordering: Recent notes at top, priority tasks next, consolidated Quick Access cards at bottom with real file/note counts; removed oversized "Setup" badge and duplicate privacy cards. | **Phase 3 (VERIFIED)** |
 | **U8** | Create menu as labeled pills with clear chevron | Extended FAB | P1 | **MODIFY** | Segmented creation pill with 1-tap contextual creation on active tab and chevron button opening accessible vertical creation sheet. | **Phase 2 (VERIFIED)** |
 | **U9** | Schedule: collapsible calendar, single filter row, day/week modes, now line | ScheduleTab | P1 | **ACCEPT** | Reduces 6-row header chrome overload on Schedule; ensures first event is visible without scrolling on standard displays. | **Phase 5** |
 | **U10** | Standardize Drawer to NavigationDrawer spec with 56dp tile rows | Drawer (`_AppDrawer`) | P1 | **MODIFY** | Standardized drawer tiles to 28dp pill geometry with 56dp tile height; connected real routes for File Manager, Reminders, About, Settings, Vault. | **Phase 2 (VERIFIED)** |
 | **U11** | Settings restructure; 16dp grouped cards; unified 24dp modal sheets | SettingsScreen | P1 | **ACCEPT** | Eliminates title wrapping at 2.0x text scale; groups settings into 16dp cards with 24dp bottom sheets and 20dp dialogs. | **Phase 5** |
 | **U12** | Task sections, counts, clean filter chips | TasksScreen | P1 | **MODIFY** | Organizes tasks into clean sections with counter chips while preserving existing completion toggle behavior and task-reminder persistence. | **Phase 5** |
 | **U13** | Terminology harmonization: use Event for calendar items; clean Focus label | Schedule, All | P1 | **MODIFY** | Standardizes "Event" for calendar items while retaining the tab label "Schedule" to avoid breaking routing and tests. | **Phase 5** |
-| **U14** | Empty states: calm illustration badge, starter pills, single headline | Notes, Tasks, Schedule | P1 | **ACCEPT** | Replaces generic spinners/text with Quiet Journal circular badges and calm starter prompts. | **Phase 4 / Phase 5** |
+| **U14** | Empty states: calm illustration badge, starter pills, single headline | Notes, Tasks, Schedule | P1 | **ACCEPT** | Updated with Quiet Journal circular illustration badges, editorial copy, and single prominent creation CTA; compact dashboard section empty state. | **Phase 3 (VERIFIED)** |
 | **U15** | Explicit theme: Pine Teal & Warm Alabaster default with dynamic color option | Whole app | P1 | **ACCEPT** | Core Phase 1 goal! Centralizes `#F7F6F2` canvas, `#276863` pine teal, `#95D4CE` mint, `#202A28` ink with light/dark semantic schemes. | **Phase 1 (VERIFIED)** |
 | **U16** | Comprehensive motion pass with reduced-motion check | Whole app | P2 | **ACCEPT** | Enforces `AppMotion.effective(context, duration)` to collapse animations to `Duration.zero` under reduced motion. | **Phase 1 (VERIFIED)** |
 | **U17** | Font selection verification against rendered font; no unapproved font deps | Whole app | P2 | **ACCEPT** | Verified Settings font selection matches rendered face; default is `Roboto`; `GoogleFonts` provides dynamic typography without bloat. | **Phase 1 (VERIFIED)** |
@@ -59,6 +59,11 @@ Reconciled directly from the supplied Claude/Gemini forensic teardown documents 
 | **QA-CLR-01** | **Layout Clearance** | FAB Occlusion Elimination | Dynamic bottom clearance $(56.0 \times \text{textScaler}) + 32.0 + \text{bottomInset}$ applied across All, Notes, Tasks, and Schedule scroll views. | **VERIFIED (Phase 2 PASS)** | Verified in `home_screen.dart` (`_fabClearance`) and `schedule_tab.dart`. |
 | **QA-ALM-01** | **Overlay Reliability** | Inexact Alarm Toast Suppression | Cold-start and task-save inexact alarm warnings suppressed from `synchronizationWarning`; floating snackbar behavior verified. | **VERIFIED (Phase 2 PASS)** | Verified in `tasks_vm.dart` and `test/widget_test.dart`. |
 | **QA-DWR-01** | **Drawer Navigation** | Complete Route Navigation | Standardized 28dp pill tiles with 56dp touch targets, functional routes for File Manager, Reminders, About, Settings, and Private notes. Zero NavigationRail. | **VERIFIED (Phase 2 PASS)** | Verified in `home_screen.dart` (`_AppDrawer`) and `test/notehaven_navigation_ux_04a_test.dart`. |
+| **QA-DSH-01** | **Dashboard Restructure** | Notes-First Ordering & Quick Access Consolidation | Recent Notes elevated to top sliver; Focus Now (priority tasks) second; consolidated Quick Access cards (File Manager & Private Vault) at bottom; removed oversized "Setup" card. | **VERIFIED (Phase 3 PASS)** | Verified in `home_screen.dart` (`_AllPane`, `_QuickAccessCard`) and automated flow tests. |
+| **QA-DSH-02** | **Dashboard Header** | Neutral Greeting & Uniform Section Headers | Removed generic "explorer" phrasing in favor of quiet time greeting (`$timeGreeting`) with editorial subtitle; unified `_DashboardSectionHeader` component across all sections. | **VERIFIED (Phase 3 PASS)** | Verified in `home_screen.dart` (`_GreetingHeader`, `_DashboardSectionHeader`). |
+| **QA-CRD-01** | **Card Legibility** | NoteCard Clear Visual Hierarchy | Clean reading order: Title, 2-line body preview (in both List and Grid views), category chip, modified date, and attachment badges; strict defense-in-depth secret redaction. | **VERIFIED (Phase 3 PASS)** | Verified in `note_card.dart` and `test/notes_landing_ux_01a_test.dart` (12/12 PASS). |
+| **QA-EMP-01** | **Empty State Polish** | Calm Illustration Badge & Single Creation CTA | Quiet Journal empty state with circular illustration badges and warm editorial copy; compact dashboard section empty state (`_RecentNotesDashboardEmpty`); single prominent creation CTA. | **VERIFIED (Phase 3 PASS)** | Verified in `home_screen.dart` and `test/notehaven_empty_states_ux_04c_test.dart` (16/16 PASS). |
+| **QA-MOT-02** | **Motion & Tactile** | Quiet Journal Ripple & Reduced Motion Shimmer | NoteCard tactile ink ripple (`splashColor` / `highlightColor` with primary alpha 0.1/0.05); skeleton shimmers respect `MediaQuery.disableAnimationsOf(context)`; smooth fade-through `OpenContainer`. | **VERIFIED (Phase 3 PASS)** | Verified in `note_card.dart`, `app_tokens.dart`, and `app_theme_test.dart`. |
 
 ---
 

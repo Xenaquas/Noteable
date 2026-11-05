@@ -182,13 +182,41 @@ class NoteCard extends StatelessWidget {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      _CategoryChip(label: category, compact: true),
-                      const SizedBox(height: 10),
-                      _AttachmentRow(
-                        attachments: attachments,
-                        updatedAt: updatedAt,
+                      if (preview.isNotEmpty && preview != 'Start writing...') ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          preview,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _CategoryChip(label: category, compact: true),
+                          Text(
+                            dateLabel,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
+                      if (attachments.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        _AttachmentRow(
+                          attachments: attachments,
+                          updatedAt: updatedAt,
+                          showDate: false,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -262,6 +290,8 @@ class NoteCard extends StatelessWidget {
         onTap: onTap,
         onLongPress: onLongPress,
         borderRadius: borderRadius,
+        splashColor: colors.primary.withValues(alpha: 0.1),
+        highlightColor: colors.primary.withValues(alpha: 0.05),
         child: Stack(
           children: [
             AnimatedContainer(
@@ -352,10 +382,12 @@ class _AttachmentRow extends StatelessWidget {
   const _AttachmentRow({
     required this.attachments,
     required this.updatedAt,
+    this.showDate = true,
   });
 
   final List<AttachmentEntity> attachments;
   final DateTime updatedAt;
+  final bool showDate;
 
   @override
   Widget build(BuildContext context) {
@@ -370,8 +402,10 @@ class _AttachmentRow extends StatelessWidget {
         for (final entry in visible) _AttachmentBadge(label: entry.key, count: entry.value),
         if (extra > 0) _MorePill(count: extra),
       ]),
-      const SizedBox(height: 4),
-      Text(dateLabel, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+      if (showDate) ...[
+        const SizedBox(height: 4),
+        Text(dateLabel, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+      ],
     ]);
   }
 

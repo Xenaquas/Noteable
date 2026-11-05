@@ -1,13 +1,13 @@
 # NoteHaven Rebrand: Milestone History & Design Decision Log
 
-**Document Version:** 2.1.0  
-**Phase:** UI Modernization Phase 2 — Shared Application Shell, Contextual Creation & Overlay Reliability  
+**Document Version:** 2.2.0  
+**Phase:** UI Modernization Phase 3 — Notes-First Dashboard, Content Discovery & Empty-State Polish  
 **Date:** November 2026  
 **Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
-**Current Milestone Commit:** `8fbf67b8d83e4236334f60b78ac3cebab1dcaf0d` (`8fbf67b`)  
+**Current Milestone Commit:** `69ed83e18a8041c2c3116a445cb495db838b9759` (`69ed83e`)  
 **Project:** `A:\Android Flutter\digital_memory`  
 **Primary Reviewer:** Antigravity Coding IDE / EGM Review  
-**Execution:** Shared Shell, Contextual Creation & Overlay Normalization (Zero feature / screen regressions)  
+**Execution:** Notes-First Dashboard, Content Discovery & Empty-State Polish (Zero feature / screen regressions)  
 
 ---
 
@@ -779,6 +779,115 @@ In accordance with EGM engineering standards, an adversarial design review of th
   - `flutter test test/notehaven_theme_ux_04b_test.dart`: **14 / 14 PASS**
 - **Total Tests Verified:** **50 / 50 PASS across 7 core suites.**
 - **Phase 2 Verification Gate:** **ALL CRITERIA VERIFIED (PASS / GO)**.
+
+---
+
+## 11. UI Modernization Phase 3: Notes-First Dashboard, Content Discovery & Empty-State Polish
+
+### 11.1 Notes-First Dashboard Slivers Restructure (U7)
+- **Elimination of Dashboard Clutter & Premature Utilities:**
+  - Previously, `_AllPane` displayed a complex greeting, multiple wrapped metric badges (`DashboardMetrics`), an oversized promotional "Setup Private Notes" card, and duplicate privacy shortcuts that pushed active notes down below the fold.
+  - Reordered the sliver sequence in `_AllPane` to establish an immediate, notes-first visual hierarchy:
+    1. Greeting card (`_GreetingHeader`) with calm time-based greeting.
+    2. Contextual search trigger (`'Search notes and tasks'`).
+    3. **Recent Notes section** (`_DashboardSectionHeader` + list of up to 5 recent notes).
+    4. **Focus Now section** (`_DashboardSectionHeader` + prioritized tasks).
+    5. **Quick Access utilities** (`_QuickAccessCard` for File Manager and Private Vault).
+- **Consolidation of Privacy Entry Points:**
+  - Removed the oversized "Setup Private Notes" callout card and redundant inline privacy buttons.
+  - Consolidated private vault access into a single, clean `_QuickAccessCard` (`Icons.lock_outline`, `'Private Vault'`, count of locked notes).
+  - Consolidated File Manager access into an adjacent `_QuickAccessCard` (`Icons.folder_outlined`, `'File Manager'`, count of attached files).
+  - Preserved full functional routing to `/private` (`LockedNotesPage`) and `/attachments` (`AttachmentsScreen`).
+
+### 11.2 Single Creation CTA & Calm Empty State Polish (U14)
+- **Compact Dashboard Section Empty State:**
+  - Replaced the previous jarring full-screen empty state intrusions on the dashboard with `_RecentNotesDashboardEmpty`.
+  - Built as a quiet, compact row: circular book badge (`Icons.auto_stories_outlined`), warm title (`'No notes yet'`), subtle caption (`'Capture your first thought'`), and a subtle text button (`'Write'`).
+  - Leaves the primary creation affordance to the persistent segmented FAB, fulfilling the single prominent CTA guarantee.
+- **Notes Tab Empty State Polish:**
+  - Maintained Quiet Journal circular illustration badges (`Icons.note_alt_outlined` inside a 72dp circle with `primaryContainer` styling).
+  - Replaced tech-heavy copy with warm, editorial guidance: *"Your quiet space is ready. Capture a thought, an idea, or a reminder."*
+  - Dedicated single CTA: `FilledButton.icon('Create your first note')`, harmonized with the persistent segmented FAB.
+
+### 11.3 Neutral Human Greeting & Consistent Section Headers
+- **Neutral Greeting Copy:**
+  - Replaced generic "explorer" copy with neutral, warm human copy based strictly on time of day:
+    - 05:00–11:59: *"Good morning"*
+    - 12:00–16:59: *"Good afternoon"*
+    - 17:00–21:59: *"Good evening"*
+    - 22:00–04:59: *"Good night"*
+  - Subtitle updated to: *"Your quiet space for notes, tasks, and daily focus."*
+- **Unified Section Headers:**
+  - Built `_DashboardSectionHeader` as a reusable component applied uniformly across Recent Notes, Focus Now, and Quick Access.
+  - Uses `titleMedium` with `FontWeight.w700`, optional muted subtitle, and optional contextual action (such as sort menu or "View all" navigation).
+
+### 11.4 NoteCard Legibility Hierarchy & List View Preview Refinement
+- **Clear Reading Order in NoteCard:**
+  - List View now displays a clear 2-line body preview matching Grid View scannability (`maxLines: 2, overflow: TextOverflow.ellipsis`), with relaxed line height ($1.4\times$).
+  - Added formatted modified date stamp alongside the category chip in List view, moving date away from the attachment row to prevent duplicate dates.
+  - Category chip styled with `AppRadii.smRadius` (8dp), subtle background, and proper contrast.
+  - Attachment badges (images, files, audio, tasks) displayed cleanly in a non-wrapping row with `AppSpacing.xs` (4dp) gap.
+- **Defense-in-Depth Redaction Invariant:**
+  - Maintained strict redaction in `NoteCard`: locked notes show a discrete lock icon, redacted title placeholder, and zero body preview or metadata leakage in both widget rendering and the accessibility semantics tree.
+
+### 11.5 Motion, Tactile Ripple & Reduced-Motion Adaptations
+- **Tactile Ink Ripple:**
+  - Added Quiet Journal ink ripples to `NoteCard`:
+    - `splashColor: colors.primary.withValues(alpha: 0.1)`
+    - `highlightColor: colors.primary.withValues(alpha: 0.05)`
+  - Replaced abrupt square card touches with soft organic ripples respecting card corner geometry.
+- **Reduced Motion Compliance:**
+  - Ensured card transitions use `OpenContainer` with `AppMotion.effective(context, Duration(milliseconds: 300))`.
+  - Shimmer loading skeletons and animated icons check `MediaQuery.disableAnimationsOf(context)` to collapse animations when reduced motion is requested.
+
+---
+
+### 11.6 Architectural Decisions (Phase 3 Modernization)
+
+#### DEC-31: Notes-First Dashboard Sliver Sequencing
+- **Decision:** Reorder `_AllPane` slivers to place Recent Notes immediately below the greeting and search trigger, before Focus Now and Quick Access utilities.
+- **Rationale:** NoteHaven is fundamentally a notes-first product; users capture and access knowledge before day planning or viewing system metrics.
+
+#### DEC-32: Quick Access Consolidation & Setup Removal
+- **Decision:** Replace the oversized "Setup Private Notes" banner and duplicate privacy buttons with two compact 16dp `_QuickAccessCard` widgets for File Manager and Private Vault.
+- **Rationale:** Reduces visual noise, eliminates duplicate navigation pathways, and keeps utilities accessible without dominating the screen.
+
+#### DEC-33: Uniform Section Header Typography
+- **Decision:** Unify all dashboard and pane section headers using `_DashboardSectionHeader` with `titleMedium`, `FontWeight.w700`, and consistent padding (`AppSpacing.md`).
+- **Rationale:** Eliminates disparate font sizes, misaligned action buttons, and inconsistent padding across dashboard sections.
+
+#### DEC-34: NoteCard Readable Preview in List View
+- **Decision:** Add a 2-line plain-text snippet to `NoteCard` in List View, accompanied by modified date and category chip.
+- **Rationale:** Elevates List View scannability to match Grid View, allowing users to identify note content without opening the editor.
+
+#### DEC-35: Compact Section Empty State & Single Primary CTA Guarantee
+- **Decision:** Render a compact, quiet inline banner (`_RecentNotesDashboardEmpty`) when no recent notes exist on the dashboard, reserving the single primary CTA for the persistent FAB.
+- **Rationale:** Prevents giant empty-state illustrations from displacing task content on the dashboard while maintaining Material 3 single primary action principles.
+
+#### DEC-36: Deferral of Category Filtering to Future Roadmap
+- **Decision:** Do not inject non-functional decorative category filter chips into the Notes header; record category filtering as a roadmap feature requiring `HomeViewModel` state machine support.
+- **Rationale:** In accordance with user instruction, avoids decorative UI debt that does not correspond to working backend or viewmodel logic.
+
+---
+
+### 11.7 Verification Test Execution Summary
+
+- **Static Analysis:**
+  - Command: `flutter analyze --no-pub`
+  - Result: **0 issues found! (Clean - ran in 30.4s)**
+- **Test Suites Executed:**
+  - `flutter test test/notes_landing_ux_01a_test.dart`: **12 / 12 PASS**
+  - `flutter test test/notehaven_empty_states_ux_04c_test.dart`: **16 / 16 PASS**
+  - `flutter test test/notehaven_home_ux_test.dart`: **1 / 1 PASS**
+  - `flutter test test/notehaven_navigation_ux_04a_test.dart`: **12 / 12 PASS**
+  - `flutter test test/notehaven_responsive_ux_04a_r_test.dart`: **5 / 5 PASS**
+  - `flutter test test/widget_test.dart`: **1 / 1 PASS**
+  - `flutter test test/theme/app_theme_test.dart`: **5 / 5 PASS**
+  - `flutter test test/notehaven_theme_ux_04b_test.dart`: **14 / 14 PASS**
+- **Total Tests Verified:** **66 / 66 PASS across 8 suites.**
+- **Phase 3 Verification Gate:** **ALL CRITERIA VERIFIED (PASS / GO)**.
+
+---
 
 ---
 
