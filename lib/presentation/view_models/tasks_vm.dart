@@ -286,7 +286,11 @@ class TasksViewModel extends ChangeNotifier {
   Future<void> _synchronize() async {
     try {
       await _notificationSyncService.reschedulePending(DateTime.utc(9999));
-      synchronizationWarning = _notificationSyncService.issue.value;
+      final issueVal = _notificationSyncService.issue.value;
+      // Inexact scheduling is standard Android behavior on Android 14+, not a critical error
+      synchronizationWarning = (issueVal != null && !issueVal.contains('Exact alarms are unavailable'))
+          ? issueVal
+          : null;
     } catch (_) {
       synchronizationWarning =
           'Saved on device; notification synchronization needs retry.';

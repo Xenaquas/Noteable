@@ -1,13 +1,13 @@
 # NoteHaven Rebrand: Milestone History & Design Decision Log
 
-**Document Version:** 2.0.0  
-**Phase:** UI Modernization Phase 1 — Source Audit, Design Signature & Theme Foundation  
+**Document Version:** 2.1.0  
+**Phase:** UI Modernization Phase 2 — Shared Application Shell, Contextual Creation & Overlay Reliability  
 **Date:** November 2026  
 **Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
 **Current Milestone Commit:** `8fbf67b8d83e4236334f60b78ac3cebab1dcaf0d` (`8fbf67b`)  
 **Project:** `A:\Android Flutter\digital_memory`  
 **Primary Reviewer:** Antigravity Coding IDE / EGM Review  
-**Execution:** Audit, Specification Lock & Theme Foundation (Zero feature / screen regressions)  
+**Execution:** Shared Shell, Contextual Creation & Overlay Normalization (Zero feature / screen regressions)  
 
 ---
 
@@ -657,6 +657,128 @@ In accordance with EGM engineering standards, an adversarial design review of th
   - Result: **14 / 14 PASS (100%)**
   - Tests verified: Default theme fallback, custom accent precedence (T07), font scaling (T09), reduced motion (T14), and appearance resolution.
 - **Phase 1 Verification Gate:** **ALL CRITERIA VERIFIED (PASS / GO)**.
+
+---
+
+## 10. UI Modernization Phase 2: Shared Application Shell, Contextual Creation & Overlay Reliability
+
+### 10.1 Shared AppBar & Header Layout Harmonization (U5)
+- **Elimination of Header Jumping:**
+  - Previously, switching between `All` and `Notes` caused jarring layout jumps because `_AllPane` injected a `TextButton.icon` search trigger directly into the `AppBar.title`, while `Notes` used a static title `Text('NoteHaven')` and rendered search within the pane body.
+  - Standardized `AppBar.title` across all four workspace tabs (`All`, `Notes`, `Tasks`, `Schedule`) to a steady, non-jumping title: `Text('NoteHaven', style: TextStyle(fontWeight: FontWeight.w700))`.
+  - Moved contextual search affordances directly into the body slivers:
+    - `_AllPane`: `'Search notes and tasks'`
+    - `_NotesPane`: `'Search notes'`
+    - `_TasksPane`: `'Search tasks'`
+    - `ScheduleTab`: Intentionally omitted to avoid presenting a misleading or non-functional search UI.
+- **Action Scoping & Redundancy Reduction:**
+  - Restricted Grid/Masonry toggle and Note Sorting menu strictly to the `Notes` tab (`_tabController.index == 1`).
+  - Added dedicated "Today" jump action button strictly to the `Schedule` tab (`_tabController.index == 3`).
+  - Eradicated duplicate popup menu (`Backup`, `Sort`, `Settings`) from the top AppBar since all three actions are prominently and authoritatively accessible via the slide-out navigation drawer.
+
+### 10.2 TabBar Ripple & Highlight Normalization (U3)
+- **Geometry & Touch Highlight Refinement:**
+  - Configured `TabBarIndicatorSize.label` with smooth capsule underline geometry.
+  - Set `dividerColor: Colors.transparent` to eliminate the harsh grey hairline separating the tab bar from content.
+  - Configured `splashBorderRadius: BorderRadius.circular(20)` and an explicit `overlayColor` utilizing `primary.withValues(alpha: 0.12)` for pressed, hovered, and focused states.
+  - This completely eradicates the boxy grey rectangular touch highlights that previously appeared when tapping tabs, replacing them with refined, pill-shaped ripple feedback.
+
+### 10.3 Segmented Contextual Creation Pill & Modal Speed Dial (U1, U8)
+- **Unified Physical Pill Control:**
+  - Resolved the conflicting dual-FAB layout (competing floating buttons with separate shadows and overlapping hit areas) by combining them into a single cohesive segmented pill control.
+  - Outer container constructed using `Material` with `StadiumBorder`, elevation `3.0`, and `colorScheme.primaryContainer`.
+  - Clean vertical divider (`VerticalDivider`, 24dp height, `outlineVariant` at 30% alpha) separates the primary creation action from the secondary speed-dial trigger.
+- **Primary Contextual Action (Left Segment):**
+  - Implemented as `FloatingActionButton.extended` with elevation 0.
+  - Dynamically updates icon and label according to the active tab:
+    - `All` (index 0) & `Notes` (index 1): `New note` (`Icons.edit_outlined`) -> routes directly to `NoteEditorScreen`.
+    - `Tasks` (index 2): `New task` (`Icons.add_task_outlined`) -> opens task editor modal sheet.
+    - `Schedule` (index 3): `New schedule` (`Icons.event_outlined`) -> opens schedule event editor sheet.
+  - Removed redundant `FilledButton.icon('New task')` from the `_TasksPane` header, resolving U1.
+- **Secondary Speed Dial (Right Segment):**
+  - Implemented as attached `FloatingActionButton.small` with elevation 0, tooltip `'More creation options'`, and chevron icon.
+  - Opens `_showCreationOptions` modal bottom sheet (`BorderRadius.vertical(top: Radius.circular(24))`).
+  - Provides vertical, accessible `ListTile` options:
+    - `Text note` (`Icons.description_outlined`)
+    - `Task` (`Icons.check_circle_outline`)
+    - `Schedule event` (`Icons.calendar_today_outlined`)
+  - Features multi-tap race guards and immediate sheet dismissal to prevent double dispatch.
+
+### 10.4 Dynamic Layout Inset Clearance (U6)
+- **Derivation of Dynamic FAB Insets:**
+  - Implemented `double _fabClearance(BuildContext context)`:
+    $$\text{Clearance} = (56.0 \times \text{textScaler}) + 32.0 + \text{viewPadding.bottom}$$
+- **Application Across Scroll Views:**
+  - Injected `SliverToBoxAdapter(child: SizedBox(height: _fabClearance(context)))` at the foot of `_AllPane`, `_NotesPane`, and `_TasksPane`.
+  - Updated `ScheduleTab` empty state padding and timeline scroll view padding to dynamically include `(56.0 + 32.0 + bottomInset)`.
+  - Solves Systemic Gap 1 (content occlusion behind FAB) across all standard displays, foldables, and landscape tablet orientations.
+
+### 10.5 Inexact Alarm Warning Suppression & Overlay Reliability (U2)
+- **Startup Warning Clean-up:**
+  - Android 14+ restricts exact alarms by default unless explicitly granted by the user. `NotificationSyncService.issue` flagged this as an issue, triggering an unwelcome toast banner upon task save and cold start.
+  - In `lib/presentation/view_models/tasks_vm.dart`, filtered out `Exact alarms are unavailable` from `synchronizationWarning` so that normal, inexact alarm scheduling proceeds silently without alarming the user.
+- **Snackbar Behavior:**
+  - Verified `SnackBarBehavior.floating` across `AppTheme` with rounded corners (`AppRadii.lg`) ensuring toasts elevate cleanly above the segmented creation pill.
+
+### 10.6 Drawer Standardization & Complete Route Navigation (U10)
+- **Visual Grouping & Geometry:**
+  - Grouped drawer items under distinct semantic category headers: `Workspace` and `Personal & Preferences`.
+  - Formatted all drawer navigation items as 28dp pill `ListTile` widgets adhering to $\ge 48\text{dp}$ touch targets.
+- **Route Completeness:**
+  - Connected functional navigation destinations:
+    - `File Manager`: routes to `/attachments` (`AttachmentsScreen`)
+    - `Private notes`: routes to `/private` (`LockedNotesPage` / Vault)
+    - `Reminders`: routes to `/reminders` (`NotificationCenterScreen`)
+    - `Settings`: routes to `/settings` (`SettingsScreen`)
+    - `About`: routes to `/about` (`AboutScreen`)
+- **Strict Invariant Enforced:** Zero `NavigationRail` injected across any viewport width (320dp to 1600dp).
+
+---
+
+### 10.7 Architectural Decisions (Phase 2 Modernization)
+
+#### DEC-25: Unified Steady AppBar & Body-Level Contextual Search
+- **Decision:** Lock `AppBar.title` to static `NoteHaven` branding across all tabs; render contextual search pills within pane bodies.
+- **Rationale:** Prevents disorienting layout recalculations and jumpiness when switching tabs while keeping search prominently discoverable.
+
+#### DEC-26: Segmented Dual-Action Creation Pill
+- **Decision:** Enclose primary contextual FAB and secondary chevron speed dial into a single segmented `Material` pill with `StadiumBorder` and elevation 3.
+- **Rationale:** Preserves instant 1-tap creation for the current tab while offering secondary creation options without multiple competing drop shadows or awkward spacing.
+
+#### DEC-27: Dynamic Derived Bottom Inset Clearance for FAB Occlusion
+- **Decision:** Compute FAB clearance dynamically taking into account `textScaleFactor` and `bottomInset`, and append as bottom padding to all scroll views.
+- **Rationale:** Permanently eliminates content occlusion under floating controls without clipping or requiring manual user scroll offsets.
+
+#### DEC-28: Inexact Alarm Toast Suppression on Cold Start & Save
+- **Decision:** Filter `Exact alarms are unavailable` from `tasksVm.synchronizationWarning`.
+- **Rationale:** Android 14+ inexact alarms are fully functional for standard task notifications; presenting a warning toast on cold start degraded user confidence and violated U2.
+
+#### DEC-29: TabBar Ripple Pill Boundary & Transparent Divider
+- **Decision:** Set `dividerColor: Colors.transparent`, `indicatorSize: TabBarIndicatorSize.label`, and configure `splashBorderRadius: BorderRadius.circular(20)` with custom `overlayColor`.
+- **Rationale:** Completely resolves boxy grey rectangular touch highlights on tabs (U3) and aligns the TabBar with Quiet Journal tactile pill styling.
+
+#### DEC-30: Drawer Hierarchy & Real Route Completion
+- **Decision:** Structure drawer into `Workspace` and `Personal & Preferences` groups, standardize to 28dp pills, and bind real routes for `File Manager`, `Reminders`, and `About`.
+- **Rationale:** Eliminates dead navigation stubs and improves feature discoverability while strictly preserving the zero NavigationRail constraint.
+
+---
+
+### 10.8 Verification Test Execution Summary
+
+- **Static Analysis:**
+  - Command: `flutter analyze --no-pub`
+  - Result: **0 issues found! (Clean - ran in 30.5s)**
+- **Home Screen & Navigation UX Suites:**
+  - `flutter test test/notehaven_home_ux_test.dart`: **1 / 1 PASS**
+  - `flutter test test/notehaven_navigation_ux_04a_test.dart`: **12 / 12 PASS**
+  - `flutter test test/notehaven_responsive_ux_04a_r_test.dart`: **5 / 5 PASS**
+  - `flutter test test/notes_landing_ux_01a_test.dart`: **12 / 12 PASS**
+- **Widget & Theme Suites:**
+  - `flutter test test/widget_test.dart`: **1 / 1 PASS**
+  - `flutter test test/theme/app_theme_test.dart`: **5 / 5 PASS**
+  - `flutter test test/notehaven_theme_ux_04b_test.dart`: **14 / 14 PASS**
+- **Total Tests Verified:** **50 / 50 PASS across 7 core suites.**
+- **Phase 2 Verification Gate:** **ALL CRITERIA VERIFIED (PASS / GO)**.
 
 ---
 

@@ -1,12 +1,12 @@
 # NoteHaven Design Signature: The Quiet Journal
 
-**Document Version:** 2.0.0  
-**Phase:** UI Modernization Phase 1 — Source Audit, Design Signature & Theme Foundation  
+**Document Version:** 2.1.0  
+**Phase:** UI Modernization Phase 2 — Shared Application Shell, Contextual Creation & Overlay Reliability  
 **Date:** November 2026  
 **Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
 **Current Git Milestone Commit:** `8fbf67b8d83e4236334f60b78ac3cebab1dcaf0d` (`8fbf67b`)  
 **Project:** `A:\Android Flutter\digital_memory`  
-**Status:** DESIGN SIGNATURE LOCKED & THEME FOUNDATION VERIFIED  
+**Status:** DESIGN SIGNATURE LOCKED, THEME FOUNDATION VERIFIED & PHASE 2 SHARED SHELL VERIFIED  
 
 ---
 
@@ -181,6 +181,84 @@ Typography is anchored on native Android **Roboto** with dynamic fallback to Goo
 | **EGM-03** | **Font Selection Divergence** | Claiming `Inter` without bundling or verifying actual rendering causes font mismatch where Settings displays 'Inter' while device renders system fallback. | **BLOCKING** | **RESOLVED:** Verified `Roboto` as canonical default; `GoogleFonts` provides dynamic typography loading without introducing unapproved font bundle bloat. |
 | **EGM-04** | **NavigationRail Confusion** | Historical documentation and older PRDs suggested injecting a side `NavigationRail` at $\ge 900\text{ dp}$. | **CRITICAL** | **RESOLVED:** Zero NavigationRail invariant strictly locked across all viewports (320dp–1600dp). Top TabBar and Drawer preserved universally. |
 | **EGM-05** | **Dead Theme Controller** | An unreferenced `theme_controller.dart` file using `FlexColorScheme` created dual-authority confusion. | **MODERATE** | **RESOLVED:** Deleted `lib/core/themes/theme_controller.dart`. `AppTheme` is established as the sole, single theme authority. |
+
+---
+
+## 8. UI Modernization Phase 2: Shared Shell, Contextual Creation & Overlay Reliability
+
+### 8.1 Shared AppBar Architecture
+- **Unified Header Identity:** The top AppBar maintains a steady, non-jumping title across all four primary tabs: `Text('NoteHaven', style: TextStyle(fontWeight: FontWeight.w700))`.
+- **Context-Aware Action Hygiene:**
+  - Grid/Masonry toggle and Note Sort action appear strictly on the **Notes** tab (`_tabController.index == 1`).
+  - "Today" jump button appears strictly on the **Schedule** tab (`_tabController.index == 3`).
+  - Duplicate, cluttering popup menu items (`Backup`, `Sort`, `Settings`) removed from the AppBar.
+- **Search Affordance Placement:**
+  - Search trigger is placed at the top of pane bodies rather than inside the AppBar, eliminating jumpy layout recalculations when switching between `All` and `Notes`.
+  - Contextual search hints:
+    - `_AllPane`: `'Search notes and tasks'`
+    - `_NotesPane`: `'Search notes'`
+    - `_TasksPane`: `'Search tasks'`
+    - `ScheduleTab`: No fake search bar.
+
+### 8.2 TabBar Ripple & Highlight Normalization (U3)
+- **Geometry & Indicators:**
+  - `indicatorSize: TabBarIndicatorSize.label` with curved capsule underline.
+  - `dividerColor: Colors.transparent` removes the harsh grey baseline divider line.
+  - `splashBorderRadius: BorderRadius.circular(20)` encapsulates touch ripples within pill geometry.
+- **Touch Overlays:**
+  - `overlayColor` configured with `WidgetStateProperty.resolveWith` using `primary.withValues(alpha: 0.12)` for hover/focused/pressed states.
+  - Completely eliminates rectangular grey selection artifacts and boxy splash squares across all themes.
+
+### 8.3 Contextual Segmented Creation Pill (U1, U8)
+- **Physical Construction:**
+  - Replaces clumsy dual-FAB layouts with a single cohesive segmented pill control.
+  - Outer container: `Material` with `StadiumBorder`, elevation `3.0`, and primary container background.
+  - Vertical divider: 24dp high subtle divider (`outlineVariant` at 30% alpha) cleanly separating actions.
+- **Primary Action (Left):**
+  - Contextual `FloatingActionButton.extended` with elevation 0.
+  - Dynamically updates icon and label per active tab:
+    - Tab 0 (`All`): `New note` (`Icons.edit_outlined`)
+    - Tab 1 (`Notes`): `New note` (`Icons.edit_outlined`)
+    - Tab 2 (`Tasks`): `New task` (`Icons.add_task_outlined`)
+    - Tab 3 (`Schedule`): `New schedule` (`Icons.event_outlined`)
+  - Direct 1-tap dispatch to the relevant editor.
+- **Secondary Speed-Dial Trigger (Right):**
+  - Attached `FloatingActionButton.small` with `Icons.keyboard_arrow_up_rounded` and tooltip `'More creation options'`.
+  - Opens `_showCreationOptions` modal bottom sheet (`BorderRadius.vertical(top: Radius.circular(24))`).
+  - Accessible vertical `ListTile` rows with clear iconography:
+    - `Text note` (`Icons.description_outlined`)
+    - `Task` (`Icons.check_circle_outline`)
+    - `Schedule event` (`Icons.calendar_today_outlined`)
+  - Guards against multi-tap race conditions and double-dispatch; zero unverified checklist schemas.
+
+### 8.4 Dynamic Layout Clearance Contract (U6)
+- **Mathematical Inset Formula:**
+  - Standard FAB clearance formula:
+    $$\text{Clearance} = (56.0 \times \text{textScaler}) + 32.0 + \text{viewPadding.bottom}$$
+- **Application Across Panes:**
+  - `_AllPane`, `_NotesPane`, and `_TasksPane`: `SliverToBoxAdapter(child: SizedBox(height: _fabClearance(context)))` at the foot of each scroll view.
+  - `ScheduleTab`: Timeline scroll view and empty state padding dynamically include `(56.0 + 32.0 + bottomInset)`.
+  - Guarantees zero content occlusion behind the floating creation pill on any device or orientation.
+
+### 8.5 Overlay Reliability & Inexact Alarm Notice Suppression (U2)
+- **Cold-Start Warning Hygiene:**
+  - Filtered out `Exact alarms are unavailable` from `tasksVm.synchronizationWarning` upon task save and application startup.
+  - Android 14+ default inexact alarm scheduling no longer triggers noisy warning banners.
+- **Toast Clearance:**
+  - Verified `SnackBarBehavior.floating` with rounded corners (`AppRadii.lg`) lifting cleanly above the segmented FAB.
+
+### 8.6 Drawer Navigation Standard & Completeness (U10)
+- **Visual Grouping & Touch Targets:**
+  - Group headers: `Workspace` and `Personal & Preferences`.
+  - All navigation destinations formatted as 28dp pill `ListTile` items with min 48dp touch heights.
+- **Route Completeness:**
+  - Connects real application routes without dead ends:
+    - `File Manager`: `/attachments` (`AttachmentsScreen`)
+    - `Private notes`: `/private` (`LockedNotesPage` / Vault)
+    - `Reminders`: `/reminders` (`NotificationCenterScreen`)
+    - `Settings`: `/settings` (`SettingsScreen`)
+    - `About`: `/about` (`AboutScreen`)
+- **Strict Invariant Maintained:** Zero `NavigationRail` injected across any viewport width (320dp to 1600dp).
 
 ---
 

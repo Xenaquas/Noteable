@@ -34,6 +34,15 @@ import '../../widgets/smooth_refresh_indicator.dart';
 import '../home/locked_notes_page.dart';
 import 'widgets/dashboard_metrics.dart';
 import 'widgets/locked_vault.dart';
+import '../about/about_screen.dart';
+import '../settings/notification_center_screen.dart';
+
+double _fabClearance(BuildContext context) {
+  final bottomInset = MediaQuery.paddingOf(context).bottom;
+  final textScale =
+      (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.5);
+  return (56.0 * textScale) + 32.0 + bottomInset;
+}
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key, this.initialTabIndex = 1});
@@ -78,10 +87,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       route: '/private',
     ),
     _NavDestination(
+      icon: Icons.attach_file_outlined,
+      selectedIcon: Icons.attach_file,
+      label: 'File Manager',
+      route: '/attachments',
+    ),
+    _NavDestination(
+      icon: Icons.notifications_outlined,
+      selectedIcon: Icons.notifications,
+      label: 'Reminders',
+      route: '/reminders',
+    ),
+    _NavDestination(
       icon: Icons.settings_outlined,
       selectedIcon: Icons.settings,
       label: 'Settings',
       route: '/settings',
+    ),
+    _NavDestination(
+      icon: Icons.info_outline,
+      selectedIcon: Icons.info,
+      label: 'About',
+      route: '/about',
     ),
   ];
 
@@ -173,8 +200,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       _openPrivateNotes();
       return;
     }
+    if (route == '/attachments') {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const AttachmentsScreen()),
+      );
+      return;
+    }
+    if (route == '/reminders') {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const NotificationCenterScreen()),
+      );
+      return;
+    }
+    if (route == '/backup') {
+      _openSettings();
+      return;
+    }
     if (route == '/settings') {
       _openSettings();
+      return;
+    }
+    if (route == '/about') {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const AboutScreen()),
+      );
       return;
     }
   }
@@ -359,19 +408,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 onPressed: () => Scaffold.of(ctx).openDrawer(),
               ),
             ),
-            title: _tabController.index == 1
-                ? const Text('NoteHaven', maxLines: 1, overflow: TextOverflow.ellipsis)
-                : TextButton.icon(
-              icon: const Icon(Icons.search),
-              label: const Text('Search notes', maxLines: 1, overflow: TextOverflow.ellipsis),
-              style: TextButton.styleFrom(backgroundColor: colors.surfaceContainerHighest),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
+            title: const Text(
+              'NoteHaven',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontWeight: FontWeight.w700),
             ),
             actions: [
-                // Enhanced toggle button with animation
+              if (_tabController.index == 1) ...[
                 AnimatedSwitcher(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero : const Duration(milliseconds: 180),
+                  duration: AppMotion.effective(context, AppMotion.fast),
                   transitionBuilder: (child, animation) {
                     return RotationTransition(
                       turns: Tween<double>(
@@ -396,38 +442,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     },
                   ),
                 ),
-                PopupMenuButton<String>(
-                  position: PopupMenuPosition.under,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  onSelected: (v) {
-                    switch (v) {
-                      case 'backup':
-                        _handleNav('/settings');
-                        return;
-                      case 'settings':
-                        _handleNav('/settings');
-                        break;
-                      case 'sort':
-                        _showSortSheet(vm);
-                        break;
-                    }
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'backup',
-                      child: Text('Backup / Export'),
-                    ),
-                    PopupMenuItem(value: 'sort', child: Text('Sort')),
-                    PopupMenuItem(value: 'settings', child: Text('Settings')),
-                  ],
+                IconButton(
+                  icon: const Icon(Icons.sort),
+                  tooltip: 'Sort notes',
+                  onPressed: () => _showSortSheet(vm),
+                ),
+              ],
+              if (_tabController.index == 3)
+                IconButton(
+                  icon: const Icon(Icons.today_outlined),
+                  tooltip: 'Today',
+                  onPressed: () => setState(() => _scheduleRevision++),
                 ),
             ],
             bottom: TabBar(
               controller: _tabController,
               isScrollable: constraints.maxWidth < 600 &&
                   MediaQuery.textScalerOf(context).scale(14) > 20,
+              indicatorSize: TabBarIndicatorSize.label,
+              dividerColor: Colors.transparent,
+              overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
+                if (states.contains(WidgetState.pressed)) {
+                  return colors.primary.withValues(alpha: 0.12);
+                }
+                if (states.contains(WidgetState.focused)) {
+                  return colors.primary.withValues(alpha: 0.16);
+                }
+                if (states.contains(WidgetState.hovered)) {
+                  return colors.primary.withValues(alpha: 0.08);
+                }
+                return null;
+              }),
+              splashBorderRadius: BorderRadius.circular(20),
               tabs: const [
                 Tab(text: 'All'),
                 Tab(text: 'Notes'),
@@ -484,51 +530,152 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (_creationOpen) return;
     _creationOpen = true;
     FocusScope.of(context).unfocus();
+    final colors = Theme.of(context).colorScheme;
     try {
       final choice = await showModalBottomSheet<String>(
         context: context,
         useSafeArea: true,
         isScrollControlled: true,
         showDragHandle: true,
-        shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
-        builder: (ctx) => SingleChildScrollView(child: Padding(
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadii.sheetTopRadius,
+        ),
+        builder: (ctx) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-          child: Wrap(spacing: 12, runSpacing: 12, children: [
-            for (final entry in {'Text note': Icons.note_add_outlined, 'Task': Icons.task_alt, 'Schedule event': Icons.event_outlined}.entries)
-              ActionChip(
-                shape: RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
-                avatar: Icon(entry.value),
-                label: Text(entry.key),
-                onPressed: () => Navigator.pop(ctx, entry.key),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Text(
+                  'Create new',
+                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-          ]),
-        )),
+              ListTile(
+                shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
+                leading: Icon(Icons.note_add_outlined, color: colors.primary),
+                title: const Text('Text note', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text('Write a thought, memo, or rich note'),
+                onTap: () => Navigator.pop(ctx, 'Text note'),
+              ),
+              ListTile(
+                shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
+                leading: Icon(Icons.task_alt, color: colors.primary),
+                title: const Text('Task', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text('Add a to-do with due date and priority'),
+                onTap: () => Navigator.pop(ctx, 'Task'),
+              ),
+              ListTile(
+                shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
+                leading: Icon(Icons.event_outlined, color: colors.primary),
+                title: const Text('Schedule event', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text('Block time on your daily schedule'),
+                onTap: () => Navigator.pop(ctx, 'Schedule event'),
+              ),
+            ],
+          ),
+        ),
       );
       if (!mounted) return;
       if (choice == 'Text note') await _openEditor();
       if (choice == 'Task') await _openTaskEditor();
       if (choice == 'Schedule event') await _createSchedule();
-    } finally { _creationOpen = false; }
+    } finally {
+      _creationOpen = false;
+    }
   }
 
   Widget _buildFab(ColorScheme colors) {
     final tab = _tabController.index;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      if (MediaQuery.sizeOf(context).width < 420 && MediaQuery.textScalerOf(context).scale(1) > 1.5)
-        FloatingActionButton(heroTag: 'primary-create',
-          tooltip: tab == 2 ? 'New task' : tab == 3 ? 'New schedule' : 'New note',
-          onPressed: tab == 2 ? () => _openTaskEditor() : tab == 3 ? _createSchedule : () => _openEditor(),
-          child: const Icon(Icons.add))
-      else FloatingActionButton.extended(
-        heroTag: 'primary-create',
-        onPressed: tab == 2 ? () => _openTaskEditor() : tab == 3 ? _createSchedule : () => _openEditor(),
-        icon: Icon(tab == 2 ? Icons.task_alt : tab == 3 ? Icons.event_outlined : Icons.note_add_outlined),
-        label: Text(tab == 2 ? 'New task' : tab == 3 ? 'New schedule' : 'New note'),
+    final isCompact = MediaQuery.sizeOf(context).width < 420 &&
+        MediaQuery.textScalerOf(context).scale(1) > 1.5;
+
+    final primaryIcon = tab == 2
+        ? Icons.task_alt
+        : tab == 3
+            ? Icons.event_outlined
+            : Icons.note_add_outlined;
+
+    final primaryLabel = tab == 2
+        ? 'New task'
+        : tab == 3
+            ? 'New schedule'
+            : 'New note';
+
+    void onPrimaryTap() {
+      if (tab == 2) {
+        _openTaskEditor();
+      } else if (tab == 3) {
+        _createSchedule();
+      } else {
+        _openEditor();
+      }
+    }
+
+    return Material(
+      elevation: 3,
+      shape: const StadiumBorder(),
+      color: colors.primaryContainer,
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (isCompact)
+              FloatingActionButton(
+                heroTag: 'primary-create',
+                elevation: 0,
+                focusElevation: 0,
+                hoverElevation: 0,
+                highlightElevation: 0,
+                backgroundColor: colors.primaryContainer,
+                foregroundColor: colors.onPrimaryContainer,
+                tooltip: primaryLabel,
+                onPressed: onPrimaryTap,
+                child: Icon(primaryIcon),
+              )
+            else
+              FloatingActionButton.extended(
+                heroTag: 'primary-create',
+                elevation: 0,
+                focusElevation: 0,
+                hoverElevation: 0,
+                highlightElevation: 0,
+                backgroundColor: colors.primaryContainer,
+                foregroundColor: colors.onPrimaryContainer,
+                onPressed: onPrimaryTap,
+                icon: Icon(primaryIcon),
+                label: Text(
+                  primaryLabel,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            VerticalDivider(
+              width: 1,
+              thickness: 1,
+              color: colors.onPrimaryContainer.withValues(alpha: 0.15),
+            ),
+            FloatingActionButton.small(
+              heroTag: 'expand-create',
+              elevation: 0,
+              focusElevation: 0,
+              hoverElevation: 0,
+              highlightElevation: 0,
+              backgroundColor: colors.primaryContainer,
+              foregroundColor: colors.onPrimaryContainer,
+              tooltip: 'More creation options',
+              onPressed: _showCreationOptions,
+              child: const Icon(Icons.expand_less),
+            ),
+          ],
+        ),
       ),
-      const SizedBox(width: 8),
-      FloatingActionButton.small(heroTag: 'expand-create', tooltip: 'More creation options',
-        onPressed: _showCreationOptions, child: const Icon(Icons.expand_less)),
-    ]);
+    );
   }
 
   String _sortLabel(SortOption o) {
@@ -719,7 +866,9 @@ class _NotesPane extends ConsumerWidget {
                               _buildNoteItem(context, section.notes[i], ref, isGrid: false),
                         )),
                     ],
-                  const SliverToBoxAdapter(child: SizedBox(height: 96)),
+                  SliverToBoxAdapter(
+                    child: SizedBox(height: _fabClearance(context)),
+                  ),
                 ],
               ],
             ),
@@ -1427,6 +1576,37 @@ class _AllPaneState extends ConsumerState<_AllPane> {
                 ),
                 SliverToBoxAdapter(
                   child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: TextButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const SearchScreen()),
+                      ),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size.fromHeight(56),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        backgroundColor: colors.surfaceContainerLow,
+                        foregroundColor: colors.onSurfaceVariant,
+                        shape: StadiumBorder(
+                          side: BorderSide(
+                            color: colors.outlineVariant.withValues(alpha: 0.35),
+                            width: 1.0,
+                          ),
+                        ),
+                        textStyle: Theme.of(context).textTheme.bodyLarge,
+                        alignment: Alignment.centerLeft,
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.search),
+                          SizedBox(width: 12),
+                          Expanded(child: Text('Search notes and tasks')),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
                     child: DashboardMetrics(
                       metrics: [
@@ -1749,6 +1929,9 @@ class _AllPaneState extends ConsumerState<_AllPane> {
                             );
                           },
                         )),
+                  SliverToBoxAdapter(
+                    child: SizedBox(height: _fabClearance(context)),
+                  ),
               ],
             ),
           ),
@@ -2061,22 +2244,50 @@ class _TasksPaneState extends ConsumerState<_TasksPane> {
         slivers: [
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Tasks',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w800),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: Text(
+                'Tasks',
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const SearchScreen(),
+                  ),
+                ),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  backgroundColor:
+                      Theme.of(context).colorScheme.surfaceContainerLow,
+                  foregroundColor:
+                      Theme.of(context).colorScheme.onSurfaceVariant,
+                  shape: StadiumBorder(
+                    side: BorderSide(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .outlineVariant
+                          .withValues(alpha: 0.35),
+                      width: 1.0,
                     ),
                   ),
-                  FilledButton.icon(
-                    onPressed: () => widget.onOpenTaskEditor(),
-                    icon: const Icon(Icons.add),
-                    label: const Text('New task'),
-                  ),
-                ],
+                  textStyle: Theme.of(context).textTheme.bodyLarge,
+                  alignment: Alignment.centerLeft,
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.search),
+                    SizedBox(width: 12),
+                    Expanded(child: Text('Search tasks')),
+                  ],
+                ),
               ),
             ),
           ),
@@ -2214,6 +2425,9 @@ class _TasksPaneState extends ConsumerState<_TasksPane> {
                 ),
               ),
             ),
+          SliverToBoxAdapter(
+            child: SizedBox(height: _fabClearance(context)),
+          ),
         ],
       ),
     );

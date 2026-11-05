@@ -1187,7 +1187,12 @@ class _ScheduleDayView extends StatelessWidget {
 
       Widget emptyContent = Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          padding: EdgeInsets.fromLTRB(
+            24,
+            32,
+            24,
+            32 + (56.0 + 32.0 + MediaQuery.paddingOf(context).bottom),
+          ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Column(
@@ -1279,7 +1284,12 @@ class _ScheduleDayView extends StatelessWidget {
           ),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              8,
+              16,
+              16 + (56.0 + 32.0 + MediaQuery.paddingOf(context).bottom),
+            ),
             child: SizedBox(
               height: totalHours * _hourHeight,
               child: Row(
