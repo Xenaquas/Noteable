@@ -24,6 +24,7 @@ import '../../../domain/entities/note_entity.dart';
 import '../../../core/constants/app_tokens.dart';
 import '../../../core/services/note_authorization.dart';
 import '../../view_models/di.dart';
+import '../../view_models/app_settings_vm.dart';
 import '../../widgets/canvas_scaffold.dart';
 import '../../widgets/shimmer_skeleton.dart';
 
@@ -1052,6 +1053,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final settings = ref.watch(appSettingsProvider);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final width = MediaQuery.sizeOf(context).width;
@@ -1177,6 +1179,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     quillController: _quillController,
                     focusNode: _editorFocusNode,
                     scrollController: _editorScrollController,
+                    fontSizeScale: settings.fontSizeScale,
                     color: colors.surface,
                     lockedContainerColor: colors.surfaceContainerLow,
                     outlineColor: colors.outlineVariant.withValues(alpha: 0.4),
@@ -1918,6 +1921,7 @@ class _EditorCard extends StatelessWidget {
     required this.quillController,
     required this.focusNode,
     required this.scrollController,
+    required this.fontSizeScale,
     required this.color,
     required this.lockedContainerColor,
     required this.outlineColor,
@@ -1927,6 +1931,7 @@ class _EditorCard extends StatelessWidget {
   final quill.QuillController quillController;
   final FocusNode focusNode;
   final ScrollController scrollController;
+  final double fontSizeScale;
   final Color color;
   final Color lockedContainerColor;
   final Color outlineColor;
@@ -1945,15 +1950,23 @@ class _EditorCard extends StatelessWidget {
         children: [
           AbsorbPointer(
             absorbing: locked,
-            child: quill.QuillEditor.basic(
-              focusNode: focusNode,
-              controller: quillController,
-              scrollController: scrollController,
-              config: const quill.QuillEditorConfig(
-                padding: EdgeInsets.fromLTRB(0, 4, 0, 16),
-                placeholder: 'Start typing...',
-                autoFocus: false,
-                expands: false,
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: _SettingsTextScaler(
+                  systemScaler: MediaQuery.textScalerOf(context),
+                  factor: fontSizeScale,
+                ),
+              ),
+              child: quill.QuillEditor.basic(
+                focusNode: focusNode,
+                controller: quillController,
+                scrollController: scrollController,
+                config: const quill.QuillEditorConfig(
+                  padding: EdgeInsets.fromLTRB(0, 4, 0, 16),
+                  placeholder: 'Start typing...',
+                  autoFocus: false,
+                  expands: false,
+                ),
               ),
             ),
           ),
@@ -1998,6 +2011,29 @@ class _EditorCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Applies the app's editor scale on top of Android's accessibility scale.
+class _SettingsTextScaler extends TextScaler {
+  const _SettingsTextScaler({required this.systemScaler, required this.factor});
+
+  final TextScaler systemScaler;
+  final double factor;
+
+  @override
+  double scale(double fontSize) => systemScaler.scale(fontSize) * factor;
+
+  @override
+  double get textScaleFactor => scale(14) / 14;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _SettingsTextScaler &&
+      other.systemScaler == systemScaler &&
+      other.factor == factor;
+
+  @override
+  int get hashCode => Object.hash(systemScaler, factor);
 }
 
 class _PdfAttachmentViewer extends StatelessWidget {

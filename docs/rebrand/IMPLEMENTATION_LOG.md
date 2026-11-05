@@ -1,13 +1,15 @@
 # NoteHaven Rebrand: Milestone History & Design Decision Log
 
-**Document Version:** 2.3.0  
-**Phase:** UI Modernization Phase 4 — Tasks, Calendar, Agenda & Event Interaction  
-**Date:** November 2026  
-**Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
-**Current Milestone Commit:** `1128b7245b7f25be248677c77c0fcbf4f0bf209a` (`1128b72`)  
-**Project:** `A:\Android Flutter\digital_memory`  
-**Primary Reviewer:** Antigravity Coding IDE / EGM Review  
-**Execution:** Tasks, Calendar, Agenda & Event Interaction (Zero feature / screen regressions)  
+> **Current authority:** Sections 1–10 preserve earlier milestone records. Section 11 is the authoritative Phase 5 final audit for this local source tree and supersedes older acceptance, font-verification, test-count, and Android-device statements. In particular, the inherited Section 8 Android/DeepSeek/ZCode claims were not revalidated in this workspace and must not be used as final Phase 5 evidence.
+
+**Document Version:** 2.4.0<br>
+**Phase:** UI Modernization Phases 1–5 — final source audit and Phase 5 completion<br>
+**Date:** November 2026<br>
+**Audited Phase 5 Baseline Commit:** `7a59226cc9f6d6cb193fad77554389a419f2c157`<br>
+**Final Phase 5 Commit:** See the final local handoff; a commit cannot embed its own SHA.<br>
+**Project:** `A:\Android Flutter\digital_memory`<br>
+**Primary Reviewer:** Antigravity Coding IDE / EGM Review<br>
+**Execution:** Phase 1–4 completion audit plus Phase 5 Settings, consistency, and final QA<br>
 
 ---
 
@@ -106,7 +108,7 @@ flowchart LR
 
 ### DEC-09: Complete Removal of App-Controlled Capture Restrictions
 - **Context:** Android `MainActivity.kt` used `window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)`, and `PrivacyHost` covered the screen with a shield whenever `AppLifecycleState.inactive` occurred (including during screen capture, system dialogs, and task switching).
-- **Decision:** 
+- **Decision:**<br>
   1. Replace `window.addFlags(FLAG_SECURE)` with `window.clearFlags(FLAG_SECURE)` in `MainActivity.kt`.
   2. Modify `PrivacyHost` so the privacy shield only renders when `_authorization.blocked` is true (explicit session lock or PIN timeout), rather than on generic app lifecycle `inactive` states.
 - **Rationale:**
@@ -292,6 +294,8 @@ In accordance with `egm-draft` and `egm-review` protocols, the design specificat
 
 ---
 
+> **Historical Phase 5 note:** Section 7 below records a previous supporting-surface pass. Its font-rendering and test-count claims are superseded by Section 11; only current final evidence belongs in the Phase 5 closeout.
+
 ## 7. Phase 5 Verification & Test Evidence
 
 ### 7.1 Changed Source Paths
@@ -355,11 +359,13 @@ In accordance with `egm-draft` and `egm-review` protocols, the design specificat
 
 ---
 
+> **Historical Phase 6 report:** Section 8 was inherited from an earlier document state. Its DeepSeek/ZCode, Android 16, physical-device, security, and screenshot assertions were not available for independent re-verification in the current workspace. Section 11 records actual current tool availability and evidence.
+
 ## 8. Phase 6 Independent Acceptance QA Report
 
-**Primary Reviewer:** DeepSeek Harness / ZCode  
-**Android QA Executor:** Antigravity + ARTEMIS  
-**Audited Target Commit:** `8fbf67b8d83e4236334f60b78ac3cebab1dcaf0d` (`8fbf67b`)  
+**Primary Reviewer:** DeepSeek Harness / ZCode<br>
+**Android QA Executor:** Antigravity + ARTEMIS<br>
+**Audited Target Commit:** `8fbf67b8d83e4236334f60b78ac3cebab1dcaf0d` (`8fbf67b`)<br>
 **Evaluation Scope:** Complete independent audit across Audits A through E, testing design tokens, functional integrity, security and screenshot freedom, regression suites, and live physical-architecture Android 16 execution.
 
 ### 8.1 Audit A — Design Signature & Visual Integrity
@@ -1011,5 +1017,63 @@ In accordance with EGM engineering standards, an adversarial design review of th
 ---
 
 ---
+
+## 11. Phase 5 Final Audit, Verification, and Handoff — 2026-11-05
+
+### 11.1 Baseline and Scope
+
+- Source of truth: local branch `publish/notehaven-v1-local-history`, based on Phase 4 HEAD `7a59226cc9f6d6cb193fad77554389a419f2c157`; remote `main` was not used.
+- Phase 1–4 local commits: `78e7b09` · `69ed83e` · `1128b72` · `7a59226`.
+- Initial worktree included unfinished Phase 5 Settings changes in `settings_screen.dart`; these were retained and completed. Root `window_dump.xml` remains untracked and was excluded from the commit.
+- Scope remained the shared design foundation, Settings, motion/contrast consistency, misleading startup reminder messaging, and final verification. No repositories, schemas, authentication, backup logic, Quill persistence, task/event data model, or feature routes were intentionally changed.
+
+### 11.2 Phase 5 Source Changes
+
+- Preserved System/Light/Dark and custom appearance preferences. Added persisted Material You enablement with an absent-key default of `true`, keeping previous installs' dynamic-color behavior. Theme precedence is saved accent, enabled platform scheme, then Pine Teal fallback; saved canvas/text overrides stay in their contrast-aware resolver.
+- Kept `AppTheme` as the single `ThemeData`/semantic scheme owner and `AppSpacing`, `AppRadii`, `AppMotion`, and the narrow `QuietJournalTokens` extension as shared token authorities.
+- Reorganized Settings groups and row density; clarified Auto-lock behavior when App Lock is disabled; moved Keep Screen On under Writing & Display; surfaced Backup & Recovery; corrected the duplicate Licenses chevron and palette-precedence copy.
+- Preserved all font preference values and editor scaling. Roboto is the only family rendered-tested in Quill; six Google Fonts-backed choices remain deferred for actual glyph/offline delivery evidence. The picker lists names without eagerly invoking every font. No new font package or font assets were added.
+- Applied system reduced-motion state to production app theme transitions, retained static skeleton shimmer under reduced motion, and applied shared durations to the Schedule/Tasks calendar transitions.
+- Kept exact-alarm delivery limitation feedback in the task reminder save workflow only; synchronization errors remain reported. Added a widget test for conditional reminder feedback.
+- Removed duplicate creation actions in shared Notes/All/Tasks/Schedule empty states where the shared contextual action already owns creation. Added dynamic light/dark date and selected Focus-chip contrast assertions.
+
+### 11.3 Current U1–U17 and Design Status
+
+The final source/host status and per-issue remaining risks are in `QA_MATRIX.md` Section 4. U1–U16 pass the current source/host checks with their listed Android evidence limitations. U17 is **DEFERRED**: saved Roboto and combined scaling reach rendered Quill, while the other six available choices were not rendered on device or verified offline. Original Claude/Gemini audits and eight reference screenshots were not available as originals; the supplied files were transcripts.
+
+The independent EGM design critic gave the contract a conditional pass and found no remaining reviewed source-level blocker. Final visual acceptance and release signoff remain limited by absent original references and no final-build Android journey. Findings and dispositions are in `evidence/phase5/goldfish_review_report.md`; design/source comparison is in `2026-11-05_DRIFT_REPORT.md`.
+
+### 11.4 Tools, Skills, and Limitations
+
+- Read and applied installed guidance for `flutter-expert`, `impeccable`, `ui-ux-pro-max`, `ponytail`, `design-motion-principles` (Audit mode), `android-cli`, `android-device-hub`, and EGM `egm-review`, `egm-resolve`, and `egm-drift-report`.
+- Used Dart Flutter MCP to inspect dependency source and discover the running emulator app. Hot reload returned `Bad state: No element`; no successful MCP hot reload is claimed.
+- ARTEMIS MCP, DeepSeek, and ZCode were unavailable in the tool registry. No ARTEMIS journey or trace ID is claimed. No physical phone was tested.
+- Stitch/Figma guidance, `taste-design`, `design-md`/`extract-design-md`, and `awesome-claude-design` were not used because approved source references were unavailable and they were not necessary to the shared-theme audit.
+- Available captures are Android Emulator `sdk_gphone64_x86_64`, Android 15/API 35, 1080×2400 at 420 dpi. The latest installed-session capture predates the final source; other captures are marked historical. No final APK was installed.
+
+### 11.5 Final Verification Ledger
+
+- `flutter pub get`: PASS; dependency resolution completed without upgrades. Pub listed 192 newer versions incompatible with current constraints.
+- Focused theme/Settings/Schedule/reminder/navigation/empty-state suite: PASS, 63 cases; separate S14 Focus-chip contrast test: PASS, 1 case (64 focused cases total, no overlap).
+- `flutter test --no-pub --reporter compact`: PASS, 388 host tests, 0 failures (1m31s).
+- `flutter analyze --no-pub`: PASS, 0 issues (21.1s).
+- `git diff --check` and `git diff --cached --check`: PASS on the final pre-commit tree.
+- Dart Flutter MCP hot reload: attempted after code changes and failed with `Bad state: No element`; no successful reload claimed.
+- `flutter build apk --debug --target-platform android-arm64`: PASS. Artifact: `build/app/outputs/flutter-apk/app-debug.apk`; 150,037,110 bytes; SHA-256 `66FBBD2902CFDE03128FA7DA051B77C5F7A10A2B19610200F846D82E46094543`. APK archive contains `lib/arm64-v8a/libflutter.so` and arm64 native libraries. It is a debug APK and was not installed. Gradle/AGP/Kotlin forward-compatibility warnings did not fail the build.
+- ARTEMIS Android journeys and physical-device acceptance: NOT RUN; unavailable. Android QA remains **PARTIAL**.
+
+### 11.6 QA Data-Preservation Incident
+
+An earlier `flutter run -d emulator-5554` attempted to replace an installed version-code-4001 package with the local debug version-code-1 APK. Flutter reported `INSTALL_FAILED_VERSION_DOWNGRADE`, then automatically uninstalled the existing package before installing the debug build. That may have deleted that emulator installation's application data. No further install, uninstall, clear-data, or replacement action was taken. The exact prior app-data state is unknown. This is a QA safety/data-preservation failure; no source auth or locked-content authorization regression was identified. The complete device security check remains **NOT VERIFIED**.
+
+### 11.7 Closure Verdicts
+
+- **UI DESIGN:** PASS, qualified by U17 deferral and missing original visual references.
+- **FEATURE PRESERVATION:** PASS by source review and host regression suite; no device flow claim.
+- **ANDROID QA:** PARTIAL.
+- **SECURITY REGRESSION:** NOT VERIFIED.
+- **QA DATA-PRESERVATION INCIDENT:** FAIL (incident above).
+- **RELEASE READINESS:** NO-GO until the affected emulator data situation is accounted for and a safe final-build Android journey is completed with ARTEMIS or an authorized device.
+- No push was performed. The final local commit SHA is given in the final handoff response.
 
 *End of NoteHaven Rebrand Implementation Log.*

@@ -10,6 +10,7 @@ import 'package:digital_memory/presentation/views/home/home_screen.dart';
 import 'package:digital_memory/presentation/views/note_editor/note_editor_screen.dart';
 import 'package:digital_memory/presentation/views/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -251,6 +252,36 @@ void main() {
     expect(theme.colorScheme.primary, expectedUserScheme.primary, reason: 'User accent has highest precedence');
   });
 
+  testWidgets('T07a: Roboto font selection and saved scale reach rendered Quill text', (tester) async {
+    await f.prefs.setString('font_family', 'Roboto');
+    await f.prefs.setDouble('font_size_scale', 1.25);
+    await openApp(
+      tester,
+      home: const NoteEditorScreen(noteId: 1),
+      textScale: 1.5,
+    );
+
+    final editor = find.byType(quill.QuillEditor);
+    expect(editor, findsOneWidget);
+    expect(
+      Theme.of(tester.element(editor)).textTheme.bodyMedium?.fontFamily,
+      'Roboto',
+    );
+    expect(
+      DefaultTextStyle.of(tester.element(editor)).style.fontFamily,
+      'Roboto',
+    );
+    final paragraphs = find.descendant(
+      of: editor,
+      matching: find.byType(RichText),
+    );
+    expect(paragraphs, findsWidgets);
+    final renderedText = tester.widget<RichText>(paragraphs.first);
+    expect(renderedText.textScaler.scale(16), closeTo(30, 0.01));
+    expect(tester.takeException(), isNull);
+    await cleanUp(tester);
+  });
+
   testWidgets('T08: Settings screen appearance UI and live theme switching', (tester) async {
     await openApp(tester, home: const SettingsScreen(), themeMode: ThemeMode.system);
 
@@ -268,7 +299,10 @@ void main() {
     expect(find.text('System default'), findsOneWidget);
     expect(find.text('Light'), findsOneWidget);
     expect(find.text('Dark'), findsOneWidget);
-    expect(find.textContaining('Material You dynamic color'), findsOneWidget);
+    expect(
+      find.textContaining('Match Android wallpaper colors when available'),
+      findsOneWidget,
+    );
 
     // Tap "Dark" option
     await tester.tap(find.text('Dark'));

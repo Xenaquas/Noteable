@@ -91,6 +91,22 @@ void main() {
       expect(theme.colorScheme.surface, const Color(0xFFFAFAFA));
     });
 
+    test('Selected built-in font is applied to the rendered body text theme', () {
+      final theme = AppTheme.light(fontFamily: 'Roboto');
+      expect(theme.textTheme.bodyMedium?.fontFamily, 'Roboto');
+    });
+
+    test('Quiet Journal semantic text pairs meet WCAG AA contrast', () {
+      for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+        final scheme = theme.colorScheme;
+        expect(_contrast(scheme.onSurface, scheme.surface), greaterThanOrEqualTo(4.5));
+        expect(_contrast(scheme.onSurfaceVariant, scheme.surface), greaterThanOrEqualTo(4.5));
+        expect(_contrast(scheme.onPrimary, scheme.primary), greaterThanOrEqualTo(4.5));
+        expect(_contrast(scheme.onPrimaryContainer, scheme.primaryContainer), greaterThanOrEqualTo(4.5));
+        expect(_contrast(scheme.onError, scheme.error), greaterThanOrEqualTo(4.5));
+      }
+    });
+
     test('User appearance customizations (canvas, highlight, font) overlay cleanly', () {
       const customHighlight = Color(0xFFFF5722);
       const customCanvas = Color(0xFFFFF8E1);
@@ -124,4 +140,16 @@ void main() {
       expect(copied.cardRadiusGrid, AppRadii.xl);
     });
   });
+}
+
+double _contrast(Color first, Color second) {
+  final firstLuminance = first.computeLuminance();
+  final secondLuminance = second.computeLuminance();
+  final lighter = firstLuminance > secondLuminance
+      ? firstLuminance
+      : secondLuminance;
+  final darker = firstLuminance > secondLuminance
+      ? secondLuminance
+      : firstLuminance;
+  return (lighter + 0.05) / (darker + 0.05);
 }

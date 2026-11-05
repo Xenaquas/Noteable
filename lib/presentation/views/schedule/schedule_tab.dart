@@ -3,7 +3,6 @@ import 'dart:math';
 
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:table_calendar/table_calendar.dart';
 
@@ -17,10 +16,17 @@ import '../note_preview/note_preview_screen.dart';
 import '../tasks/task_editor_screen.dart';
 
 class ScheduleTab extends ConsumerStatefulWidget {
-  const ScheduleTab({super.key, this.initialDay});
+  const ScheduleTab({
+    super.key,
+    this.initialDay,
+    this.showLocalCreationActions = true,
+  });
 
   /// Local calendar day to display; defaults to today for normal navigation.
   final DateTime? initialDay;
+
+  /// The shared app shell provides its own contextual event action.
+  final bool showLocalCreationActions;
 
   @override
   ConsumerState<ScheduleTab> createState() => _ScheduleTabState();
@@ -244,16 +250,17 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                                   ),
                         ),
                         const SizedBox(width: 4),
-                        IconButton(
-                          tooltip: 'Create event',
-                          icon: const Icon(Icons.add_circle_outline, size: 20),
-                          onPressed: () => _showQuickAddSheet(DateTime(
-                            _selectedDay.year,
-                            _selectedDay.month,
-                            _selectedDay.day,
-                            DateTime.now().hour,
-                          )),
-                        ),
+                        if (widget.showLocalCreationActions)
+                          IconButton(
+                            tooltip: 'Create event',
+                            icon: const Icon(Icons.add_circle_outline, size: 20),
+                            onPressed: () => _showQuickAddSheet(DateTime(
+                              _selectedDay.year,
+                              _selectedDay.month,
+                              _selectedDay.day,
+                              DateTime.now().hour,
+                            )),
+                          ),
                       ],
                     ),
                     SegmentedButton<_ScheduleViewMode>(
@@ -291,6 +298,10 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                   focusedDay: _focusedDay,
                   firstDay: DateTime.utc(2020),
                   lastDay: DateTime.utc(2030),
+                  formatAnimationDuration:
+                      AppMotion.effective(context, AppMotion.fast),
+                  pageAnimationDuration:
+                      AppMotion.effective(context, AppMotion.medium),
                   calendarFormat: CalendarFormat.week,
                   daysOfWeekHeight:
                       max(24, MediaQuery.textScalerOf(context).scale(14) + 8),
@@ -392,6 +403,12 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                     defaultTextStyle: TextStyle(
                       color: colors.onSurface,
                     ),
+                    outsideTextStyle: TextStyle(
+                      color: colors.onSurfaceVariant,
+                    ),
+                    disabledTextStyle: TextStyle(
+                      color: colors.onSurfaceVariant,
+                    ),
                     weekendTextStyle: TextStyle(
                       color: colors.onSurface,
                     ),
@@ -490,7 +507,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
         SliverFillRemaining(
           hasScrollBody: true,
           child: PageTransitionSwitcher(
-            duration: const Duration(milliseconds: 240),
+            duration: AppMotion.effective(context, AppMotion.fab),
             transitionBuilder: (child, animation, secondaryAnimation) {
               return SharedAxisTransition(
                 animation: animation,
@@ -503,6 +520,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                 ? const Center(child: CircularProgressIndicator())
                 : _ScheduleDayView(
                     key: ValueKey(_dayKey(_selectedDay)),
+                    showEmptyStateAction: widget.showLocalCreationActions,
                     schedules: daySchedules,
                     timelineItems: timelineItems,
                     selectedDay: _selectedDay,
@@ -1204,6 +1222,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
 class _ScheduleDayView extends StatelessWidget {
   const _ScheduleDayView({
     super.key,
+    required this.showEmptyStateAction,
     required this.schedules,
     required this.timelineItems,
     required this.selectedDay,
@@ -1215,6 +1234,7 @@ class _ScheduleDayView extends StatelessWidget {
     required this.onResize,
   });
 
+  final bool showEmptyStateAction;
   final List<Schedule> schedules;
   final List<_AgendaItem> timelineItems;
   final DateTime selectedDay;
@@ -1234,7 +1254,6 @@ class _ScheduleDayView extends StatelessWidget {
     final totalHours = (endHour - startHour + 1).clamp(1, 24);
 
     if (allDay.isEmpty && timelineItems.isEmpty) {
-      final reduceMotion = MediaQuery.disableAnimationsOf(context);
       final textTheme = Theme.of(context).textTheme;
 
       Widget emptyContent = Center(
@@ -1289,35 +1308,34 @@ class _ScheduleDayView extends StatelessWidget {
                     height: 1.45,
                   ),
                 ),
-                const SizedBox(height: 24),
-                FilledButton.icon(
-                  onPressed: () => onQuickAdd(DateTime(
-                    selectedDay.year,
-                    selectedDay.month,
-                    selectedDay.day,
-                    9,
-                    0,
-                  )),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Create Event'),
-                  style: FilledButton.styleFrom(
-                    shape: const StadiumBorder(),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 14,
+                if (showEmptyStateAction) ...[
+                  const SizedBox(height: 24),
+                  FilledButton.icon(
+                    onPressed: () => onQuickAdd(DateTime(
+                      selectedDay.year,
+                      selectedDay.month,
+                      selectedDay.day,
+                      9,
+                      0,
+                    )),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Create Event'),
+                    style: FilledButton.styleFrom(
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 14,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
         ),
       );
 
-      if (reduceMotion) return emptyContent;
-      return emptyContent
-          .animate()
-          .fadeIn(duration: 180.ms, curve: Curves.easeOut);
+      return emptyContent;
     }
 
     final isToday = isSameDay(selectedDay, DateTime.now());

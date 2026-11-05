@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/constants/app_tokens.dart';
 import '../../core/services/notification_sync_service.dart';
 import '../../data/local/databases/app_drift_database.dart';
 import '../../domain/entities/note_entity.dart';
@@ -286,10 +287,10 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
           child: IgnorePointer(
             ignoring: !_visible,
             child: AnimatedSlide(
-              duration: const Duration(milliseconds: 220),
+              duration: AppMotion.effective(context, AppMotion.fab),
               offset: _visible ? Offset.zero : const Offset(0, -1),
               child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 220),
+                duration: AppMotion.effective(context, AppMotion.fab),
                 opacity: _visible ? 1 : 0,
                 child: Material(
                   elevation: 6,

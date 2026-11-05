@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:sticky_headers/sticky_headers.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -228,7 +227,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
           MaterialPageRoute(builder: (_) => const TaskEditorScreen()),
         ),
         icon: const Icon(Icons.check_circle_outline),
-        label: const Text('New Task'),
+        label: const Text('New task'),
       ),
     );
   }
@@ -462,7 +461,7 @@ class _RoundCheckbox extends StatelessWidget {
       onTap: onChanged,
       borderRadius: BorderRadius.circular(16),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
+        duration: AppMotion.effective(context, AppMotion.fast),
         width: 26,
         height: 26,
         decoration: BoxDecoration(
@@ -642,7 +641,7 @@ class _TaskTile extends StatelessWidget {
               ),
             ),
           ),
-        ).animate().fadeIn(duration: 200.ms),
+        ),
       ),
     );
   }
@@ -721,7 +720,6 @@ class _EmptyTasks extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     Widget content = Center(
       child: SingleChildScrollView(
@@ -763,26 +761,11 @@ class _EmptyTasks extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Tap + to add your first task',
+                'Use New task to add your first task.',
                 textAlign: TextAlign.center,
                 style: textTheme.bodyMedium?.copyWith(
                   color: colors.onSurfaceVariant,
                   height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const TaskEditorScreen()),
-                ),
-                icon: const Icon(Icons.add),
-                label: const Text('Add a task'),
-                style: FilledButton.styleFrom(
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 14,
-                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -806,8 +789,7 @@ class _EmptyTasks extends StatelessWidget {
       ),
     );
 
-    if (reduceMotion) return content;
-    return content.animate().fadeIn(duration: 180.ms, curve: Curves.easeOut);
+    return content;
   }
 }
 
@@ -843,6 +825,10 @@ class _AgendaScreenState extends ConsumerState<_AgendaScreen> {
             focusedDay: _focusedDay,
             firstDay: DateTime.utc(2020),
             lastDay: DateTime.utc(2030),
+            formatAnimationDuration:
+                AppMotion.effective(context, AppMotion.fast),
+            pageAnimationDuration:
+                AppMotion.effective(context, AppMotion.medium),
             calendarFormat: CalendarFormat.month,
             selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
             eventLoader: (day) => events[DateTime(day.year, day.month, day.day)] ?? [],

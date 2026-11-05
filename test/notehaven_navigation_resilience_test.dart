@@ -8,6 +8,7 @@ import 'package:digital_memory/presentation/views/schedule/schedule_tab.dart';
 import 'package:digital_memory/presentation/views/search/search_screen.dart';
 import 'package:digital_memory/presentation/views/settings/settings_screen.dart';
 import 'package:digital_memory/presentation/views/tasks/task_editor_screen.dart';
+import 'package:digital_memory/presentation/views/tasks/tasks_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,18 +112,18 @@ void main() {
       expand.onPressed!();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.widgetWithText(ActionChip, 'Text note'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Text note'), findsOneWidget);
       await tester.tapAt(const Offset(10, 10));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(ActionChip), findsNothing);
+      expect(find.byType(ListTile), findsNothing);
       await tester.tap(find.byTooltip('More creation options'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.binding.handlePopRoute();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(ActionChip), findsNothing);
+      expect(find.byType(ListTile), findsNothing);
       // A remaining scrim would block this real pointer event.
       await tester.tap(find.text('New note'));
       await pumpUntil(
@@ -155,7 +156,7 @@ void main() {
       await tester.tap(find.byTooltip('More creation options'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.widgetWithText(ActionChip, choice));
+      await tester.tap(find.widgetWithText(ListTile, choice));
       final type = choice == 'Text note'
           ? NoteEditorScreen
           : choice == 'Task'
@@ -219,6 +220,30 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+  });
+
+  testWidgets('standalone Tasks screen has one empty-state create action', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(480, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+
+    await tester.pumpWidget(f.app(const TasksScreen(), drift: db));
+    await pumpUntil(
+      tester,
+      () => find.text('No tasks yet').evaluate().isNotEmpty,
+    );
+
+    expect(find.widgetWithText(FloatingActionButton, 'New task'), findsOneWidget);
+    expect(find.text('Add a task'), findsNothing);
+    expect(find.text('Open Agenda'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

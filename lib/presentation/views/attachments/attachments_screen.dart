@@ -80,9 +80,15 @@ class AttachmentsScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
-                    (_, __) => const _AttachmentSkeleton()
-                        .animate(onPlay: (c) => c.repeat())
-                        .shimmer(duration: 1200.ms),
+                    (context, _) {
+                      const skeleton = _AttachmentSkeleton();
+                      if (MediaQuery.disableAnimationsOf(context)) {
+                        return skeleton;
+                      }
+                      return skeleton
+                          .animate(onPlay: (controller) => controller.repeat())
+                          .shimmer(duration: 1200.ms);
+                    },
                     childCount: 6,
                   ),
                 ),

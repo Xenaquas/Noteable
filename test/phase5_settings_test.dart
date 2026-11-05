@@ -1,3 +1,10 @@
+import 'package:digital_memory/app/app.dart';
+import 'package:digital_memory/core/services/notification_sync_service.dart';
+import 'package:digital_memory/data/local/databases/app_drift_database.dart';
+import 'package:digital_memory/data/repositories/reminder_repository.dart';
+import 'package:digital_memory/data/repositories/task_repository.dart';
+import 'package:digital_memory/data/sources/settings_local_source.dart';
+import 'package:digital_memory/presentation/view_models/app_settings_vm.dart';
 import 'package:digital_memory/presentation/view_models/di.dart';
 import 'package:digital_memory/presentation/views/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
@@ -5,6 +12,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _NoopNotificationSync extends NotificationSyncService {
+  _NoopNotificationSync(AppDriftDatabase database)
+    : super(ReminderRepository(database), TaskRepository(database));
+
+  @override
+  Future<void> enterForeground() async {}
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -100,6 +115,103 @@ void main() {
       expect(find.text('Font Family'), findsOneWidget);
       expect(find.text('Font Size'), findsOneWidget);
       expect(find.text('Notification Center'), findsOneWidget);
+    });
+
+    testWidgets('Production App theme transition respects reduced motion', (tester) async {
+      final database = AppDriftDatabase();
+      final sync = _NoopNotificationSync(database);
+      addTearDown(() async {
+        sync.dispose();
+        await database.close();
+      });
+      final settingsVm = AppSettingsViewModel(SettingsLocalSource(prefs));
+
+      Widget app({required bool disableAnimations}) => MediaQuery(
+        data: MediaQueryData(disableAnimations: disableAnimations),
+        child: ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            appSettingsProvider.overrideWith((ref) => settingsVm),
+            notificationSyncServiceProvider.overrideWithValue(sync),
+          ],
+          child: const App(home: SizedBox.shrink()),
+        ),
+      );
+
+      await tester.pumpWidget(app(disableAnimations: true));
+      await tester.pump();
+      final reducedMotionApp = tester.widget<MaterialApp>(
+        find.byType(MaterialApp).first,
+      );
+      expect(reducedMotionApp.themeAnimationDuration, Duration.zero);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(app(disableAnimations: false));
+      await tester.pump();
+      final regularMotionApp = tester.widget<MaterialApp>(
+        find.byType(MaterialApp).first,
+      );
+      expect(regularMotionApp.themeAnimationDuration, const Duration(milliseconds: 200));
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('Palette and theme choices remain explicit and persistent', (tester) async {
+      setViewport(tester);
+      await tester.pumpWidget(buildSettingsApp());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Theme'));
+      await tester.pumpAndSettle();
+      expect(find.text('Use Material You colors'), findsOneWidget);
+      expect(
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile).first).value,
+        isTrue,
+        reason: 'Existing installs keep their prior dynamic-color behavior.',
+      );
+
+      await tester.ensureVisible(find.text('Use Material You colors'));
+      await tester.tap(find.text('Use Material You colors'));
+      await tester.pumpAndSettle();
+      expect(prefs.getBool('use_dynamic_color'), isFalse);
+      expect(
+        find.text('Use your saved accent or NoteHaven Pine Teal fallback'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Dark').last);
+      await tester.pumpAndSettle();
+      expect(prefs.getInt('theme_mode'), ThemeMode.dark.index);
+      expect(find.text('Dark'), findsOneWidget);
+    });
+
+    testWidgets('Font size and enabled auto-lock values are shown accurately', (tester) async {
+      setViewport(tester);
+      await prefs.setDouble('font_size_scale', 1.25);
+      await prefs.setBool('biometric_enabled', true);
+      await prefs.setInt('auto_lock_minutes', 10);
+      await tester.pumpWidget(buildSettingsApp());
+      await tester.pumpAndSettle();
+
+      expect(find.text('125%'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Auto-lock Timer'), 200);
+      expect(find.text('10 min'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Disabled auto-lock explains its App Lock dependency', (tester) async {
+      setViewport(tester);
+      await tester.pumpWidget(buildSettingsApp());
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(find.text('Auto-lock Timer'), 200);
+      expect(find.text('Disabled'), findsOneWidget);
+      expect(find.text('Requires App Lock to be enabled'), findsOneWidget);
+      await tester.tap(find.text('Auto-lock Timer'));
+      await tester.pump();
+      expect(find.text('Enable App Lock to activate the auto-lock timer.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

@@ -7,7 +7,6 @@ import 'dart:io';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../view_models/di.dart';
 
@@ -69,7 +68,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadii.sheetTopRadius,
+      ),
       builder: (_) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -79,9 +80,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               Text(
                 'Notification channels',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
               ListTile(
@@ -136,7 +137,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadii.dialogRadius,
+        ),
         title: Text(title),
         content: Text(body),
         actions: [
@@ -154,9 +157,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final settings = ref.watch(appSettingsProvider);
     final vm = ref.read(appSettingsProvider.notifier);
     final headline = Theme.of(context).textTheme.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.2,
-        );
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.1,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -169,10 +172,78 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       body: CustomScrollView(
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              12,
+              16,
+              MediaQuery.paddingOf(context).bottom + 24,
+            ),
             sliver: SliverList.list(
               children: [
-                _SectionHeader(label: 'App'),
+                const _SectionHeader(label: 'Appearance & Typography'),
+                _GroupCard(
+                  children: [
+                    _ActionTile(
+                      icon: settings.themeMode == ThemeMode.dark
+                          ? Icons.dark_mode_outlined
+                          : settings.themeMode == ThemeMode.light
+                          ? Icons.light_mode_outlined
+                          : Icons.brightness_auto_outlined,
+                      title: 'Theme',
+                      subtitle: _themeSubtitle(settings.themeMode),
+                      trailing: Text(
+                        _themeLabel(settings.themeMode),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                      onTap: () => _showThemeSheet(context, vm, settings),
+                    ),
+                    _ActionTile(
+                      icon: Icons.font_download_outlined,
+                      title: 'Font Family',
+                      subtitle: 'Editor and interface typeface',
+                      trailing: Text(settings.fontFamily),
+                      onTap: () => _showFontFamilySheet(context, vm, settings),
+                    ),
+                    _ActionTile(
+                      icon: Icons.text_fields,
+                      title: 'Font Size',
+                      subtitle: 'Editor and reading text scale',
+                      trailing: Text(
+                        '${(settings.fontSizeScale * 100).round()}%',
+                      ),
+                      onTap: () => _showFontSizeSheet(context, vm, settings),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const _SectionHeader(label: 'Writing & Display'),
+                _GroupCard(
+                  children: [
+                    _SwitchTile(
+                      icon: Icons.lightbulb_outline,
+                      title: 'Keep Screen On',
+                      subtitle:
+                          'Prevents display from sleeping while reading or writing',
+                      value: settings.keepScreenOn,
+                      onChanged: (v) => vm.setKeepScreenOn(v),
+                    ),
+                    _ActionTile(
+                      icon: Icons.language,
+                      title: 'Language',
+                      subtitle: 'Application interface language',
+                      trailing: Text(
+                        _localeLabels[settings.locale.languageCode] ?? 'System',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      onTap: () => _showLanguageSheet(context, vm, settings),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const _SectionHeader(label: 'Notifications & Alerts'),
                 _GroupCard(
                   children: [
                     _ActionTile(
@@ -191,82 +262,57 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       subtitle: 'Critical alarms vs silent reminders',
                       onTap: () => _showNotificationChannelsSheet(context),
                     ),
-                    _ActionTile(
-                      icon: Icons.language,
-                      title: 'Language',
-                      trailing: Text(
-                        _localeLabels[settings.locale.languageCode] ?? 'System',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      onTap: () => _showLanguageSheet(context, vm, settings),
-                    ),
-                    _ActionTile(
-                      icon: settings.themeMode == ThemeMode.dark
-                          ? Icons.dark_mode_outlined
-                          : settings.themeMode == ThemeMode.light
-                              ? Icons.light_mode_outlined
-                              : Icons.brightness_auto_outlined,
-                      title: 'Theme',
-                      subtitle: _themeSubtitle(settings.themeMode),
-                      trailing: Text(
-                        _themeLabel(settings.themeMode),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                      ),
-                      onTap: () => _showThemeSheet(context, vm, settings),
-                    ),
-
-                    _ActionTile(
-                      icon: Icons.font_download_outlined,
-                      title: 'Font Family',
-                      trailing: Text(settings.fontFamily),
-                      onTap: () => _showFontFamilySheet(context, vm, settings),
-                    ),
-                    _ActionTile(
-                      icon: Icons.text_fields,
-                      title: 'Font Size',
-                      trailing:
-                          Text('${(settings.fontSizeScale * 100).round()}%'),
-                      onTap: () => _showFontSizeSheet(context, vm, settings),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
-                _SectionHeader(label: 'Privacy & Security'),
+                const _SectionHeader(label: 'Privacy & Security'),
                 _GroupCard(
                   children: [
                     _SwitchTile(
                       icon: Icons.lock_outline,
                       title: 'App Lock (PIN / device)',
+                      subtitle:
+                          'Protect private notes and vault with biometric or PIN',
                       value: settings.isBiometricEnabled,
                       onChanged: (enabled) async {
                         final lock = ref.read(lockServiceProvider);
                         final ok = enabled
                             ? await lock.configureAppProtection(context)
-                            : await lock.authenticate(context: context, reason: 'Disable app lock');
+                            : await lock.authenticate(
+                                context: context,
+                                reason: 'Disable app lock',
+                              );
                         if (ok) await vm.setBiometricEnabled(enabled);
                       },
                     ),
                     _ActionTile(
                       icon: Icons.timer_outlined,
                       title: 'Auto-lock Timer',
-                      trailing: Text(settings.autoLockMinutes == 0
-                          ? 'Off'
-                          : '${settings.autoLockMinutes} min'),
-                      onTap: () => _showAutoLockSheet(context, vm, settings),
-                    ),
-                    _SwitchTile(
-                      icon: Icons.phone_android,
-                      title: 'Keep Screen On',
-                      value: settings.keepScreenOn,
-                      onChanged: (v) => vm.setKeepScreenOn(v),
+                      subtitle: settings.isBiometricEnabled
+                          ? 'Locks session after period of inactivity'
+                          : 'Requires App Lock to be enabled',
+                      trailing: Text(
+                        settings.isBiometricEnabled
+                            ? (settings.autoLockMinutes == 0
+                                  ? 'Off'
+                                  : '${settings.autoLockMinutes} min')
+                            : 'Disabled',
+                        style: TextStyle(
+                          color: settings.isBiometricEnabled
+                              ? null
+                              : Theme.of(context).colorScheme.outline,
+                        ),
+                      ),
+                      onTap: settings.isBiometricEnabled
+                          ? () => _showAutoLockSheet(context, vm, settings)
+                          : () => _showSnack(
+                              'Enable App Lock to activate the auto-lock timer.',
+                            ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
-                _SectionHeader(label: 'Backup & Storage'),
+                const _SectionHeader(label: 'Backup & Recovery'),
                 _GroupCard(
                   children: [
                     _ActionTile(
@@ -278,22 +324,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     _ActionTile(
                       icon: Icons.note_alt_outlined,
                       title: 'Export Single Note',
-                      onTap: _backupBusy ? null : () => _handleExportSingleNote(),
+                      subtitle: 'Export individual note archive',
+                      onTap: _backupBusy
+                          ? null
+                          : () => _handleExportSingleNote(),
                     ),
                     _ActionTile(
                       icon: Icons.file_download_outlined,
                       title: 'Restore from File',
+                      subtitle: 'Restore workspace or single note snapshot',
                       onTap: _backupBusy ? null : () => _handleRestore(),
                     ),
                     const _ActionTile(
                       icon: Icons.shield_outlined,
                       title: 'Local Storage',
-                      subtitle: 'All data is stored strictly on device. Backups are created on demand.',
+                      subtitle:
+                          'All data is stored strictly on device. Backups are created on demand.',
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
-                _SectionHeader(label: 'About'),
+                const _SectionHeader(label: 'About'),
                 _GroupCard(
                   children: [
                     _ActionTile(
@@ -304,12 +355,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const _ActionTile(
                       icon: Icons.favorite_outline,
                       title: 'NoteHaven',
-                      subtitle: 'Offline-first notes, tasks & schedule',
+                      subtitle: 'Offline-first quiet journal, notes & tasks',
                     ),
                     _ActionTile(
                       icon: Icons.article_outlined,
                       title: 'Licenses',
-                      trailing: const Icon(Icons.chevron_right),
                       onTap: () => showLicensePage(context: context),
                     ),
                   ],
@@ -426,7 +476,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final mode = await showDialog<RestoreMode>(
         context: context,
         builder: (ctx) => AlertDialog(
-          shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadii.dialogRadius,
+          ),
           title: const Text('Choose restore mode'),
           content: Text(
             '${inspection.legacy
@@ -477,7 +529,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadii.dialogRadius,
+          ),
           title: Text(switch (result.status) {
             RestoreStatus.completed => 'Restore verified',
             RestoreStatus.canceled => 'Restore canceled',
@@ -530,88 +584,250 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _handleExportSingleNote() async {
-    if (_backupBusy) { return; }
-    final notes = (await ref.read(noteRepoProvider).listNotes()).where((note)=>!note.isLocked).toList();
-    if (!mounted) { return; }
-    if (notes.isEmpty) { _showSnack('No public notes to export.'); return; }
+    if (_backupBusy) {
+      return;
+    }
+    final notes = (await ref.read(noteRepoProvider).listNotes())
+        .where((note) => !note.isLocked)
+        .toList();
+    if (!mounted) {
+      return;
+    }
+    if (notes.isEmpty) {
+      _showSnack('No public notes to export.');
+      return;
+    }
     final note = await _pickNote(notes);
-    if (note != null && mounted) { await _exportEncrypted(noteId: note.id); }
+    if (note != null && mounted) {
+      await _exportEncrypted(noteId: note.id);
+    }
   }
 
   Future<void> _exportEncrypted({int? noteId}) async {
-    if (_backupBusy) { return; }
-    setState(()=>_backupBusy=true);
+    if (_backupBusy) {
+      return;
+    }
+    setState(() => _backupBusy = true);
     BackupArtifact? artifact;
-    var retainArtifact=false;
+    var retainArtifact = false;
     try {
-      final lock=ref.read(lockServiceProvider);
-      if (noteId==null && !await lock.authorizeBackup(context)) { _showSnack('Backup canceled.'); return; }
-      if (!mounted) { return; }
-      final password=await _backupPassphrase(confirm:true);
-      if (password==null || !mounted) { if (mounted) { _showSnack('Backup canceled.'); } return; }
-      final created=await _backupProgress((token,progress)=>ref.read(backupServiceProvider)
-        .createWorkspaceBackup(passphrase:password,noteId:noteId,cancellation:token,onProgress:progress));
-      artifact=created;
-      if (!mounted) { return; }
-      retainArtifact=true;
-      final destination=await EncryptedBackupDestination.save(created.file);
-      retainArtifact=false;
-      if (mounted) { _showSnack(destination==null?'Backup save canceled.':'Encrypted backup saved (${created.counts.values.fold<int>(0,(a,b)=>a+b)} records).'); }
-    } on BackupCanceled { if (mounted) { _showSnack('Backup canceled.'); } }
-    on FormatException catch(error) { if (mounted) { _showSnack(error.message); } }
-    catch (_) { if (mounted) { _showSnack(retainArtifact ? 'Destination not verified. The encrypted backup is retained in app storage.' : 'Backup failed. No complete backup was confirmed.'); } }
-    finally {
-      if (artifact!=null && !retainArtifact) { try { if (await artifact.file.exists()) { await artifact.file.delete(); } } on FileSystemException { debugPrint('Encrypted export cleanup deferred.'); } }
-      if (mounted) { setState(()=>_backupBusy=false); }
+      final lock = ref.read(lockServiceProvider);
+      if (noteId == null && !await lock.authorizeBackup(context)) {
+        _showSnack('Backup canceled.');
+        return;
+      }
+      if (!mounted) {
+        return;
+      }
+      final password = await _backupPassphrase(confirm: true);
+      if (password == null || !mounted) {
+        if (mounted) {
+          _showSnack('Backup canceled.');
+        }
+        return;
+      }
+      final created = await _backupProgress(
+        (token, progress) => ref
+            .read(backupServiceProvider)
+            .createWorkspaceBackup(
+              passphrase: password,
+              noteId: noteId,
+              cancellation: token,
+              onProgress: progress,
+            ),
+      );
+      artifact = created;
+      if (!mounted) {
+        return;
+      }
+      retainArtifact = true;
+      final destination = await EncryptedBackupDestination.save(created.file);
+      retainArtifact = false;
+      if (mounted) {
+        _showSnack(
+          destination == null
+              ? 'Backup save canceled.'
+              : 'Encrypted backup saved (${created.counts.values.fold<int>(0, (a, b) => a + b)} records).',
+        );
+      }
+    } on BackupCanceled {
+      if (mounted) {
+        _showSnack('Backup canceled.');
+      }
+    } on FormatException catch (error) {
+      if (mounted) {
+        _showSnack(error.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        _showSnack(
+          retainArtifact
+              ? 'Destination not verified. The encrypted backup is retained in app storage.'
+              : 'Backup failed. No complete backup was confirmed.',
+        );
+      }
+    } finally {
+      if (artifact != null && !retainArtifact) {
+        try {
+          if (await artifact.file.exists()) {
+            await artifact.file.delete();
+          }
+        } on FileSystemException {
+          debugPrint('Encrypted export cleanup deferred.');
+        }
+      }
+      if (mounted) {
+        setState(() => _backupBusy = false);
+      }
     }
   }
 
   Future<String?> _backupPassphrase({required bool confirm}) async {
-    final password=TextEditingController(); final confirmation=TextEditingController();
-    final form=GlobalKey<FormState>();
-    final authorization=ref.read(noteAuthorizationProvider);
-    final generation=authorization.generation;
-    final navigator=Navigator.of(context,rootNavigator:true);
-    final route=DialogRoute<String>(context:context,builder:(ctx)=>AlertDialog(
-      shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
-      scrollable:true,
-      title:Text(confirm?'Create backup passphrase':'Unlock backup'),
-      content:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,children:[
-        const Text('Use a separate passphrase of at least 12 characters. Keep it safe: it cannot be recovered with your app PIN.'),
-        TextFormField(controller:password,obscureText:true,enableSuggestions:false,autocorrect:false,
-          decoration:const InputDecoration(labelText:'Backup passphrase'),
-          validator:(value)=>value==null || value.runes.length<12?'Use at least 12 characters':null),
-        if(confirm)TextFormField(controller:confirmation,obscureText:true,enableSuggestions:false,autocorrect:false,
-          decoration:const InputDecoration(labelText:'Confirm passphrase'),validator:(value)=>value!=password.text?'Passphrases do not match':null),
-      ])),actions:[
-        TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
-        FilledButton(onPressed:(){if(form.currentState!.validate()) { Navigator.pop(ctx,password.text); }},child:const Text('Continue')),
-      ]));
-    void revoked(){if(generation!=authorization.generation && route.isActive) { navigator.removeRoute(route); }}
+    final password = TextEditingController();
+    final confirmation = TextEditingController();
+    final form = GlobalKey<FormState>();
+    final authorization = ref.read(noteAuthorizationProvider);
+    final generation = authorization.generation;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final route = DialogRoute<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadii.dialogRadius,
+        ),
+        scrollable: true,
+        title: Text(confirm ? 'Create backup passphrase' : 'Unlock backup'),
+        content: Form(
+          key: form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Use a separate passphrase of at least 12 characters. Keep it safe: it cannot be recovered with your app PIN.',
+              ),
+              TextFormField(
+                controller: password,
+                obscureText: true,
+                enableSuggestions: false,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                  labelText: 'Backup passphrase',
+                ),
+                validator: (value) => value == null || value.runes.length < 12
+                    ? 'Use at least 12 characters'
+                    : null,
+              ),
+              if (confirm)
+                TextFormField(
+                  controller: confirmation,
+                  obscureText: true,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm passphrase',
+                  ),
+                  validator: (value) => value != password.text
+                      ? 'Passphrases do not match'
+                      : null,
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (form.currentState!.validate()) {
+                Navigator.pop(ctx, password.text);
+              }
+            },
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    void revoked() {
+      if (generation != authorization.generation && route.isActive) {
+        navigator.removeRoute(route);
+      }
+    }
+
     authorization.addListener(revoked);
-    try { return await navigator.push(route); }
-    finally { authorization.removeListener(revoked); WidgetsBinding.instance.addPostFrameCallback((_){ password.dispose();confirmation.dispose(); }); }
+    try {
+      return await navigator.push(route);
+    } finally {
+      authorization.removeListener(revoked);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        password.dispose();
+        confirmation.dispose();
+      });
+    }
   }
 
-  Future<T> _backupProgress<T>(Future<T> Function(BackupCancellation,void Function(String)) operation) async {
-    final token=BackupCancellation(); final status=ValueNotifier<String>('Preparing');
-    final navigator=Navigator.of(context,rootNavigator:true);
-    final route=DialogRoute<void>(context:context,barrierDismissible:false,builder:(ctx)=>PopScope(canPop:false,
-      child:AlertDialog(shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),title:const Text('Workspace backup'),content:ValueListenableBuilder<String>(valueListenable:status,
-        builder:(_,value,child)=>Column(mainAxisSize:MainAxisSize.min,children:[const LinearProgressIndicator(),const SizedBox(height:16),Text(value)])),
-        actions:[TextButton(onPressed:(){token.cancel();status.value='Canceling safely';},child:const Text('Cancel'))])));
+  Future<T> _backupProgress<T>(
+    Future<T> Function(BackupCancellation, void Function(String)) operation,
+  ) async {
+    final token = BackupCancellation();
+    final status = ValueNotifier<String>('Preparing');
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final route = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadii.dialogRadius,
+          ),
+          title: const Text('Workspace backup'),
+          content: ValueListenableBuilder<String>(
+            valueListenable: status,
+            builder: (_, value, child) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const LinearProgressIndicator(),
+                const SizedBox(height: 16),
+                Text(value),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                token.cancel();
+                status.value = 'Canceling safely';
+              },
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      ),
+    );
     unawaited(navigator.push(route));
-    try { return await operation(token,(value)=>status.value=switch(value){
-      'before validation' => 'Checking backup',
-      'before staging' || 'during media staging' => 'Preparing media',
-      'after validation' => 'Preparing import',
-      'during note writes' || 'between databases' => 'Restoring records',
-      'before media publication' => 'Restoring media',
-      'before verification' => 'Verifying restored data',
-      'after completion journal commit' || 'before completion-journal cleanup' => 'Finishing',
-      _ => value,
-    }); }
-    finally { if(route.isActive) { navigator.removeRoute(route); } WidgetsBinding.instance.addPostFrameCallback((_)=>status.dispose()); }
+    try {
+      return await operation(
+        token,
+        (value) => status.value = switch (value) {
+          'before validation' => 'Checking backup',
+          'before staging' || 'during media staging' => 'Preparing media',
+          'after validation' => 'Preparing import',
+          'during note writes' || 'between databases' => 'Restoring records',
+          'before media publication' => 'Restoring media',
+          'before verification' => 'Verifying restored data',
+          'after completion journal commit' ||
+          'before completion-journal cleanup' => 'Finishing',
+          _ => value,
+        },
+      );
+    } finally {
+      if (route.isActive) {
+        navigator.removeRoute(route);
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) => status.dispose());
+    }
   }
 
   Future<NoteEntity?> _pickNote(List<NoteEntity> notes) async {
@@ -622,8 +838,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         borderRadius: AppRadii.sheetTopRadius,
       ),
       builder: (_) {
-        final height =
-            notes.length > 6 ? 360.0 : (notes.length * 64 + 120).toDouble();
+        final height = notes.length > 6
+            ? 360.0
+            : (notes.length * 64 + 120).toDouble();
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -643,37 +860,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Text(
                     'Select a note',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-                Flexible(child: SizedBox(
-                  height: height.clamp(220.0, 420.0).toDouble(),
-                  child: ListView.separated(
-                    itemCount: notes.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (_, i) {
-                      final note = notes[i];
-                      final title =
-                          note.title.isEmpty ? 'Untitled note' : note.title;
-                      return ListTile(
-                        leading: const Icon(Icons.description_outlined),
-                        title: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(note.category),
-                        trailing: Text(
-                          DateFormat('MMM d').format(note.updatedAt),
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        onTap: () => Navigator.pop(context, note),
-                      );
-                    },
+                Flexible(
+                  child: SizedBox(
+                    height: height.clamp(220.0, 420.0).toDouble(),
+                    child: ListView.separated(
+                      itemCount: notes.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final note = notes[i];
+                        final title = note.title.isEmpty
+                            ? 'Untitled note'
+                            : note.title;
+                        return ListTile(
+                          leading: const Icon(Icons.description_outlined),
+                          title: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(note.category),
+                          trailing: Text(
+                            DateFormat('MMM d').format(note.updatedAt),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          onTap: () => Navigator.pop(context, note),
+                        );
+                      },
+                    ),
                   ),
-                )),
+                ),
                 const SizedBox(height: 12),
               ],
             ),
@@ -718,6 +938,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       builder: (ctx) => _ThemeModeSheet(
         currentMode: settings.themeMode,
+        useDynamicColor: settings.useDynamicColor,
+        onDynamicColorChanged: vm.setUseDynamicColor,
         onModeSelected: (mode) {
           Navigator.pop(ctx, mode);
         },
@@ -725,8 +947,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (selected != null) await vm.setThemeMode(selected);
   }
-
-
 
   Future<void> _showFontFamilySheet(
     BuildContext context,
@@ -752,7 +972,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         options: families,
         selected: settings.fontFamily,
         labelBuilder: (s) => s,
-        subtitleBuilder: (s) => GoogleFonts.getFont(s).fontFamily ?? s,
       ),
     );
     if (selected != null) vm.setFontFamily(selected);
@@ -806,9 +1025,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   Text(
                     'NoteHaven',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontSize: 18 * temp,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      fontSize: 18 * temp,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Slider(
@@ -829,7 +1048,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (picked != null) vm.setFontSizeScale(picked);
   }
-
 
   Future<void> _showAutoLockSheet(
     BuildContext context,
@@ -852,11 +1070,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (selected != null) vm.setAutoLockMinutes(selected);
   }
 
-
   void _showSnack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -868,14 +1086,14 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(left: 4, bottom: 8, top: 4),
       child: Text(
         label.toUpperCase(),
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              letterSpacing: 1,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
-            ),
+          letterSpacing: 1.1,
+          color: Theme.of(context).colorScheme.primary,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -940,39 +1158,59 @@ class _ActionTile extends StatelessWidget {
             CircleAvatar(
               radius: 18,
               backgroundColor: colors.primary.withValues(alpha: 0.12),
-              child: Icon(icon, color: colors.primary),
+              child: Icon(icon, color: colors.primary, size: 20),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     title,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.1,
+                    ),
                   ),
                   if (subtitle != null) ...[
                     const SizedBox(height: 2),
                     Text(
                       subtitle!,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+                        color: colors.onSurfaceVariant,
+                        height: 1.3,
+                      ),
                     ),
                   ],
                 ],
               ),
             ),
             if (trailing != null) ...[
-              const SizedBox(width: 10),
-              Flexible(child: trailing!),
+              const SizedBox(width: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 130),
+                child: DefaultTextStyle(
+                  style:
+                      Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w500,
+                      ) ??
+                      const TextStyle(),
+                  textAlign: TextAlign.end,
+                  overflow: TextOverflow.ellipsis,
+                  child: trailing!,
+                ),
+              ),
             ],
             if (onTap != null)
-              const Padding(
-                padding: EdgeInsets.only(left: 6),
-                child: Icon(Icons.chevron_right, size: 20),
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: colors.onSurfaceVariant.withValues(alpha: 0.5),
+                ),
               ),
           ],
         ),
@@ -985,12 +1223,14 @@ class _SwitchTile extends StatelessWidget {
   const _SwitchTile({
     required this.icon,
     required this.title,
+    this.subtitle,
     required this.value,
     required this.onChanged,
   });
 
   final IconData icon;
   final String title;
+  final String? subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -998,21 +1238,38 @@ class _SwitchTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       child: Row(
         children: [
           CircleAvatar(
             radius: 18,
             backgroundColor: colors.secondaryContainer,
-            child: Icon(icon, color: colors.onSecondaryContainer),
+            child: Icon(icon, color: colors.onSecondaryContainer, size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              title,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.1,
                   ),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           Switch(value: value, onChanged: onChanged),
@@ -1022,15 +1279,30 @@ class _SwitchTile extends StatelessWidget {
   }
 }
 
-
-class _ThemeModeSheet extends StatelessWidget {
+class _ThemeModeSheet extends StatefulWidget {
   const _ThemeModeSheet({
     required this.currentMode,
+    required this.useDynamicColor,
+    required this.onDynamicColorChanged,
     required this.onModeSelected,
   });
 
   final ThemeMode currentMode;
+  final bool useDynamicColor;
+  final ValueChanged<bool> onDynamicColorChanged;
   final ValueChanged<ThemeMode> onModeSelected;
+
+  @override
+  State<_ThemeModeSheet> createState() => _ThemeModeSheetState();
+}
+
+class _ThemeModeSheetState extends State<_ThemeModeSheet> {
+  late bool _useDynamicColor = widget.useDynamicColor;
+
+  void _setDynamicColor(bool enabled) {
+    setState(() => _useDynamicColor = enabled);
+    widget.onDynamicColorChanged(enabled);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1096,9 +1368,24 @@ class _ThemeModeSheet extends StatelessWidget {
                     color: colors.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Use Material You colors'),
+                  subtitle: Text(
+                    _useDynamicColor
+                        ? 'Match Android wallpaper colors when available'
+                        : 'Use your saved accent or NoteHaven Pine Teal fallback',
+                  ),
+                  value: _useDynamicColor,
+                  onChanged: _setDynamicColor,
+                ),
                 for (final opt in options) ...[
-                  _buildOptionTile(context, opt, opt.mode == currentMode),
+                  _buildOptionTile(
+                    context,
+                    opt,
+                    opt.mode == widget.currentMode,
+                  ),
                   const SizedBox(height: 8),
                 ],
                 const SizedBox(height: 12),
@@ -1121,7 +1408,7 @@ class _ThemeModeSheet extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Color engine: Material You dynamic color with NoteHaven Pine Teal fallback.',
+                          'Saved accent first, then Material You when enabled, then Pine Teal fallback.',
                           style: textTheme.labelSmall?.copyWith(
                             color: colors.onSurfaceVariant,
                             fontWeight: FontWeight.w500,
@@ -1141,7 +1428,14 @@ class _ThemeModeSheet extends StatelessWidget {
 
   Widget _buildOptionTile(
     BuildContext context,
-    ({ThemeMode mode, String title, String subtitle, IconData icon, IconData activeIcon}) opt,
+    ({
+      ThemeMode mode,
+      String title,
+      String subtitle,
+      IconData icon,
+      IconData activeIcon,
+    })
+    opt,
     bool isSelected,
   ) {
     final colors = Theme.of(context).colorScheme;
@@ -1158,7 +1452,7 @@ class _ThemeModeSheet extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: () => onModeSelected(opt.mode),
+          onTap: () => widget.onModeSelected(opt.mode),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
@@ -1181,8 +1475,12 @@ class _ThemeModeSheet extends StatelessWidget {
                       Text(
                         opt.title,
                         style: textTheme.titleMedium?.copyWith(
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                          color: isSelected ? colors.onSurface : colors.onSurfaceVariant,
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          color: isSelected
+                              ? colors.onSurface
+                              : colors.onSurfaceVariant,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1196,7 +1494,9 @@ class _ThemeModeSheet extends StatelessWidget {
                   ),
                 ),
                 Icon(
-                  isSelected ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+                  isSelected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked,
                   color: isSelected ? colors.primary : colors.outlineVariant,
                   size: 22,
                 ),
@@ -1245,9 +1545,8 @@ class _RadioSheet<T> extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w800),
                       ),
                       TextButton(
                         onPressed: () => Navigator.pop(context, selected),
@@ -1282,7 +1581,6 @@ class _RadioSheet<T> extends StatelessWidget {
     );
   }
 }
-
 
 class BlockPicker extends StatelessWidget {
   const BlockPicker({

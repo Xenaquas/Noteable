@@ -67,7 +67,7 @@ void main() {
       expect(find.textContaining('PRIVATE BODY'), findsNothing);
       expect(find.text('PRIVATE FILE'), findsNothing);
       // The redacted placeholder is allowed to indicate a locked reminder.
-      expect(find.text('Notes 1'), findsOneWidget);
+      expect(find.text('Reminders (1)'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_tokens.dart';
@@ -259,10 +258,7 @@ class OpenContainerWrapper extends ConsumerWidget {
         await repo.upsert(updated);
         await ref.read(homeVmProvider).loadNotes();
       },
-    )
-        .animate()
-        .fadeIn(duration: 220.ms)
-        .move(begin: const Offset(0, 8), duration: 240.ms);
+    );
   }
 }
 

@@ -47,6 +47,7 @@ class _EditorViewModel extends TasksViewModel {
   Completer<void>? saveGate;
   var failSave = false;
   var saves = 0;
+  String? warningToReturn;
 
   @override
   Future<int> saveTask({
@@ -66,7 +67,7 @@ class _EditorViewModel extends TasksViewModel {
     saves++;
     if (saveGate != null) await saveGate!.future;
     if (failSave) throw StateError('Injected persistence failure');
-    return repository.saveTask(
+    final savedId = await repository.saveTask(
       TasksCompanion(
         id: id == null ? const Value.absent() : Value(id),
         title: Value(title.trim()),
@@ -82,6 +83,8 @@ class _EditorViewModel extends TasksViewModel {
       expectedUpdatedAt: expectedUpdatedAt,
       expectedCompleted: expectedCompleted,
     );
+    synchronizationWarning = warningToReturn;
+    return savedId;
   }
 }
 
@@ -327,6 +330,44 @@ void main() {
     expect(savedChildren.single.isCompleted, isFalse);
     expect((await tester.runAsync(persisted.allTasks))!, hasLength(1));
     expect(viewModel.saves, 2);
+  });
+
+  testWidgets('inexact alarm notice appears only in a task reminder workflow', (
+    tester,
+  ) async {
+    const warning =
+        'Exact alarms are unavailable. Android may delay reminders using supported inexact scheduling.';
+
+    await openEditor(tester);
+    await tester.enterText(find.byType(TextField).first, 'Task without reminder');
+    viewModel.warningToReturn = warning;
+    await tester.tap(saveAction());
+    await _pumpUntil(
+      tester,
+      () => find.byType(TaskEditorScreen).evaluate().isEmpty,
+    );
+    expect(find.text(warning), findsNothing);
+
+    await openEditor(tester);
+    await tester.enterText(find.byType(TextField).first, 'Task with reminder');
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    final reminderTomorrow =
+        find.widgetWithText(ActionChip, 'Tomorrow').last;
+    await tester.ensureVisible(reminderTomorrow);
+    await tester.tap(reminderTomorrow);
+    await tester.pump();
+    await tester.tap(saveAction());
+    await _pumpUntil(
+      tester,
+      () =>
+          find.text(warning).evaluate().isNotEmpty &&
+          find.byType(TaskEditorScreen).evaluate().isEmpty,
+    );
+
+    expect(find.byType(TaskEditorScreen), findsNothing);
+    expect(find.text(warning), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
 

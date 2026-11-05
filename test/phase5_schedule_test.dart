@@ -15,8 +15,10 @@ import 'package:digital_memory/presentation/view_models/tasks_vm.dart';
 import 'package:digital_memory/core/services/notification_sync_service.dart';
 import 'package:digital_memory/core/services/note_authorization.dart';
 import 'package:digital_memory/core/services/workspace_access.dart';
+import 'package:digital_memory/core/themes/app_theme.dart';
 import 'package:digital_memory/presentation/views/schedule/schedule_tab.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:table_calendar/table_calendar.dart';
 import 'support/privacy_fixture.dart';
 
 void main() {
@@ -81,7 +83,7 @@ void main() {
     return events;
   }
 
-  Widget buildTestWidget() {
+  Widget buildTestWidget({ThemeData? theme}) {
     return ProviderScope(
       overrides: [
         scheduleRepoProvider.overrideWithValue(scheduleRepo),
@@ -94,7 +96,12 @@ void main() {
           (ref) => TasksViewModel(taskRepo, reminderRepo, syncService),
         ),
       ],
-      child: const MaterialApp(
+      child: MaterialApp(
+        theme: theme,
+        darkTheme: theme,
+        themeMode: theme?.brightness == Brightness.dark
+            ? ThemeMode.dark
+            : ThemeMode.light,
         home: Scaffold(
           body: ScheduleTab(),
         ),
@@ -133,6 +140,128 @@ void main() {
       final events = await waitForEvents(tester, scheduleRepo);
       expect(events, hasLength(1));
       expect(events.first.title, 'Team Standup');
+    });
+
+    testWidgets('S11: Outside and disabled dates use semantic theme text colors', (tester) async {
+      setViewport(tester);
+
+      await tester.pumpWidget(buildTestWidget());
+      await pumpUntil(tester, () => find.byType(CircularProgressIndicator).evaluate().isEmpty);
+
+      final calendarFinder =
+          find.byWidgetPredicate((widget) => widget is TableCalendar);
+      final calendar = tester.widget(calendarFinder) as TableCalendar;
+      final colors = Theme.of(
+        tester.element(calendarFinder),
+      ).colorScheme;
+
+      expect(calendar.calendarStyle.outsideTextStyle.color, colors.onSurfaceVariant);
+      expect(calendar.calendarStyle.disabledTextStyle.color, colors.onSurfaceVariant);
+    });
+
+    testWidgets('S12: Calendar transitions use shared motion tokens', (tester) async {
+      setViewport(tester);
+
+      await tester.pumpWidget(buildTestWidget());
+      await pumpUntil(tester, () => find.byType(CircularProgressIndicator).evaluate().isEmpty);
+
+      final calendarFinder =
+          find.byWidgetPredicate((widget) => widget is TableCalendar);
+      final calendar = tester.widget(calendarFinder) as TableCalendar;
+
+      expect(calendar.formatAnimationDuration, AppMotion.fast);
+      expect(calendar.pageAnimationDuration, AppMotion.medium);
+    });
+
+    testWidgets('S13: Dynamic light and dark date labels meet AA contrast', (tester) async {
+      setViewport(tester);
+      final dynamicThemes = [
+        AppTheme.light(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF545DDE),
+            brightness: Brightness.light,
+          ),
+        ),
+        AppTheme.dark(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF545DDE),
+            brightness: Brightness.dark,
+          ),
+        ),
+      ];
+
+      for (final theme in dynamicThemes) {
+        await tester.pumpWidget(buildTestWidget(theme: theme));
+        await pumpUntil(tester, () => find.byType(CircularProgressIndicator).evaluate().isEmpty);
+
+        final calendarFinder =
+            find.byWidgetPredicate((widget) => widget is TableCalendar);
+        final calendar = tester.widget(calendarFinder) as TableCalendar;
+        final colors = theme.colorScheme;
+        final outsideContrast = _contrast(
+          calendar.calendarStyle.outsideTextStyle.color!,
+          colors.surface,
+        );
+        final disabledContrast = _contrast(
+          calendar.calendarStyle.disabledTextStyle.color!,
+          colors.surface,
+        );
+
+        expect(outsideContrast, greaterThanOrEqualTo(4.5));
+        expect(disabledContrast, greaterThanOrEqualTo(4.5));
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('S14: Selected Focus chip text meets AA contrast in dynamic themes', (tester) async {
+      setViewport(tester);
+      final themes = [
+        AppTheme.light(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF545DDE),
+            brightness: Brightness.light,
+          ),
+        ),
+        AppTheme.dark(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF545DDE),
+            brightness: Brightness.dark,
+          ),
+        ),
+      ];
+
+      for (final theme in themes) {
+        await tester.pumpWidget(buildTestWidget(theme: theme));
+        await pumpUntil(
+          tester,
+          () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+        );
+
+        final focusText = find.text('Focus');
+        expect(focusText, findsOneWidget);
+        final focusChipFinder = find.ancestor(
+          of: focusText,
+          matching: find.byType(FilterChip),
+        );
+        final focusChip = tester.widget<FilterChip>(focusChipFinder);
+        expect(focusChip.selected, isTrue);
+
+        final labelColor = DefaultTextStyle.of(
+          tester.element(focusText),
+        ).style.color!;
+        final inkFinder = find.ancestor(
+          of: focusText,
+          matching: find.byType(Ink),
+        );
+        final ink = tester.widget<Ink>(inkFinder.first);
+        final shape = ink.decoration! as ShapeDecoration;
+        expect(
+          _contrast(labelColor, shape.color!),
+          greaterThanOrEqualTo(4.5),
+          reason: 'The rendered selected Focus chip needs AA label contrast.',
+        );
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('S02: Event is visible on correct day in schedule view', (tester) async {
@@ -417,6 +546,18 @@ void main() {
       expect(find.widgetWithText(FilledButton, 'Create event'), findsOneWidget);
     });
   });
+}
+
+double _contrast(Color first, Color second) {
+  final firstLuminance = first.computeLuminance();
+  final secondLuminance = second.computeLuminance();
+  final lighter = firstLuminance > secondLuminance
+      ? firstLuminance
+      : secondLuminance;
+  final darker = firstLuminance > secondLuminance
+      ? secondLuminance
+      : firstLuminance;
+  return (lighter + 0.05) / (darker + 0.05);
 }
 
 class FakeNoteRepo implements NoteRepository {

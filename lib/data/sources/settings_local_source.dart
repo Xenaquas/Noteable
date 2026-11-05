@@ -12,6 +12,7 @@ class SettingsLocalSource {
   static const _keyCanvasColor = 'canvas_color';
   static const _keyTextColor = 'text_color';
   static const _keyHighlightColor = 'highlight_color';
+  static const _keyUseDynamicColor = 'use_dynamic_color';
   static const _keyKeepScreenOn = 'keep_screen_on';
 
   final SharedPreferences _prefs;
@@ -70,6 +71,11 @@ class SettingsLocalSource {
   }
 
   Future<void> setHighlightColor(Color color) => WorkspaceAccess.run(() => _prefs.setInt(_keyHighlightColor, color.toARGB32()));
+
+  /// Preserve the Material You behavior used by existing installs.
+  bool getUseDynamicColor() => _prefs.getBool(_keyUseDynamicColor) ?? true;
+
+  Future<void> setUseDynamicColor(bool enabled) => WorkspaceAccess.run(() => _prefs.setBool(_keyUseDynamicColor, enabled));
 
   bool getKeepScreenOn() => _prefs.getBool(_keyKeepScreenOn) ?? false;
 

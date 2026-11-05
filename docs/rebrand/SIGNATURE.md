@@ -1,12 +1,15 @@
 # NoteHaven Design Signature: The Quiet Journal
 
-**Document Version:** 2.2.0  
-**Phase:** UI Modernization Phase 3 — Notes-First Dashboard, Content Discovery & Empty-State Polish  
-**Date:** November 2026  
-**Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
-**Current Git Milestone Commit:** `69ed83e18a8041c2c3116a445cb495db838b9759` (`69ed83e`)  
-**Project:** `A:\Android Flutter\digital_memory`  
-**Status:** DESIGN SIGNATURE LOCKED, THEME FOUNDATION VERIFIED, SHELL & PHASE 3 DASHBOARD VERIFIED  
+> **Current authority:** This file preserves the Phase 1–4 design history. Section 11 records the Phase 5 contract and current verification; it supersedes earlier status and font-verification statements where they differ. The original Claude/Gemini audits and eight reference screenshots were not available in the Phase 5 workspace.
+
+**Document Version:** 2.2.0<br>
+**Phase:** UI Modernization Phases 1–5<br>
+**Date:** November 2026<br>
+**Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`<br>
+**Historical Phase 2 Milestone Commit:** `69ed83e18a8041c2c3116a445cb495db838b9759` (`69ed83e`)<br>
+**Current Phase 5 source revision:** See the final local SHA in [HANDOFF.md](HANDOFF.md) and the delivery response.<br>
+**Project:** `A:\Android Flutter\digital_memory`<br>
+**Status:** Quiet Journal contract retained; current Phase 5 status in Section 11<br>
 
 ---
 
@@ -356,5 +359,34 @@ Typography is anchored on native Android **Roboto** with dynamic fallback to Goo
   - Automatically calculates vertical offset based on the current hour and minute for instant temporal orientation.
 
 ---
+
+## 11. Phase 5 Final Contract Update — 2026-11-05
+
+This section is the current contract for the source candidate completed in Phase 5. It adds to the historical decisions above and does not authorize feature or data-model work.
+
+### 11.1 Theme Authority and Stored Preference Precedence
+
+- `AppTheme` owns semantic light/dark `ThemeData` and derives component colors from `ColorScheme`; widgets should not scatter the four brand candidates as local paint literals.
+- The light surface candidate is `#F7F6F2`; Pine Teal seed is `#276863`; mint accent candidate is `#95D4CE`; reading ink candidate is `#202A28`. Dark surfaces remain carbon-like. These are scheme inputs, not promises that every derived role equals a literal.
+- `ThemeMode.system`, `light`, and `dark` remain persisted and unchanged. A saved user accent overrides automatic palette selection. With Material You enabled and a platform scheme available, that scheme is used; otherwise the Pine Teal brand fallback is derived. Saved canvas/text overrides remain applied through the existing contrast-aware resolver.
+- The persisted `use_dynamic_color` setting defaults to `true` when absent, preserving the behavior existing installs had before the toggle was added. No saved appearance preference is reset.
+- `QuietJournalTokens` remains limited to paper border/shadow and geometry that Material 3 does not represent. Do not add another `ThemeExtension` without a genuine cross-component need.
+
+### 11.2 Typography and Font Availability
+
+- Roboto is the verified default and the only font family with a rendered Quill assertion in the Phase 5 host suite. The saved font-size multiplier composes with the platform `TextScaler`.
+- The six existing Google Fonts-backed choices remain in Settings and remain passed through the shared theme. Their actual glyph rendering and offline delivery are **DEFERRED**: no bundled assets were added and no final-device font journey was available. The picker lists plain names and does not request all font files merely by opening the sheet.
+- No font package or font assets were added. Do not claim the six non-Roboto faces are verified until the actual rendering and delivery path has evidence.
+
+### 11.3 Motion and Shared UI Invariants
+
+- `AppMotion.effective(context, duration)` is the shared duration gate; the production app theme transition uses zero duration when reduced motion is enabled. Repeating skeleton shimmer stays static in reduced-motion mode.
+- Keep the four workspace tabs and Drawer. Do not add NavigationRail.
+- Keep the shared contextual creation control and existing creation handlers; preserve notes, tasks, events, vault, routes, reminders, and persisted behavior.
+- Current U1–U17 disposition and residual risks are in `QA_MATRIX.md` Section 4. Current EGM review and drift evidence are in [`evidence/phase5/goldfish_review_report.md`](evidence/phase5/goldfish_review_report.md) and [`2026-11-05_DRIFT_REPORT.md`](2026-11-05_DRIFT_REPORT.md).
+
+### 11.4 Evidence Boundary
+
+The supplied Phase 5 files were transcripts rather than the original Claude/Gemini audit documents or eight phone screenshots. Available Android captures are emulator-only and are marked pre-final or historical in `evidence/phase5/README.md`. They are not final-build visual acceptance evidence.
 
 *End of NoteHaven Design Signature.*

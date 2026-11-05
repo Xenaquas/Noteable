@@ -383,7 +383,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             allPane,
             notesPane,
             tasksPane,
-            ScheduleTab(key: ValueKey(_scheduleRevision)),
+            ScheduleTab(
+              key: ValueKey(_scheduleRevision),
+              showLocalCreationActions: false,
+            ),
           ],
         );
 
@@ -822,9 +825,7 @@ class _NotesPane extends ConsumerWidget {
                 else if (vm.notes.isEmpty)
                   SliverFillRemaining(
                     hasScrollBody: false,
-                    child: _EmptyState(
-                      onAction: () => onOpenEditor(),
-                    ),
+                    child: const _EmptyState(),
                   )
                 else ...[
                   for (final section in sections)
@@ -920,6 +921,10 @@ class _NotesPane extends ConsumerWidget {
     Widget card = isGrid
         ? OpenContainer(
             transitionType: ContainerTransitionType.fadeThrough,
+            transitionDuration: AppMotion.effective(
+              context,
+              AppMotion.medium,
+            ),
             closedElevation: 0,
             openElevation: 0,
             closedColor: Colors.transparent,
@@ -958,6 +963,10 @@ class _NotesPane extends ConsumerWidget {
             padding: const EdgeInsets.only(bottom: 12),
             child: OpenContainer(
               transitionType: ContainerTransitionType.fadeThrough,
+              transitionDuration: AppMotion.effective(
+                context,
+                AppMotion.medium,
+              ),
               closedElevation: 0,
               openElevation: 0,
               closedColor: Colors.transparent,
@@ -1624,9 +1633,7 @@ class _AllPaneState extends ConsumerState<_AllPane> {
                   )
                 else if (recentNotes.isEmpty)
                   SliverToBoxAdapter(
-                    child: _RecentNotesDashboardEmpty(
-                      onAddNote: () => widget.onOpenNote(),
-                    ),
+                    child: const _RecentNotesDashboardEmpty(),
                   )
                 else
                   (viewMode == ViewMode.grid
@@ -1645,6 +1652,10 @@ class _AllPaneState extends ConsumerState<_AllPane> {
                             final bgPath = _firstImagePath(attachments);
                             return OpenContainer(
                               transitionType: ContainerTransitionType.fadeThrough,
+                              transitionDuration: AppMotion.effective(
+                                context,
+                                AppMotion.medium,
+                              ),
                               closedElevation: 0,
                               openElevation: 0,
                               closedColor: Colors.transparent,
@@ -1701,6 +1712,10 @@ class _AllPaneState extends ConsumerState<_AllPane> {
                               child: OpenContainer(
                                 transitionType:
                                     ContainerTransitionType.fadeThrough,
+                                transitionDuration: AppMotion.effective(
+                                  context,
+                                  AppMotion.medium,
+                                ),
                                 closedElevation: 0,
                                 openElevation: 0,
                                 closedColor: Colors.transparent,
@@ -1972,9 +1987,7 @@ class _DashboardSectionHeader extends StatelessWidget {
 }
 
 class _RecentNotesDashboardEmpty extends StatelessWidget {
-  const _RecentNotesDashboardEmpty({required this.onAddNote});
-
-  final VoidCallback onAddNote;
+  const _RecentNotesDashboardEmpty();
 
   @override
   Widget build(BuildContext context) {
@@ -2028,14 +2041,6 @@ class _RecentNotesDashboardEmpty extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
-            ),
-            TextButton.icon(
-              onPressed: onAddNote,
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('Write'),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
               ),
             ),
           ],
@@ -2353,7 +2358,8 @@ class _FocusListSkeleton extends StatelessWidget {
     return _ContentListBuilder.list(
       padding: const EdgeInsets.fromLTRB(12, 2, 12, 16),
       itemCount: 3,
-      itemBuilder: (_, __) => Container(
+      itemBuilder: (context, _) {
+        final skeleton = Container(
         height: 82,
         decoration: BoxDecoration(
           color: colors.surfaceContainerHighest,
@@ -2407,7 +2413,12 @@ class _FocusListSkeleton extends StatelessWidget {
             ),
           ],
         ),
-      ).animate(onPlay: (c) => c.repeat()).shimmer(duration: 1200.ms),
+        );
+        if (MediaQuery.disableAnimationsOf(context)) return skeleton;
+        return skeleton
+            .animate(onPlay: (controller) => controller.repeat())
+            .shimmer(duration: 1200.ms);
+      },
     );
   }
 }
@@ -2550,9 +2561,7 @@ class _TasksPaneState extends ConsumerState<_TasksPane> {
             SliverFillRemaining(
               hasScrollBody: false,
               child: vm.allTasks.isEmpty
-                  ? _EmptyTasks(
-                      onAction: () => widget.onOpenTaskEditor(),
-                    )
+                  ? const _EmptyTasks()
                   : _FilteredEmptyTasks(
                       filter: vm.filter,
                       search: vm.search,
@@ -2740,7 +2749,7 @@ class _TaskSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Container(
+    final skeleton = Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -2792,7 +2801,11 @@ class _TaskSkeleton extends StatelessWidget {
           ),
         ],
       ),
-    ).animate(onPlay: (c) => c.repeat()).shimmer(duration: 1200.ms);
+    );
+    if (MediaQuery.disableAnimationsOf(context)) return skeleton;
+    return skeleton
+        .animate(onPlay: (controller) => controller.repeat())
+        .shimmer(duration: 1200.ms);
   }
 }
 
@@ -2863,7 +2876,7 @@ class _RoundCheckbox extends StatelessWidget {
       onTap: onChanged,
       borderRadius: BorderRadius.circular(16),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
+        duration: AppMotion.effective(context, AppMotion.fast),
         width: 26,
         height: 26,
         decoration: BoxDecoration(
@@ -3154,7 +3167,7 @@ class _TaskRow extends StatelessWidget {
               ),
             ),
           ),
-        ).animate().fadeIn(duration: 250.ms),
+        ),
       ),
     );
   }
@@ -3212,8 +3225,7 @@ class _ContentListBuilder extends StatelessWidget {
   }) : type = _ContentListType.list,
        crossAxisCount = null,
        mainAxisSpacing = 0,
-       crossAxisSpacing = 0,
-       staggerDelay = const Duration(milliseconds: 40);
+       crossAxisSpacing = 0;
 
   const _ContentListBuilder.masonry({
     required this.itemCount,
@@ -3222,8 +3234,7 @@ class _ContentListBuilder extends StatelessWidget {
     this.padding = EdgeInsets.zero,
     this.mainAxisSpacing = 12,
     this.crossAxisSpacing = 12,
-  }) : type = _ContentListType.masonry,
-       staggerDelay = const Duration(milliseconds: 40);
+  }) : type = _ContentListType.masonry;
 
   final _ContentListType type;
   final int itemCount;
@@ -3232,12 +3243,10 @@ class _ContentListBuilder extends StatelessWidget {
   final int? crossAxisCount;
   final double mainAxisSpacing;
   final double crossAxisSpacing;
-  final Duration staggerDelay;
 
   @override
   Widget build(BuildContext context) {
-    Widget wrap(int index) => MediaQuery.disableAnimationsOf(context)
-        ? itemBuilder(context, index) : _animated(itemBuilder(context, index), index);
+    Widget wrap(int index) => itemBuilder(context, index);
 
     final sliver = switch (type) {
       _ContentListType.list => SliverList(
@@ -3258,19 +3267,6 @@ class _ContentListBuilder extends StatelessWidget {
     return SliverPadding(padding: padding, sliver: sliver);
   }
 
-  Widget _animated(Widget child, int index) {
-    final delayMs = staggerDelay.inMilliseconds * (index > 200 ? 200 : index);
-    final delay = Duration(milliseconds: delayMs);
-    return child
-        .animate(delay: delay)
-        .fadeIn(duration: 260.ms, curve: Curves.easeOut)
-        .slideY(
-          begin: 0.06,
-          end: 0,
-          duration: 260.ms,
-          curve: Curves.easeOutCubic,
-        );
-  }
 }
 
 class _NoteSkeleton extends StatelessWidget {
@@ -3336,16 +3332,12 @@ class _NoteSkeleton extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({this.onAction});
-
-  final VoidCallback? onAction;
+  const _EmptyState();
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-
     Widget content = Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
@@ -3393,48 +3385,23 @@ class _EmptyState extends StatelessWidget {
                   height: 1.45,
                 ),
               ),
-              if (onAction != null) ...[
-                const SizedBox(height: 24),
-                FilledButton.icon(
-                  onPressed: onAction,
-                  icon: const Icon(Icons.edit_note_rounded),
-                  label: const Text('Create your first note'),
-                  style: FilledButton.styleFrom(
-                    shape: const StadiumBorder(),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 14,
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
         ),
       ),
     );
 
-    if (reduceMotion) {
-      return content;
-    }
-
-    return content
-        .animate()
-        .fadeIn(duration: 180.ms, curve: Curves.easeOut);
+    return content;
   }
 }
 
 class _EmptyTasks extends StatelessWidget {
-  const _EmptyTasks({this.onAction});
-
-  final VoidCallback? onAction;
+  const _EmptyTasks();
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-
     Widget content = Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
@@ -3475,40 +3442,20 @@ class _EmptyTasks extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Add a task to organize your day and track your priorities.',
+                'Use New task to organize your day and track priorities.',
                 textAlign: TextAlign.center,
                 style: textTheme.bodyMedium?.copyWith(
                   color: colors.onSurfaceVariant,
                   height: 1.45,
                 ),
               ),
-              if (onAction != null) ...[
-                const SizedBox(height: 24),
-                FilledButton.icon(
-                  onPressed: onAction,
-                  icon: const Icon(Icons.add_task_rounded),
-                  label: const Text('Create your first task'),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 14,
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
         ),
       ),
     );
 
-    if (reduceMotion) {
-      return content;
-    }
-
-    return content
-        .animate()
-        .fadeIn(duration: 180.ms, curve: Curves.easeOut);
+    return content;
   }
 }
 

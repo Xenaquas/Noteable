@@ -132,11 +132,11 @@ class _DashboardMetricCard extends StatelessWidget {
     final progress = data.progress?.clamp(0.0, 1.0);
 
     return AnimatedScale(
-      duration: const Duration(milliseconds: 220),
+      duration: AppMotion.effective(context, AppMotion.fab),
       curve: Curves.easeOut,
       scale: scale,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: AppMotion.effective(context, AppMotion.fab),
         width: 210,
         padding: EdgeInsets.all(condensed ? 12 : 16),
         decoration: BoxDecoration(
@@ -251,7 +251,7 @@ class _MetricSkeletonBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
+      duration: AppMotion.effective(context, AppMotion.medium),
       width: 200,
       height: condensed ? 120 : 140,
       decoration: BoxDecoration(

@@ -204,7 +204,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                   ),
                 ),
                 AnimatedSize(
-                  duration: const Duration(milliseconds: 200),
+                  duration: AppMotion.effective(context, AppMotion.medium),
                   curve: Curves.easeOut,
                   child: _showMore
                       ? Column(
@@ -700,10 +700,16 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
           );
       if (mounted) {
         final warning = ref.read(tasksVmProvider).synchronizationWarning;
-        if (warning != null) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(warning)));
-        }
+        final messenger = ScaffoldMessenger.of(context);
+        final reminderNotice = warning == null
+            ? null
+            : warning.contains('Exact alarms are unavailable')
+            ? (_reminderAt == null ? null : warning)
+            : warning;
         Navigator.of(context).pop();
+        if (reminderNotice != null) {
+          messenger.showSnackBar(SnackBar(content: Text(reminderNotice)));
+        }
       }
     } catch (_) {
       if (mounted) {

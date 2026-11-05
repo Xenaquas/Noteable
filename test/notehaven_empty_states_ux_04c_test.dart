@@ -184,7 +184,7 @@ void main() {
   }
 
   group('NOTEHAVEN V1 — UX-04C Acceptance Suite', () {
-    testWidgets('E01: No notes -> "Every thought starts somewhere." & "Create your first note" CTA visible', (tester) async {
+    testWidgets('E01: No notes -> calm empty state and one shell creation action', (tester) async {
       final boundaryKey = GlobalKey();
       await openApp(
         tester,
@@ -199,21 +199,22 @@ void main() {
         findsOneWidget,
       );
 
-      // Verify CTA button
-      expect(find.widgetWithText(FilledButton, 'Create your first note'), findsOneWidget);
+      expect(find.text('Create your first note'), findsNothing);
+      expect(find.widgetWithText(FloatingActionButton, 'New note'), findsOneWidget);
+      expect(find.byTooltip('More creation options'), findsOneWidget);
 
       // Capture Evidence 01
       await capture(tester, boundaryKey, '01-empty-notes-light.png');
       await cleanUp(tester);
     });
 
-    testWidgets('E02: Tapping "Create your first note" opens NoteEditorScreen without duplicate routes', (tester) async {
+    testWidgets('E02: Tapping the shell New note action opens one NoteEditorScreen', (tester) async {
       await openApp(
         tester,
         themeMode: ThemeMode.light,
       );
 
-      final ctaFinder = find.widgetWithText(FilledButton, 'Create your first note');
+      final ctaFinder = find.widgetWithText(FloatingActionButton, 'New note');
       expect(ctaFinder, findsOneWidget);
 
       // Tap the button
@@ -322,7 +323,7 @@ void main() {
       await cleanUp(tester);
     });
 
-    testWidgets('E06: Tasks empty state -> "No tasks yet" with working "Create your first task" CTA opening task editor', (tester) async {
+    testWidgets('E06: Tasks empty state relies on the shared New task action', (tester) async {
       final boundaryKey = GlobalKey();
       await openApp(
         tester,
@@ -334,9 +335,10 @@ void main() {
       await pumpUntil(tester, () => find.text('No tasks yet').evaluate().isNotEmpty);
 
       expect(find.text('No tasks yet'), findsOneWidget);
-      expect(find.text('Add a task to organize your day and track your priorities.'), findsOneWidget);
+      expect(find.text('Use New task to organize your day and track priorities.'), findsOneWidget);
 
-      final taskCta = find.widgetWithText(FilledButton, 'Create your first task');
+      expect(find.text('Create your first task'), findsNothing);
+      final taskCta = find.widgetWithText(FloatingActionButton, 'New task');
       expect(taskCta, findsOneWidget);
 
       // Capture Evidence 04
@@ -468,7 +470,8 @@ void main() {
       );
 
       expect(find.text('Every thought starts somewhere.'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Create your first note'), findsOneWidget);
+      expect(find.byTooltip('New note'), findsOneWidget);
+      expect(find.byTooltip('More creation options'), findsOneWidget);
 
       // No overflow errors recorded
       expect(tester.takeException(), isNull);
@@ -565,7 +568,9 @@ void main() {
       await pumpUntil(tester, () => find.text('No events for this day').evaluate().isNotEmpty);
 
       expect(find.text('No events for this day'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Create Event'), findsOneWidget);
+      expect(find.text('Create Event'), findsNothing);
+      expect(find.widgetWithText(FloatingActionButton, 'New event'), findsOneWidget);
+      expect(find.byTooltip('Create event'), findsNothing);
 
       // Capture Evidence 05
       await capture(tester, boundaryKey, '05-empty-schedule.png');

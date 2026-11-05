@@ -107,7 +107,7 @@ Future<void> showLockedNotesSheet({
                       ),
                     ),
                     AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
+                      duration: AppMotion.effective(context, AppMotion.medium),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 6,

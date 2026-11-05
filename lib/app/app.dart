@@ -21,11 +21,17 @@ class SecondBrainApp extends StatelessWidget {
 }
 
 class App extends ConsumerWidget {
-  const App({super.key});
+  const App({super.key, @visibleForTesting this.home});
+
+  @visibleForTesting
+  final Widget? home;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(appSettingsProvider);
+    final disableAnimations =
+        MediaQuery.maybeOf(context)?.disableAnimations ??
+        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
 
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {
@@ -34,13 +40,17 @@ class App extends ConsumerWidget {
           debugShowCheckedModeBanner: false,
           navigatorKey: _rootNavigatorKey,
           themeMode: settings.themeMode,
+          themeAnimationDuration: disableAnimations
+              ? Duration.zero
+              : AppMotion.medium,
+          themeAnimationCurve: AppMotion.curveDefault,
           theme: AppTheme.light(
             fontFamily: settings.fontFamily,
             fontSizeScale: settings.fontSizeScale,
             canvasColor: settings.canvasColor,
             textColor: settings.textColor,
             highlightColor: settings.highlightColor,
-            colorScheme: lightDynamic,
+            colorScheme: settings.useDynamicColor ? lightDynamic : null,
           ),
           darkTheme: AppTheme.dark(
             fontFamily: settings.fontFamily,
@@ -48,7 +58,7 @@ class App extends ConsumerWidget {
             canvasColor: settings.canvasColor,
             textColor: settings.textColor,
             highlightColor: settings.highlightColor,
-            colorScheme: darkDynamic,
+            colorScheme: settings.useDynamicColor ? darkDynamic : null,
           ),
 
           // Fixes MissingFlutterQuillLocalizationException
@@ -71,7 +81,7 @@ class App extends ConsumerWidget {
             navigatorKey: _rootNavigatorKey,
             child: child ?? const SizedBox.shrink(),
           )),
-          home: const HomeScreen(),
+          home: home ?? const HomeScreen(),
         );
       },
     );

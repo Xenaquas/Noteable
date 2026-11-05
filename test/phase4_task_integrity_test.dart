@@ -19,6 +19,15 @@ class _QuietSync extends NotificationSyncService {
   Future<void> reschedulePending(DateTime untilUtc) async {}
 }
 
+class _InexactAlarmSync extends NotificationSyncService {
+  _InexactAlarmSync(super.reminders, super.tasks);
+  @override
+  Future<void> reschedulePending(DateTime untilUtc) async {
+    issue.value =
+        'Exact alarms are unavailable. Android may delay reminders using supported inexact scheduling.';
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Phase1Fixture f;
@@ -253,4 +262,19 @@ void main() {
       sync.dispose();
     },
   );
+
+  test('inexact alarm limitation remains available to the reminder workflow', () async {
+    final sync = _InexactAlarmSync(f.reminders, f.tasks);
+    final vm = TasksViewModel(f.tasks, f.reminders, sync);
+    await vm.saveTask(
+      title: 'Reminder follow-up',
+      reminderAt: DateTime.now().add(const Duration(days: 1)),
+    );
+
+    expect(vm.synchronizationWarning, contains('Exact alarms are unavailable'));
+    expect(vm.synchronizationWarning, contains('Android may delay reminders'));
+
+    vm.dispose();
+    sync.dispose();
+  });
 }

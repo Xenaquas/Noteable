@@ -1,15 +1,16 @@
-# NoteHaven UI Modernization: Phase 4 Handoff & Milestone Sign-Off
+# NoteHaven UI Modernization: Phase 5 Final Handoff
 
-**Document Version:** 2.3.0  
-**Phase:** UI Modernization Phase 4 — Tasks, Calendar, Agenda & Event Interaction  
-**Status:** PHASE 4 COMPLETE — TASKS, CALENDAR, AGENDA & EVENT INTERACTION VERIFIED  
-**Date:** November 2026  
-**Audited Baseline Commit:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`  
-**Current Milestone Commit:** `1128b7245b7f25be248677c77c0fcbf4f0bf209a` (`1128b72`)  
-**Target Specification:** [SIGNATURE.md](SIGNATURE.md) ("The Quiet Journal")  
-**Project:** `A:\Android Flutter\digital_memory`  
-**Authoritative Reviewer:** Antigravity Coding IDE / EGM Review  
-**Execution Guarantee:** Tasks scan hierarchy, live counts, consolidated filter row, reversible Undo SnackBar, distinct true/filtered empty states, streamlined Schedule header with TableCalendar directly below header (above fold), non-zero legend chips, dynamic Now line, and "Event" terminology harmonization verified; zero feature, screen, or database regressions; static analysis (0 issues) and core test suites (89/89 tests) passing cleanly.
+> **Historical status:** Sections 1–5 are the Phase 4 handoff and stop gate. The user explicitly authorized Phase 5 in this task. Section 6 is the final Phase 5 handoff and supersedes the earlier stop gate and status where they differ.
+
+**Document Version:** 2.4.0<br>
+**Phase:** UI Modernization Phases 1–5 — final local audit and Phase 5 closeout<br>
+**Status:** Phase 5 source/host verification complete; Android QA partial; release no-go pending device acceptance<br>
+**Date:** November 2026<br>
+**Phase 5 Source Baseline Commit:** `7a59226cc9f6d6cb193fad77554389a419f2c157`<br>
+**Final Local Commit:** See Section 6 and the delivery response. No push performed.<br>
+**Target Specification:** [SIGNATURE.md](SIGNATURE.md) ("The Quiet Journal")<br>
+**Project:** `A:\Android Flutter\digital_memory`<br>
+**Independent Review:** EGM design and implementation-readiness reviews; details in Section 6.5<br>
 
 ---
 
@@ -121,4 +122,52 @@ When initiating **UI Modernization Phase 5**, the implementer has:
 ================================================================================
 ```
 
-*End of NoteHaven UI Modernization Phase 4 Handoff Document.*
+## 6. Phase 5 Final Handoff — 2026-11-05
+
+**Source baseline:** Phase 4 local HEAD `7a59226cc9f6d6cb193fad77554389a419f2c157` on `publish/notehaven-v1-local-history`. The final Phase 5 commit SHA is supplied in the final response because a commit cannot include its own hash. No push was performed.
+
+### 6.1 Verdicts
+
+- **UI DESIGN: PASS (qualified)** — Quiet Journal ownership and shared theme/motion/contrast decisions pass source and host review for U1–U16. U17 is deferred for six non-Roboto choices whose glyph rendering/offline delivery is not verified. Original audit images were unavailable for visual comparison.
+- **FEATURE PRESERVATION: PASS** — no repository/schema/auth/route/backup/Quill storage/task-event data model was intentionally redesigned. Host regression suite passed; no unverified Android-flow claim is made.
+- **ANDROID QA: PARTIAL** — evidence is from an Android 15/API 35 emulator only. ARTEMIS and physical-device acceptance were unavailable. The APK was built but not installed.
+- **SECURITY REGRESSION: NOT VERIFIED** — auth, locked-content authorization, and redaction source paths were not changed; host security/privacy tests pass, but no complete device security acceptance was run.
+- **QA DATA-PRESERVATION INCIDENT: FAIL** — see Section 6.4. The incident is a QA safety failure, not an identified app-source security regression.
+- **RELEASE READINESS: NO-GO** — do not release until emulator data is accounted for and a safe final-build Android journey is completed using ARTEMIS or an authorized device.
+
+### 6.2 Work Completed and Current Status
+
+- Preserved System/Light/Dark and custom appearance settings. Added a persisted Material You enable/disable setting whose absent-key default is `true`, maintaining prior installs' dynamic-color behavior. Resolution is saved accent → enabled platform scheme → Pine Teal fallback, with canvas/text overrides preserved.
+- Reorganized Settings and corrected Auto-lock, Keep Screen On, Backup & Recovery, trailing-value, Licenses, and palette-precedence presentation.
+- Applied stored editor font size on top of the inherited system text scaler. Roboto is the rendered-verified font. The existing six Google Fonts-backed choices remain available and are **DEFERRED** for glyph/offline verification; no font package/assets were added. The picker no longer loads a preview for every option.
+- Added reduced-motion-aware production theme transition and tested the actual `App`; verified dynamic calendar-date and selected Focus-chip contrast; retained contextual exact-alarm limitation messaging and truthful sync errors.
+- Removed duplicate creation CTAs where the shared contextual action already owns creation. No repositories, schemas, note persistence, authentication, backup logic, or feature data behavior were intentionally changed.
+- Current U1–U17 phase, evidence, status, and risk are in [`QA_MATRIX.md`](QA_MATRIX.md) Section 4. The preserved design contract and its update are in [`SIGNATURE.md`](SIGNATURE.md) Section 11.
+
+### 6.3 Verification and APK
+
+- `flutter pub get`: PASS; no package upgrades applied (192 newer versions are incompatible with current constraints).
+- Focused Phase 5/theme/navigation/reminder suite: 63 pass; S14 Focus-chip contrast test: 1 pass separately.
+- `flutter test --no-pub --reporter compact`: 388 passed, 0 failed.
+- `flutter analyze --no-pub`: 0 issues.
+- `git diff --check` and staged diff check: PASS before commit.
+- `flutter build apk --debug --target-platform android-arm64`: PASS.
+- APK: `build/app/outputs/flutter-apk/app-debug.apk`; 150,037,110 bytes; SHA-256 `66FBBD2902CFDE03128FA7DA051B77C5F7A10A2B19610200F846D82E46094543`. Archive contains `lib/arm64-v8a/libflutter.so` and arm64 native libraries. This is a debug APK and it was not installed. Gradle/AGP/Kotlin forward-compatibility warnings did not fail the build.
+- See [`IMPLEMENTATION_LOG.md`](IMPLEMENTATION_LOG.md) Section 11 for the full verification ledger and [`evidence/phase5/README.md`](evidence/phase5/README.md) for capture age/limits.
+
+### 6.4 Android Evidence and Data-Preservation Incident
+
+- Emulator: `sdk_gphone64_x86_64`, Android 15/API 35, 1080×2400 physical pixels, 420 dpi (~411×914dp); not a physical phone. The latest installed-session capture predates final source edits. Schedule/Settings and other named historical captures are not final-build visual acceptance.
+- ARTEMIS MCP, DeepSeek, and ZCode were not available in the tool registry. No trace IDs, physical-device journey, or final-APK screenshot is claimed.
+- The supplied files were transcripts, not the original Claude/Gemini audits or eight reference screenshots. The originals could not be compared.
+- An earlier `flutter run -d emulator-5554` attempted to replace an installed package (version code 4001) with the local debug build (version code 1). Flutter reported `INSTALL_FAILED_VERSION_DOWNGRADE`, then automatically uninstalled the existing package before installing the debug build. This may have deleted that emulator installation's application data. No further install, uninstall, clear-data, or replacement action was taken. The prior app-data state is unknown and cannot be restored by this task.
+- `window_dump.xml` remains untracked user data and was excluded from the local commit.
+
+### 6.5 Independent Review and Stop Gate
+
+- The isolated EGM design critic gave the contract a conditional pass and found no remaining reviewed source-level blocker. The remaining blocker is final visual/device acceptance evidence.
+- The EGM implementation-readiness review confirmed the U17 deferral, Android limitation, and artifact hash; its requests for refreshed verification and a frozen local candidate were completed. See [`evidence/phase5/goldfish_review_report.md`](evidence/phase5/goldfish_review_report.md).
+- The source-to-contract drift report is [`2026-11-05_DRIFT_REPORT.md`](2026-11-05_DRIFT_REPORT.md).
+- **Phase 5 source and host verification are complete.** No Phase 6 work was started; stop here as requested.
+
+*End of NoteHaven Phase 5 Handoff.*
