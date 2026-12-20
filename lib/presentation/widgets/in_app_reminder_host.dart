@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/constants/app_tokens.dart';
 import '../../core/services/notification_sync_service.dart';
 import '../../data/local/databases/app_drift_database.dart';
 import '../../domain/entities/note_entity.dart';
@@ -75,7 +76,7 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     Schedule? schedule;
     if (alert.ownerType == 'task') {
       task = await _findTask(alert.ownerId);
-      if (task == null) return;
+      if (task == null || task.isCompleted) return;
     } else if (alert.ownerType == 'note') {
       note = await _findNote(alert.ownerId);
       if (note == null) return;
@@ -106,9 +107,7 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
           MaterialPageRoute(builder: (_) => TaskEditorScreen(task: task)),
         );
       } else {
-        navigator.push(
-          MaterialPageRoute(builder: (_) => const TasksScreen()),
-        );
+        navigator.push(MaterialPageRoute(builder: (_) => const TasksScreen()));
       }
       return;
     }
@@ -116,42 +115,19 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
       final note = await _findNote(tap.ownerId);
       if (note == null) return;
       navigator.push(
-        MaterialPageRoute(
-          builder: (_) => NotePreviewScreen(
-            noteId: note.id!,
-          ),
-        ),
+        MaterialPageRoute(builder: (_) => NotePreviewScreen(noteId: note.id!)),
       );
       return;
     }
     if (tap.ownerType == 'schedule') {
       navigator.push(
-        MaterialPageRoute(
-          builder: (_) => const HomeScreen(initialTabIndex: 3),
-        ),
+        MaterialPageRoute(builder: (_) => const HomeScreen(initialTabIndex: 3)),
       );
     }
   }
 
   Future<Task?> _findTask(int id) async {
-    final vm = ref.read(tasksVmProvider);
-    Task? task;
-    for (final t in vm.allTasks) {
-      if (t.id == id) {
-        task = t;
-        break;
-      }
-    }
-    if (task == null) {
-      await vm.load();
-      for (final t in vm.allTasks) {
-        if (t.id == id) {
-          task = t;
-          break;
-        }
-      }
-    }
-    return task;
+    return ref.read(taskRepoProvider).getTask(id);
   }
 
   Future<NoteEntity?> _findNote(int id) {
@@ -178,10 +154,12 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     await ref.read(tasksVmProvider).toggleComplete(task);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Task marked done.'),
+        SnackBar(
+          content: const Text('Task marked done.'),
           behavior: SnackBarBehavior.floating,
+          margin: AppShellInsets.floatingActionSnackBarMargin(context),
         ),
+        snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
       );
     }
     _dismissBanner();
@@ -194,7 +172,9 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     if (alert.ownerType == 'task') {
       final task = _activeTask;
       if (task == null) return;
-      await ref.read(tasksVmProvider).saveTask(
+      await ref
+          .read(tasksVmProvider)
+          .saveTask(
             id: task.id,
             title: task.title,
             description: task.description,
@@ -202,7 +182,6 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
             reminderAt: snoozeAt,
             priority: task.priority,
             noteId: task.noteId,
-            subtasks: const [],
             isCompleted: task.isCompleted,
             sortIndex: task.sortIndex,
           );
@@ -219,7 +198,9 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     } else if (alert.ownerType == 'schedule') {
       final schedule = _activeSchedule;
       if (schedule == null) return;
-      await ref.read(scheduleRepoProvider).upsertSchedule(
+      await ref
+          .read(scheduleRepoProvider)
+          .upsertSchedule(
             id: schedule.id,
             title: schedule.title,
             description: schedule.description,
@@ -242,10 +223,12 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     }
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Snoozed for 10 minutes.'),
+        SnackBar(
+          content: const Text('Snoozed for 10 minutes.'),
           behavior: SnackBarBehavior.floating,
+          margin: AppShellInsets.floatingActionSnackBarMargin(context),
         ),
+        snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
       );
     }
     _dismissBanner();
@@ -258,12 +241,16 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     required String title,
     required String body,
   }) async {
-    final reminderId = await ref.read(reminderRepoProvider).insert(
+    final reminderId = await ref
+        .read(reminderRepoProvider)
+        .insert(
           ownerType: ownerType,
           ownerId: ownerId,
           fireAtUtc: fireAt.toUtc(),
         );
-    await ref.read(notificationSyncServiceProvider).scheduleReminder(
+    await ref
+        .read(notificationSyncServiceProvider)
+        .scheduleReminder(
           Reminder(
             id: reminderId,
             ownerType: ownerType,
@@ -304,10 +291,10 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
           child: IgnorePointer(
             ignoring: !_visible,
             child: AnimatedSlide(
-              duration: const Duration(milliseconds: 220),
+              duration: AppMotion.effective(context, AppMotion.fab),
               offset: _visible ? Offset.zero : const Offset(0, -1),
               child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 220),
+                duration: AppMotion.effective(context, AppMotion.fab),
                 opacity: _visible ? 1 : 0,
                 child: Material(
                   elevation: 6,
@@ -320,8 +307,10 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.notifications_active_outlined,
-                                color: colors.primary),
+                            Icon(
+                              Icons.notifications_active_outlined,
+                              color: colors.primary,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -377,15 +366,9 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     if (_activeAlert!.ownerType == 'task') {
       return Row(
         children: [
-          TextButton(
-            onPressed: _markDone,
-            child: const Text('Mark Done'),
-          ),
+          TextButton(onPressed: _markDone, child: const Text('Mark Done')),
           const SizedBox(width: 8),
-          TextButton(
-            onPressed: _snooze,
-            child: const Text('Snooze'),
-          ),
+          TextButton(onPressed: _snooze, child: const Text('Snooze')),
         ],
       );
     }
@@ -393,15 +376,9 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
         _activeAlert!.ownerType == 'schedule') {
       return Row(
         children: [
-          TextButton(
-            onPressed: _openFromBanner,
-            child: const Text('Open'),
-          ),
+          TextButton(onPressed: _openFromBanner, child: const Text('Open')),
           const SizedBox(width: 8),
-          TextButton(
-            onPressed: _snooze,
-            child: const Text('Snooze'),
-          ),
+          TextButton(onPressed: _snooze, child: const Text('Snooze')),
         ],
       );
     }
@@ -416,16 +393,12 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     if (alert.ownerType == 'note' && _activeNote?.id != null) {
       navigator.push(
         MaterialPageRoute(
-          builder: (_) => NotePreviewScreen(
-            noteId: _activeNote!.id!,
-          ),
+          builder: (_) => NotePreviewScreen(noteId: _activeNote!.id!),
         ),
       );
     } else if (alert.ownerType == 'schedule') {
       navigator.push(
-        MaterialPageRoute(
-          builder: (_) => const HomeScreen(initialTabIndex: 3),
-        ),
+        MaterialPageRoute(builder: (_) => const HomeScreen(initialTabIndex: 3)),
       );
     }
     _dismissBanner();

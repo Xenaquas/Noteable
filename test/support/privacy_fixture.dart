@@ -3,10 +3,16 @@ import 'dart:io';
 import 'package:digital_memory/core/services/auth_service.dart';
 import 'package:digital_memory/core/services/lock_service.dart';
 import 'package:digital_memory/core/services/note_authorization.dart';
+import 'package:digital_memory/core/services/workspace_access.dart';
 import 'package:digital_memory/data/local/databases/app_database.dart';
 import 'package:digital_memory/data/local/databases/app_drift_database.dart';
 import 'package:digital_memory/data/repositories/note_repository.dart';
+import 'package:digital_memory/data/repositories/reminder_repository.dart';
+import 'package:digital_memory/data/repositories/schedule_repository.dart';
+import 'package:digital_memory/data/repositories/task_repository.dart';
 import 'package:digital_memory/presentation/view_models/di.dart';
+import 'package:digital_memory/presentation/view_models/search_vm.dart';
+import 'package:digital_memory/presentation/views/search/search_screen.dart';
 import 'package:digital_memory/presentation/widgets/privacy_host.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
@@ -52,7 +58,8 @@ class PrivacyFixture {
   late NoteRepository repo;
   late LockService lock;
 
-  Future<void> open() async {
+  Future<void> open({bool seed = true}) async {
+    WorkspaceAccess.resetForTest();
     directory = await Directory.systemTemp.createTemp('noteable-privacy-test-');
     PathProviderPlatform.instance = _Paths(directory.path);
     if (!Platform.isAndroid && !Platform.isIOS) {
@@ -63,11 +70,13 @@ class PrivacyFixture {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
     _createServices();
     final db = await AppDatabase.instance.db;
     if (!p.isWithin(directory.path, db.path)) {
       throw StateError('Unsafe test database path');
     }
+    if (!seed) return;
     await db.insert('notes', {
       'id': 1,
       'title': 'PUBLIC TITLE',
@@ -118,31 +127,54 @@ class PrivacyFixture {
     _createServices();
   }
 
-  Widget app(Widget home, {bool shield = true, AppDriftDatabase? drift}) =>
-      ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          noteAuthorizationProvider.overrideWithValue(authorization),
-          noteRepoProvider.overrideWithValue(repo),
-          lockServiceProvider.overrideWithValue(lock),
-          if (drift != null) driftDbProvider.overrideWithValue(drift),
-        ],
-        child: MaterialApp(
-          localizationsDelegates: const [FlutterQuillLocalizations.delegate],
-          builder: shield ? (_, child) => PrivacyHost(child: child!) : null,
-          home: home,
-        ),
-      );
+  Widget app(
+    Widget home, {
+    bool shield = true,
+    AppDriftDatabase? drift,
+    TaskRepository? taskRepo,
+    ScheduleRepository? scheduleRepo,
+    ReminderRepository? reminderRepo,
+    SearchViewModel? searchVm,
+  }) => ProviderScope(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      noteAuthorizationProvider.overrideWithValue(authorization),
+      noteRepoProvider.overrideWithValue(repo),
+      lockServiceProvider.overrideWithValue(lock),
+      if (drift != null) driftDbProvider.overrideWithValue(drift),
+      if (taskRepo != null) taskRepoProvider.overrideWithValue(taskRepo),
+      if (scheduleRepo != null)
+        scheduleRepoProvider.overrideWithValue(scheduleRepo),
+      if (reminderRepo != null)
+        reminderRepoProvider.overrideWithValue(reminderRepo),
+      if (searchVm != null) searchVmProvider.overrideWith((ref) => searchVm),
+    ],
+    child: MaterialApp(
+      localizationsDelegates: const [FlutterQuillLocalizations.delegate],
+      builder: shield ? (_, child) => PrivacyHost(child: child!) : null,
+      home: home,
+    ),
+  );
 
   Future<void> close() async {
     authorization.dispose();
-    await (await AppDatabase.instance.db).close();
+    await AppDatabase.instance.close();
+    WorkspaceAccess.resetForTest();
     final temp = Directory.systemTemp.absolute.path;
     if (!p.isWithin(temp, directory.absolute.path) ||
         !p.basename(directory.path).startsWith('noteable-privacy-test-')) {
       throw StateError('Unsafe test cleanup path');
     }
-    await directory.delete(recursive: true);
+    for (var i = 0; i < 5; i++) {
+      try {
+        if (await directory.exists()) {
+          await directory.delete(recursive: true);
+        }
+        break;
+      } catch (_) {
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+      }
+    }
   }
 }
 

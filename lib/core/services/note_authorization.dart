@@ -23,11 +23,33 @@ class NoteAuthorization extends ChangeNotifier {
   bool _blocked = false;
   bool _backgrounded = false;
   bool _appLockEnabled = false;
+  bool _restoreGranted = false;
+  bool _vaultGranted = false;
+
+  bool get vaultGranted => _vaultGranted;
+
+  Future<bool> authorizeVault(Future<bool> Function() authenticate) async {
+    if (_blocked || _backgrounded) return false;
+    return _authenticate(authenticate, () => _vaultGranted = true);
+  }
+
+  Future<bool> authorizeRestore(Future<bool> Function() authenticate) async {
+    if (_blocked || _backgrounded) return false;
+    return _authenticate(authenticate, () => _restoreGranted = true);
+  }
+
+  void requireRestore() {
+    if (!_restoreGranted || _blocked || _backgrounded ||
+        (_timeout != Duration.zero && _age.elapsed >= _timeout)) {
+      throw NoteAccessDenied();
+    }
+  }
 
   bool get blocked => _blocked;
   bool get backgrounded => _backgrounded;
   int get generation => _generation;
   bool get hasReadAccess =>
+      _vaultGranted ||
       _grants.keys.any((id) => allows(id, NoteOperation.read));
 
   void configureAppLock(bool enabled) {
@@ -121,6 +143,8 @@ class NoteAuthorization extends ChangeNotifier {
       });
 
   void relock({bool requireAppUnlock = false}) {
+    _restoreGranted = false;
+    _vaultGranted = false;
     _generation++;
     _activeAttempt = null;
     _timer?.cancel();
@@ -146,10 +170,11 @@ class NoteAuthorization extends ChangeNotifier {
 
   void _scheduleExpiry() {
     _timer?.cancel();
-    if ((_grants.isEmpty && !_appLockEnabled) ||
+    if ((_grants.isEmpty && !_restoreGranted && !_vaultGranted && !_appLockEnabled) ||
         !_age.isRunning ||
-        _timeout == Duration.zero)
+        _timeout == Duration.zero) {
       return;
+    }
     final remaining = _timeout - _age.elapsed;
     _timer = Timer(remaining.isNegative ? Duration.zero : remaining, relock);
   }

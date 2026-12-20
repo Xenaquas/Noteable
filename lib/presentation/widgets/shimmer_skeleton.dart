@@ -23,6 +23,7 @@ class ShimmerSkeleton extends StatefulWidget {
 class _ShimmerSkeletonState extends State<ShimmerSkeleton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  bool _reduceMotion = false;
 
   @override
   void initState() {
@@ -30,7 +31,18 @@ class _ShimmerSkeletonState extends State<ShimmerSkeleton>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1300),
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
   }
 
   @override
@@ -44,6 +56,17 @@ class _ShimmerSkeletonState extends State<ShimmerSkeleton>
     final colors = Theme.of(context).colorScheme;
     final base = colors.onSurface.withValues(alpha: widget.baseOpacity);
     final highlight = colors.onSurface.withValues(alpha: widget.highlightOpacity);
+
+    if (_reduceMotion) {
+      return Container(
+        height: widget.height,
+        width: widget.width,
+        decoration: BoxDecoration(
+          color: base,
+          borderRadius: BorderRadius.circular(widget.borderRadius),
+        ),
+      );
+    }
 
     return AnimatedBuilder(
       animation: _controller,

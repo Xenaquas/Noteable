@@ -16,6 +16,7 @@ class AppSettingsState {
   final Color? canvasColor;
   final Color? textColor;
   final Color? highlightColor;
+  final bool useDynamicColor;
 
   const AppSettingsState({
     this.themeMode = ThemeMode.system,
@@ -28,6 +29,7 @@ class AppSettingsState {
     this.canvasColor,
     this.textColor,
     this.highlightColor,
+    this.useDynamicColor = false,
   });
 
   AppSettingsState copyWith({
@@ -41,6 +43,8 @@ class AppSettingsState {
     Color? canvasColor,
     Color? textColor,
     Color? highlightColor,
+    bool clearHighlightColor = false,
+    bool? useDynamicColor,
   }) {
     return AppSettingsState(
       themeMode: themeMode ?? this.themeMode,
@@ -52,7 +56,10 @@ class AppSettingsState {
       keepScreenOn: keepScreenOn ?? this.keepScreenOn,
       canvasColor: canvasColor ?? this.canvasColor,
       textColor: textColor ?? this.textColor,
-      highlightColor: highlightColor ?? this.highlightColor,
+      highlightColor: clearHighlightColor
+          ? null
+          : highlightColor ?? this.highlightColor,
+      useDynamicColor: useDynamicColor ?? this.useDynamicColor,
     );
   }
 }
@@ -74,6 +81,7 @@ class AppSettingsViewModel extends StateNotifier<AppSettingsState> {
     final canvas = _source.getCanvasColor();
     final text = _source.getTextColor();
     final highlight = _source.getHighlightColor();
+    final useDynamicColor = _source.getUseDynamicColor();
     final keepAwake = _source.getKeepScreenOn();
     if (keepAwake) {
       WakelockPlus.enable();
@@ -91,6 +99,7 @@ class AppSettingsViewModel extends StateNotifier<AppSettingsState> {
       canvasColor: canvas,
       textColor: text,
       highlightColor: highlight,
+      useDynamicColor: useDynamicColor,
       keepScreenOn: keepAwake,
     );
   }
@@ -148,6 +157,16 @@ class AppSettingsViewModel extends StateNotifier<AppSettingsState> {
   Future<void> setHighlightColor(Color color) async {
     state = state.copyWith(highlightColor: color);
     await _source.setHighlightColor(color);
+  }
+
+  Future<void> clearHighlightColor() async {
+    await _source.clearHighlightColor();
+    state = state.copyWith(clearHighlightColor: true);
+  }
+
+  Future<void> setUseDynamicColor(bool enabled) async {
+    state = state.copyWith(useDynamicColor: enabled);
+    await _source.setUseDynamicColor(enabled);
   }
 }
 

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:chewie/chewie.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_file/open_file.dart';
@@ -10,7 +11,7 @@ import 'package:open_file/open_file.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:archive/archive_io.dart';
+import '../../../core/services/note_share_archive.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:video_player/video_player.dart';
@@ -20,20 +21,48 @@ import 'package:path_provider/path_provider.dart';
 import '../../../data/local/databases/app_drift_database.dart';
 import '../../../domain/entities/attachment_entity.dart';
 import '../../../domain/entities/note_entity.dart';
+import '../../../core/services/capture_protection_service.dart';
 import '../../../core/services/note_authorization.dart';
 import '../../view_models/di.dart';
+import '../../view_models/tasks_vm.dart';
+import '../../widgets/motion_aware_pickers.dart';
 import '../note_editor/note_editor_screen.dart';
+import '../tasks/task_editor_screen.dart';
 import '../../widgets/shimmer_skeleton.dart';
+import '../../../core/constants/app_tokens.dart';
 
 class NotePreviewScreen extends ConsumerStatefulWidget {
-  const NotePreviewScreen({
-    super.key,
-    required this.noteId,
-    this.heroTag,
-  });
+  const NotePreviewScreen({super.key, required this.noteId, this.heroTag});
 
   final int noteId;
   final String? heroTag;
+
+  static void clearSensitiveCaches() {
+    _ThumbCache.clear();
+    PaintingBinding.instance.imageCache.clear();
+    PaintingBinding.instance.imageCache.clearLiveImages();
+  }
+
+  @visibleForTesting
+  static int get debugThumbnailCacheLength => _ThumbCache.debugLength;
+
+  @visibleForTesting
+  static int get debugThumbnailCacheBytes => _ThumbCache.debugBytes;
+
+  @visibleForTesting
+  static Future<Uint8List?> debugGetThumbnail(
+    String path, {
+    required NoteAuthorization authorization,
+    required int noteId,
+    required bool isLocked,
+    Future<Uint8List?> Function(String path)? loader,
+  }) => _ThumbCache.get(
+    path,
+    authorization: authorization,
+    noteId: noteId,
+    isLocked: isLocked,
+    loader: loader,
+  );
 
   @override
   ConsumerState<NotePreviewScreen> createState() => _NotePreviewScreenState();
@@ -41,20 +70,51 @@ class NotePreviewScreen extends ConsumerStatefulWidget {
 
 class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
   bool _loading = true;
+  bool _convertingToTask = false;
+  bool _updatingMeta = false;
   NoteEntity? _note;
   List<AttachmentEntity> _attachments = const [];
   quill.QuillController? _controller;
   final FocusNode _readOnlyFocus = FocusNode();
   final ScrollController _scrollController = ScrollController();
+  late final CaptureProtectionService _captureProtection;
+  late final NoteAuthorization _authorization;
+
+  String get _captureScope => 'private_note_preview_${widget.noteId}';
 
   @override
   void initState() {
     super.initState();
+    _captureProtection = ref.read(captureProtectionProvider);
+    _authorization = ref.read(noteAuthorizationProvider);
+    _authorization.addListener(_onAuthorizationChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  void _onAuthorizationChanged() {
+    final note = _note;
+    if (note == null || !note.isLocked) return;
+    if (!_authorization.allows(widget.noteId, NoteOperation.read)) {
+      _ThumbCache.clearForGeneration(_authorization.generation - 1);
+      for (final a in _attachments) {
+        PaintingBinding.instance.imageCache.evict(FileImage(File(a.localPath)));
+      }
+      if (mounted) {
+        setState(() {
+          _note = null;
+          _attachments = const [];
+          _controller?.dispose();
+          _controller = null;
+        });
+      }
+      _captureProtection.releaseScope(_captureScope);
+    }
   }
 
   @override
   void dispose() {
+    _authorization.removeListener(_onAuthorizationChanged);
+    _captureProtection.releaseScope(_captureScope);
     _controller?.dispose();
     _readOnlyFocus.dispose();
     _scrollController.dispose();
@@ -64,8 +124,9 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     final repo = ref.read(noteRepoProvider);
-    final authorized = await ref.read(lockServiceProvider).authorizeNote(
-      context: context, noteId: widget.noteId);
+    final authorized = await ref
+        .read(lockServiceProvider)
+        .authorizeNote(context: context, noteId: widget.noteId);
     if (!authorized) {
       if (mounted) Navigator.of(context).pop();
       return;
@@ -76,6 +137,11 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
     if (note == null) {
       setState(() => _loading = false);
       return;
+    }
+
+    if (note.isLocked) {
+      await _captureProtection.acquireScope(_captureScope);
+      if (!mounted) return;
     }
 
     final attachments = await repo.listAttachments(note.id!);
@@ -127,11 +193,13 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
             build: (context) => pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text(_note!.title,
-                    style: pw.TextStyle(
-                      fontSize: 22,
-                      fontWeight: pw.FontWeight.bold,
-                    )),
+                pw.Text(
+                  _note!.title,
+                  style: pw.TextStyle(
+                    fontSize: 22,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
                 pw.SizedBox(height: 12),
                 pw.Text(_note!.contentPlain),
               ],
@@ -147,10 +215,8 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
     if (_note == null) return;
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => NoteEditorScreen(
-          noteId: _note!.id,
-          heroTag: widget.heroTag,
-        ),
+        builder: (_) =>
+            NoteEditorScreen(noteId: _note!.id, heroTag: widget.heroTag),
       ),
     );
     if (changed == true && mounted) {
@@ -167,47 +233,67 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Reminder time must be in the future.')),
+        snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
       );
       return;
     }
     await _cancelNoteReminders(note.id!);
-    final reminderId = await ref.read(reminderRepoProvider).insert(
+    final reminderId = await ref
+        .read(reminderRepoProvider)
+        .insert(
           ownerType: 'note',
           ownerId: note.id!,
           fireAtUtc: fireAt.toUtc(),
         );
-    await ref.read(notificationSyncServiceProvider).scheduleReminder(
-          Reminder(
-            id: reminderId,
-            ownerType: 'note',
-            ownerId: note.id!,
-            fireAt: fireAt.toUtc(),
-            status: kReminderScheduled,
-            notificationId: null,
-            createdAt: DateTime.now().toUtc(),
-            updatedAt: DateTime.now().toUtc(),
+    final sync = ref.read(notificationSyncServiceProvider);
+    try {
+      await sync.scheduleReminder(
+        Reminder(
+          id: reminderId,
+          ownerType: 'note',
+          ownerId: note.id!,
+          fireAt: fireAt.toUtc(),
+          status: kReminderScheduled,
+          notificationId: null,
+          createdAt: DateTime.now().toUtc(),
+          updatedAt: DateTime.now().toUtc(),
+        ),
+        title: 'Note reminder',
+        body: 'A note reminder is due. Open the app to view it.',
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Reminder saved; notification synchronization needs retry in Notification Center.',
+            ),
           ),
-          title: 'Note reminder',
-          body: 'A note reminder is due. Open the app to view it.',
+          snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
         );
+      }
+      return;
+    }
     if (!mounted) return;
     final label =
         '${fireAt.month}/${fireAt.day} ${TimeOfDay.fromDateTime(fireAt).format(context)}';
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Reminder set for $label.')),
+      SnackBar(content: Text(sync.issue.value ?? 'Reminder saved for $label.')),
+      snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
     );
   }
 
   Future<DateTime?> _pickReminderDateTime() async {
     final now = DateTime.now();
-    final date = await showDatePicker(
+    final date = await showMotionAwareDatePicker(
       context: context,
       initialDate: now,
       firstDate: now,
       lastDate: now.add(const Duration(days: 3650)),
     );
     if (date == null) return null;
-    final time = await showTimePicker(
+    if (!mounted) return null;
+    final time = await showMotionAwareTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(now),
     );
@@ -230,6 +316,7 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
     if (_note == null) return;
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
@@ -244,9 +331,13 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
               onTap: () async {
                 Navigator.pop(ctx);
                 final file = await _buildPdf();
-                if (file != null && mounted && await _authorize(NoteOperation.share)) {
+                if (file != null &&
+                    mounted &&
+                    await _authorize(NoteOperation.share)) {
                   // ignore: deprecated_member_use
-                  await Share.shareXFiles([XFile(file.path)], subject: _note!.title);
+                  await Share.shareXFiles([
+                    XFile(file.path),
+                  ], subject: _note!.title);
                 }
               },
             ),
@@ -255,10 +346,29 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
               title: const Text('Share with attachments (ZIP)'),
               onTap: () async {
                 Navigator.pop(ctx);
-                final file = await _buildZip();
-                if (file != null && mounted && await _authorize(NoteOperation.share)) {
-                  // ignore: deprecated_member_use
-                  await Share.shareXFiles([XFile(file.path)], subject: _note!.title);
+                try {
+                  final file = await _buildZip();
+                  if (file != null &&
+                      mounted &&
+                      await _authorize(NoteOperation.share)) {
+                    // ignore: deprecated_member_use
+                    await Share.shareXFiles([
+                      XFile(file.path),
+                    ], subject: _note!.title);
+                  }
+                } catch (_) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Sharing failed. Check that all attachments are available.',
+                        ),
+                      ),
+                      snackBarAnimationStyle: AppMotion.reducedMotionOverride(
+                        context,
+                      ),
+                    );
+                  }
                 }
               },
             ),
@@ -297,8 +407,10 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
     );
     final dir = await getTemporaryDirectory();
     if (!await _authorize(NoteOperation.share)) return null;
-    final nameSafe =
-        (_note!.title.isEmpty ? 'note' : _note!.title).replaceAll(RegExp(r'[^a-zA-Z0-9-_ ]'), '_');
+    final nameSafe = (_note!.title.isEmpty ? 'note' : _note!.title).replaceAll(
+      RegExp(r'[^a-zA-Z0-9-_ ]'),
+      '_',
+    );
     final file = File('${dir.path}/$nameSafe.pdf');
     await file.writeAsBytes(await pdf.save());
     return file;
@@ -308,42 +420,311 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
     if (_note == null) return null;
     final pdfFile = await _buildPdf();
     if (pdfFile == null) return null;
-    final archive = Archive();
-    archive.addFile(
-      ArchiveFile(
-        pdfFile.uri.pathSegments.last,
-        pdfFile.lengthSync(),
-        pdfFile.readAsBytesSync(),
-      ),
-    );
-
-    for (final a in _attachments) {
-      if (a.localPath.isEmpty || !File(a.localPath).existsSync()) continue;
-      final data = File(a.localPath).readAsBytesSync();
-      archive.addFile(ArchiveFile(a.name, data.length, data));
-    }
-
-    final bytes = ZipEncoder().encode(archive);
-    if (bytes == null) return null;
     final dir = await getTemporaryDirectory();
     if (!await _authorize(NoteOperation.share)) return null;
-    final nameSafe =
-        (_note!.title.isEmpty ? 'note' : _note!.title).replaceAll(RegExp(r'[^a-zA-Z0-9-_ ]'), '_');
-    final zipFile = File('${dir.path}/$nameSafe-${DateTime.now().millisecondsSinceEpoch}.zip')
-      ..writeAsBytesSync(bytes);
+    final nameSafe = (_note!.title.isEmpty ? 'note' : _note!.title).replaceAll(
+      RegExp(r'[^a-zA-Z0-9-_ ]'),
+      '_',
+    );
+    final zipFile = await NoteShareArchive.create(
+      pdf: pdfFile,
+      attachments: [
+        for (final a in _attachments) (path: a.localPath, name: a.name),
+      ],
+      destination: File(
+        '${dir.path}/$nameSafe-${DateTime.now().millisecondsSinceEpoch}.zip',
+      ),
+    );
+    if (!await _authorize(NoteOperation.share)) {
+      await zipFile.delete();
+      return null;
+    }
     return zipFile;
   }
 
-  Future<bool> _authorize(NoteOperation operation) =>
-      ref.read(lockServiceProvider).authorizeNote(context: context,
-        noteId: widget.noteId, operation: operation);
+  Future<bool> _authorize(NoteOperation operation) => ref
+      .read(lockServiceProvider)
+      .authorizeNote(
+        context: context,
+        noteId: widget.noteId,
+        operation: operation,
+      );
+
+  Future<void> _togglePin() async {
+    final note = _note;
+    if (note == null || note.id == null || _updatingMeta) return;
+    setState(() => _updatingMeta = true);
+    try {
+      if (!await _authorize(NoteOperation.edit) || !mounted) return;
+      final updated = note.copyWith(
+        isPinned: !note.isPinned,
+        updatedAt: DateTime.now(),
+      );
+      await ref
+          .read(noteRepoProvider)
+          .saveNoteWithAttachments(updated, _attachments);
+      if (!mounted) return;
+      setState(() => _note = updated);
+    } finally {
+      if (mounted) setState(() => _updatingMeta = false);
+    }
+  }
+
+  Future<void> _toggleLock() async {
+    final note = _note;
+    if (note == null || note.id == null || _updatingMeta) return;
+    setState(() => _updatingMeta = true);
+    try {
+      if (!await _authorize(NoteOperation.changeLock) || !mounted) return;
+      final updated = note.copyWith(
+        isLocked: !note.isLocked,
+        updatedAt: DateTime.now(),
+      );
+      await ref
+          .read(noteRepoProvider)
+          .saveNoteWithAttachments(updated, _attachments);
+      if (!mounted) return;
+      setState(() => _note = updated);
+    } finally {
+      if (mounted) setState(() => _updatingMeta = false);
+    }
+  }
+
+  Future<void> _convertToTask() async {
+    final note = _note;
+    if (note == null || _convertingToTask) return;
+    if (note.isLocked) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Locked notes cannot be converted to unprotected tasks.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+          snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+        );
+      }
+      return;
+    }
+
+    setState(() => _convertingToTask = true);
+    try {
+      if (!await _authorize(NoteOperation.read) || !mounted) return;
+      final noteId = note.id;
+      if (noteId == null || noteId <= 0) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Note must be saved before converting to a task.'),
+              behavior: SnackBarBehavior.floating,
+            ),
+            snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+          );
+        }
+        return;
+      }
+
+      final plainText = note.contentPlain.trim();
+      final titleText = note.title.trim();
+      final taskTitle = titleText.isNotEmpty
+          ? titleText
+          : (plainText.isNotEmpty
+              ? plainText.split('\n').first.trim()
+              : 'Untitled note task');
+      final taskDescription =
+          plainText.isNotEmpty && plainText != taskTitle ? plainText : null;
+
+      final taskId = await ref
+          .read(tasksVmProvider)
+          .saveTask(
+            title: taskTitle,
+            description: taskDescription,
+            noteId: noteId,
+          );
+      final createdTask = await ref.read(taskRepoProvider).getTask(taskId);
+      if (createdTask == null) {
+        throw StateError('Created task could not be loaded.');
+      }
+
+      if (!mounted) return;
+      HapticFeedback.lightImpact();
+      final navigator = Navigator.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Converted to task'),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: 'Edit',
+            onPressed: () {
+              navigator.push(
+                MaterialPageRoute(
+                  builder: (_) => TaskEditorScreen(task: createdTask),
+                ),
+              );
+            },
+          ),
+        ),
+        snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Could not convert note to task. Please try again.',
+          ),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(label: 'Retry', onPressed: _convertToTask),
+        ),
+        snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+      );
+    } finally {
+      if (mounted) setState(() => _convertingToTask = false);
+    }
+  }
+
+  Future<void> _deleteNote() async {
+    final note = _note;
+    if (note == null || note.id == null) return;
+    final confirmed =
+        await showDialog<bool>(
+          context: context,
+          animationStyle: AppMotion.reducedMotionOverride(context),
+          builder: (ctx) => AlertDialog(
+            title: const Text('Delete note?'),
+            content: const Text(
+              'This note and its attachments will be permanently deleted.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Delete'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed || !mounted) return;
+    if (!await _authorize(NoteOperation.delete) || !mounted) return;
+    await ref.read(noteRepoProvider).deleteNote(note.id!);
+    if (mounted) Navigator.of(context).pop(true);
+  }
+
+  Future<void> _showPreviewOptions() async {
+    if (_note == null) return;
+    final theme = Theme.of(context);
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: theme.colorScheme.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadii.sheetTopRadius,
+      ),
+      builder: (ctx) {
+        final sheetTheme = Theme.of(ctx);
+        var dispatched = false;
+        void popAction(String value) {
+          if (dispatched) return;
+          dispatched = true;
+          Navigator.pop(ctx, value);
+        }
+
+        return SingleChildScrollView(
+          padding: EdgeInsets.only(
+            bottom:
+                MediaQuery.viewInsetsOf(ctx).bottom +
+                MediaQuery.paddingOf(ctx).bottom +
+                16,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 2,
+                ),
+                title: Text(
+                  'Note options',
+                  style: sheetTheme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: sheetTheme.colorScheme.onSurface,
+                  ),
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.close, size: 20),
+                  tooltip: 'Close note options',
+                  onPressed: () {
+                    if (dispatched) return;
+                    dispatched = true;
+                    Navigator.pop(ctx);
+                  },
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Edit'),
+                onTap: () => popAction('edit'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.ios_share_outlined),
+                title: const Text('Share'),
+                onTap: () => popAction('share'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.picture_as_pdf_outlined),
+                title: const Text('Export PDF'),
+                onTap: () => popAction('print'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.notifications_outlined),
+                title: const Text('Reminder'),
+                onTap: () => popAction('reminder'),
+              ),
+              ListTile(
+                leading: Icon(
+                  Icons.delete_outline,
+                  color: sheetTheme.colorScheme.error,
+                ),
+                title: Text(
+                  'Delete',
+                  style: TextStyle(color: sheetTheme.colorScheme.error),
+                ),
+                onTap: () => popAction('delete'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (!mounted || action == null) return;
+    if (action == 'edit') await _openEditor();
+    if (action == 'share') await _share();
+    if (action == 'print') await _print();
+    if (action == 'reminder') await _setReminder();
+    if (action == 'delete') await _deleteNote();
+  }
 
   Future<void> _openAttachment(AttachmentEntity a) async {
-    if (a.noteId != widget.noteId || !await _authorize(NoteOperation.attachment) || !mounted) return;
+    if (a.noteId != widget.noteId ||
+        !await _authorize(NoteOperation.attachment) ||
+        !mounted) {
+      return;
+    }
     final path = a.localPath;
     if (path.isEmpty || !File(path).existsSync()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('File not found')),
+        snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
       );
       return;
     }
@@ -382,6 +763,10 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
   void _openImage(String path, {String? tag}) {
     showGeneralDialog(
       context: context,
+      transitionDuration: AppMotion.effective(
+        context,
+        const Duration(milliseconds: 150),
+      ),
       barrierLabel: 'image',
       barrierDismissible: true,
       pageBuilder: (_, __, ___) {
@@ -392,9 +777,7 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
             alignment: Alignment.center,
             child: Hero(
               tag: tag ?? path,
-              child: InteractiveViewer(
-                child: Image.file(File(path)),
-              ),
+              child: InteractiveViewer(child: Image.file(File(path))),
             ),
           ),
         );
@@ -410,28 +793,59 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        title: const Text('Note preview'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          tooltip: 'Back',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
         actions: [
           IconButton(
-            tooltip: 'Share',
-            icon: const Icon(Icons.ios_share_outlined),
-            onPressed: _note == null || _loading ? null : _share,
+            tooltip: (_note?.isPinned ?? false) ? 'Unpin note' : 'Pin note',
+            icon: Icon(
+              (_note?.isPinned ?? false)
+                  ? Icons.push_pin
+                  : Icons.push_pin_outlined,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            onPressed: _note == null || _loading || _updatingMeta
+                ? null
+                : _togglePin,
           ),
           IconButton(
-            tooltip: 'Print',
-            icon: const Icon(Icons.print_outlined),
-            onPressed: _note == null || _loading ? null : _print,
+            tooltip: (_note?.isLocked ?? false) ? 'Unlock' : 'Lock',
+            icon: Icon(
+              (_note?.isLocked ?? false) ? Icons.lock : Icons.lock_open,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            onPressed: _note == null || _loading || _updatingMeta
+                ? null
+                : _toggleLock,
           ),
           IconButton(
-            tooltip: 'Set reminder',
-            icon: const Icon(Icons.notifications_outlined),
-            onPressed: _note == null || _loading ? null : _setReminder,
+            tooltip: (_note?.isLocked ?? false)
+                ? 'Locked notes cannot be converted to tasks'
+                : 'Convert to task',
+            icon: const Icon(Icons.add_task_outlined),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            onPressed: _note == null ||
+                    _loading ||
+                    (_note?.isLocked ?? false) ||
+                    _convertingToTask
+                ? null
+                : _convertToTask,
           ),
           IconButton(
-            tooltip: 'Edit',
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: _note == null || _loading ? null : _openEditor,
+            tooltip: 'Note options',
+            icon: const Icon(Icons.more_vert),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            onPressed: _note == null || _loading ? null : _showPreviewOptions,
           ),
+          const SizedBox(width: 4),
         ],
       ),
       floatingActionButton: _note == null || _loading
@@ -445,58 +859,59 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
         child: _loading
             ? const _PreviewSkeleton()
             : _note == null
-                ? const Center(child: Text('Note not found'))
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (widget.heroTag != null)
-                          Hero(
-                            tag: widget.heroTag!,
-                            flightShuttleBuilder: (_, animation, __, ___, ____) {
-                              return FadeTransition(
-                                opacity: animation.drive(
-                                  CurveTween(curve: Curves.easeInOut),
-                                ),
-                                child: const SizedBox.expand(),
-                              );
-                            },
-                            child: _PreviewShell(
-                              note: _note!,
-                              attachments: _attachments,
-                              controller: _controller!,
-                              onAttachmentTap: _openAttachment,
-                              focusNode: _readOnlyFocus,
-                              scrollController: _scrollController,
+            ? const Center(child: Text('Note not found'))
+            : SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 104),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (widget.heroTag != null)
+                      Hero(
+                        tag: widget.heroTag!,
+                        flightShuttleBuilder: (_, animation, __, ___, ____) {
+                          return FadeTransition(
+                            opacity: animation.drive(
+                              CurveTween(curve: Curves.easeInOut),
                             ),
-                          )
-                        else
-                          _PreviewShell(
-                            note: _note!,
-                            attachments: _attachments,
-                            controller: _controller!,
-                            onAttachmentTap: _openAttachment,
-                            focusNode: _readOnlyFocus,
-                            scrollController: _scrollController,
-                          ),
-                        if (_attachments.isNotEmpty) ...[
-                          const SizedBox(height: 16),
-                          _AttachmentPreviewList(
-                            attachments: _attachments,
-                            onOpen: _openAttachment,
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        Text(
-                          'Read-only mode. Tap Edit to modify this note.',
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+                            child: const SizedBox.expand(),
+                          );
+                        },
+                        child: _PreviewShell(
+                          note: _note!,
+                          attachments: _attachments,
+                          controller: _controller!,
+                          onAttachmentTap: _openAttachment,
+                          focusNode: _readOnlyFocus,
+                          scrollController: _scrollController,
                         ),
-                      ],
+                      )
+                    else
+                      _PreviewShell(
+                        note: _note!,
+                        attachments: _attachments,
+                        controller: _controller!,
+                        onAttachmentTap: _openAttachment,
+                        focusNode: _readOnlyFocus,
+                        scrollController: _scrollController,
+                      ),
+                    if (_attachments.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      _AttachmentPreviewList(
+                        attachments: _attachments,
+                        isLocked: _note!.isLocked,
+                        onOpen: _openAttachment,
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Text(
+                      'Read-only mode. Tap Edit to modify this note.',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
-                  ),
+                  ],
+                ),
+              ),
       ),
     );
   }
@@ -512,18 +927,98 @@ class _NotePreviewScreenState extends ConsumerState<NotePreviewScreen> {
 class _ThumbCache {
   _ThumbCache._();
 
-  static final Map<String, Future<Uint8List?>> _cache = {};
+  static const int _maxEntries = 24;
+  static const int _maxBytes = 8 * 1024 * 1024;
+  static final Map<(String, int, int, int), Future<Uint8List?>> _cache = {};
+  static final Map<(String, int, int, int), int> _sizes = {};
+  static int _totalBytes = 0;
 
-  static Future<Uint8List?> get(String path) {
-    return _cache.putIfAbsent(path, () async {
-      if (!File(path).existsSync()) return null;
-      return VideoThumbnail.thumbnailData(
-        video: path,
-        imageFormat: ImageFormat.JPEG,
-        maxHeight: 160,
-        quality: 55,
-      );
-    });
+  static int get debugLength => _cache.length;
+  static int get debugBytes => _totalBytes;
+
+  static void _evictKey((String, int, int, int) key) {
+    _cache.remove(key);
+    final sz = _sizes.remove(key);
+    if (sz != null) {
+      _totalBytes -= sz;
+    }
+  }
+
+  static void clear() {
+    _cache.clear();
+    _sizes.clear();
+    _totalBytes = 0;
+  }
+
+  static void clearForGeneration(int generation) {
+    final keys = _cache.keys.where((k) => k.$2 <= generation).toList();
+    for (final k in keys) {
+      _evictKey(k);
+    }
+  }
+
+  static Future<Uint8List?> get(
+    String path, {
+    required NoteAuthorization authorization,
+    required int noteId,
+    required bool isLocked,
+    Future<Uint8List?> Function(String path)? loader,
+  }) {
+    final file = File(path);
+    if (!file.existsSync()) return Future.value(null);
+    final stat = file.statSync();
+    final gen = authorization.generation;
+    final key = (path, gen, stat.modified.millisecondsSinceEpoch, stat.size);
+    if (_cache.containsKey(key)) {
+      final existing = _cache.remove(key)!;
+      _cache[key] = existing;
+      return existing;
+    }
+    while (_cache.length >= _maxEntries && _cache.isNotEmpty) {
+      _evictKey(_cache.keys.first);
+    }
+    late final Future<Uint8List?> future;
+    future = () async {
+      if (!file.existsSync()) {
+        _evictKey(key);
+        return null;
+      }
+      if (isLocked && !authorization.allows(noteId, NoteOperation.attachment)) {
+        _evictKey(key);
+        return null;
+      }
+      final bytes = loader != null
+          ? await loader(path)
+          : await VideoThumbnail.thumbnailData(
+              video: path,
+              imageFormat: ImageFormat.JPEG,
+              maxHeight: 160,
+              quality: 55,
+            );
+      if (authorization.generation != gen ||
+          (isLocked && !authorization.allows(noteId, NoteOperation.attachment))) {
+        _evictKey(key);
+        return null;
+      }
+      if (bytes != null) {
+        if (bytes.length > _maxBytes) {
+          _evictKey(key);
+          return bytes;
+        }
+        if (_cache.containsKey(key)) {
+          _sizes[key] = bytes.length;
+          _totalBytes += bytes.length;
+          while (_totalBytes > _maxBytes && _cache.length > 1) {
+            final oldest = _cache.keys.first;
+            if (oldest == key) break;
+            _evictKey(oldest);
+          }
+        }
+      }
+      return bytes;
+    }();
+    _cache[key] = future;
+    return future;
   }
 }
 
@@ -548,7 +1043,8 @@ class _PreviewShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final dateLabel = '${note.updatedAt.year}-${note.updatedAt.month.toString().padLeft(2, '0')}-${note.updatedAt.day.toString().padLeft(2, '0')}';
+    final dateLabel =
+        '${note.updatedAt.year}-${note.updatedAt.month.toString().padLeft(2, '0')}-${note.updatedAt.day.toString().padLeft(2, '0')}';
 
     return Container(
       decoration: BoxDecoration(
@@ -579,7 +1075,10 @@ class _PreviewShell extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: colors.primaryContainer,
                   borderRadius: BorderRadius.circular(12),
@@ -597,9 +1096,11 @@ class _PreviewShell extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              Icon(Icons.lock_outline,
-                  size: 16,
-                  color: note.isLocked ? colors.primary : colors.onSurfaceVariant),
+              Icon(
+                Icons.lock_outline,
+                size: 16,
+                color: note.isLocked ? colors.primary : colors.onSurfaceVariant,
+              ),
               const SizedBox(width: 6),
               Text(
                 note.isLocked ? 'Locked' : 'Unlocked',
@@ -607,14 +1108,16 @@ class _PreviewShell extends StatelessWidget {
                   color: colors.onSurfaceVariant,
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 12),
               Icon(Icons.schedule, size: 16, color: colors.onSurfaceVariant),
               const SizedBox(width: 6),
-              Text(
-                dateLabel,
-                style: textTheme.labelSmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  dateLabel,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -628,8 +1131,11 @@ class _PreviewShell extends StatelessWidget {
                   .map(
                     (a) => ActionChip(
                       label: Text(_attachmentLabel(a)),
-                      avatar: Icon(_attachmentIcon(a),
-                          size: 18, color: colors.primary),
+                      avatar: Icon(
+                        _attachmentIcon(a),
+                        size: 18,
+                        color: colors.primary,
+                      ),
                       onPressed: () => onAttachmentTap(a),
                     ),
                   )
@@ -641,8 +1147,9 @@ class _PreviewShell extends StatelessWidget {
             decoration: BoxDecoration(
               color: colors.surface,
               borderRadius: BorderRadius.circular(14),
-              border:
-                  Border.all(color: colors.outlineVariant.withValues(alpha: 0.3)),
+              border: Border.all(
+                color: colors.outlineVariant.withValues(alpha: 0.3),
+              ),
             ),
             child: Padding(
               padding: const EdgeInsets.all(10),
@@ -769,10 +1276,12 @@ class _AudioPlayerPage extends StatelessWidget {
 class _AttachmentPreviewList extends StatelessWidget {
   const _AttachmentPreviewList({
     required this.attachments,
+    required this.isLocked,
     required this.onOpen,
   });
 
   final List<AttachmentEntity> attachments;
+  final bool isLocked;
   final void Function(AttachmentEntity) onOpen;
 
   @override
@@ -783,22 +1292,24 @@ class _AttachmentPreviewList extends StatelessWidget {
       children: [
         Text(
           'Attachments',
-          style: Theme.of(context)
-              .textTheme
-              .titleMedium
-              ?.copyWith(fontWeight: FontWeight.w700),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 10),
         Column(
           children: attachments
-              .map((a) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _AttachmentCard(
-                      entity: a,
-                      colors: colors,
-                      onOpen: onOpen,
-                    ),
-                  ))
+              .map(
+                (a) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _AttachmentCard(
+                    entity: a,
+                    isLocked: isLocked,
+                    colors: colors,
+                    onOpen: onOpen,
+                  ),
+                ),
+              )
               .toList(),
         ),
       ],
@@ -809,11 +1320,13 @@ class _AttachmentPreviewList extends StatelessWidget {
 class _AttachmentCard extends StatelessWidget {
   const _AttachmentCard({
     required this.entity,
+    required this.isLocked,
     required this.colors,
     required this.onOpen,
   });
 
   final AttachmentEntity entity;
+  final bool isLocked;
   final ColorScheme colors;
   final void Function(AttachmentEntity) onOpen;
 
@@ -838,7 +1351,12 @@ class _AttachmentCard extends StatelessWidget {
       );
     } else if (isVideo && File(entity.localPath).existsSync()) {
       preview = FutureBuilder<Uint8List?>(
-        future: _ThumbCache.get(entity.localPath),
+        future: _ThumbCache.get(
+          entity.localPath,
+          authorization: ProviderScope.containerOf(context).read(noteAuthorizationProvider),
+          noteId: entity.noteId,
+          isLocked: isLocked,
+        ),
         builder: (context, snap) {
           if (!snap.hasData) {
             return const AspectRatio(
@@ -864,7 +1382,11 @@ class _AttachmentCard extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 padding: const EdgeInsets.all(12),
-                child: const Icon(Icons.play_arrow, color: Colors.white, size: 32),
+                child: const Icon(
+                  Icons.play_arrow,
+                  color: Colors.white,
+                  size: 32,
+                ),
               ),
             ],
           );
@@ -878,7 +1400,9 @@ class _AttachmentCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: colors.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.4)),
+          border: Border.all(
+            color: colors.outlineVariant.withValues(alpha: 0.4),
+          ),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
@@ -887,12 +1411,12 @@ class _AttachmentCard extends StatelessWidget {
               isPdf
                   ? Icons.picture_as_pdf_outlined
                   : isVideo
-                      ? Icons.videocam_outlined
-                      : isImage
-                          ? Icons.image_outlined
-                          : isAudio
-                              ? Icons.audiotrack_outlined
-                              : Icons.insert_drive_file_outlined,
+                  ? Icons.videocam_outlined
+                  : isImage
+                  ? Icons.image_outlined
+                  : isAudio
+                  ? Icons.audiotrack_outlined
+                  : Icons.insert_drive_file_outlined,
               color: colors.primary,
             ),
             const SizedBox(width: 12),
@@ -927,18 +1451,17 @@ class _AttachmentCard extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 entity.name,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyLarge
-                    ?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
                 ext.toUpperCase(),
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -1019,10 +1542,9 @@ class _AudioPreviewState extends State<_AudioPreview> {
             widget.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context)
-                .textTheme
-                .bodyLarge
-                ?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
           ),
           const Spacer(),
           Row(
@@ -1049,16 +1571,16 @@ class _AudioPreviewState extends State<_AudioPreview> {
                   value: _duration.inMilliseconds == 0
                       ? 0.0
                       : (_position.inMilliseconds / _duration.inMilliseconds)
-                          .clamp(0.0, 1.0)
-                          .toDouble(),
+                            .clamp(0.0, 1.0)
+                            .toDouble(),
                   onChanged: !_ready || _duration.inMilliseconds == 0
                       ? null
                       : (v) => _player.seek(
-                            Duration(
-                              milliseconds:
-                                  (_duration.inMilliseconds * v).round(),
-                            ),
+                          Duration(
+                            milliseconds: (_duration.inMilliseconds * v)
+                                .round(),
                           ),
+                        ),
                 ),
               ),
             ],
@@ -1076,37 +1598,39 @@ class _PreviewSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const ShimmerSkeleton(width: 160, height: 18),
-          const SizedBox(height: 10),
-          const ShimmerSkeleton(width: 80, height: 14),
-          const SizedBox(height: 18),
-          Container(
-            height: 220,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(18),
+    return SingleChildScrollView(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const ShimmerSkeleton(width: 160, height: 18),
+            const SizedBox(height: 10),
+            const ShimmerSkeleton(width: 80, height: 14),
+            const SizedBox(height: 18),
+            Container(
+              height: 220,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const ShimmerSkeleton(width: 120, height: 16),
+                  const SizedBox(height: 8),
+                  const ShimmerSkeleton(width: 200, height: 14),
+                  const SizedBox(height: 16),
+                  const ShimmerSkeleton(height: 80),
+                  const Spacer(),
+                  const ShimmerSkeleton(width: 140, height: 14),
+                ],
+              ),
             ),
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const ShimmerSkeleton(width: 120, height: 16),
-                const SizedBox(height: 8),
-                const ShimmerSkeleton(width: 200, height: 14),
-                const SizedBox(height: 16),
-                const ShimmerSkeleton(height: 80),
-                const Spacer(),
-                const ShimmerSkeleton(width: 140, height: 14),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

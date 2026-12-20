@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../views/note_preview/note_preview_screen.dart';
+import '../../core/services/capture_protection_service.dart';
 import '../../core/services/note_authorization.dart';
 import '../view_models/app_settings_vm.dart';
 import '../view_models/di.dart';
@@ -16,6 +18,7 @@ class PrivacyHost extends ConsumerStatefulWidget {
 class _PrivacyHostState extends ConsumerState<PrivacyHost>
     with WidgetsBindingObserver {
   late final NoteAuthorization _authorization;
+  late final CaptureProtectionService _captureProtection;
   final _pin = TextEditingController();
   bool _inactive = false;
   bool _busy = false;
@@ -25,6 +28,7 @@ class _PrivacyHostState extends ConsumerState<PrivacyHost>
   void initState() {
     super.initState();
     _authorization = ref.read(noteAuthorizationProvider);
+    _captureProtection = ref.read(captureProtectionProvider);
     final settings = ref.read(appSettingsProvider);
     _authorization.configureAppLock(settings.isBiometricEnabled);
     _authorization.configureTimeout(
@@ -35,12 +39,33 @@ class _PrivacyHostState extends ConsumerState<PrivacyHost>
     }
     _authorization.addListener(_changed);
     WidgetsBinding.instance.addObserver(this);
+    _syncCaptureProtection();
+  }
+
+  void _syncCaptureProtection() {
+    final authProtected =
+        _authorization.blocked ||
+        _authorization.backgrounded ||
+        _authorization.hasReadAccess ||
+        _authorization.vaultGranted;
+    if (_authorization.blocked ||
+        _authorization.backgrounded ||
+        !_authorization.hasReadAccess) {
+      NotePreviewScreen.clearSensitiveCaches();
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
+    }
+    _captureProtection.syncHostState(
+      authorizationProtected: authProtected,
+      lifecycleProtected: _inactive,
+    );
   }
 
   void _changed() {
     if (_authorization.blocked || _authorization.backgrounded) {
       FocusManager.instance.primaryFocus?.unfocus();
     }
+    _syncCaptureProtection();
     if (mounted) setState(() {});
   }
 
@@ -58,6 +83,7 @@ class _PrivacyHostState extends ConsumerState<PrivacyHost>
     } else if (state == AppLifecycleState.resumed) {
       _authorization.enterForeground();
     }
+    _syncCaptureProtection();
     if (mounted) setState(() {});
   }
 
@@ -89,14 +115,18 @@ class _PrivacyHostState extends ConsumerState<PrivacyHost>
       _authorization.configureAppLock(next.isBiometricEnabled);
       _authorization.configureTimeout(Duration(minutes: next.autoLockMinutes));
     });
-    final shield = _inactive || _authorization.blocked;
+    final shield = _authorization.blocked || _inactive;
     return Stack(
       children: [
         ExcludeFocus(
           excluding: shield,
           child: Offstage(offstage: shield, child: widget.child),
         ),
-        if (shield)
+        if (_inactive)
+          Positioned.fill(
+            child: Material(color: Theme.of(context).colorScheme.surface),
+          )
+        else if (shield)
           Positioned.fill(
             child: Overlay.wrap(
               child: Material(
@@ -113,7 +143,7 @@ class _PrivacyHostState extends ConsumerState<PrivacyHost>
                             const Icon(Icons.lock_outline, size: 40),
                             const SizedBox(height: 16),
                             Text(
-                              'Digital Memory is locked',
+                              'NoteHaven is locked',
                               style: Theme.of(context).textTheme.titleLarge,
                             ),
                             const SizedBox(height: 16),
@@ -124,7 +154,7 @@ class _PrivacyHostState extends ConsumerState<PrivacyHost>
                               enableSuggestions: false,
                               autocorrect: false,
                               keyboardType: TextInputType.number,
-                              enabled: !_busy && !_inactive,
+                              enabled: !_busy,
                               decoration: const InputDecoration(
                                 labelText: 'PIN',
                               ),
@@ -138,7 +168,7 @@ class _PrivacyHostState extends ConsumerState<PrivacyHost>
                                 ),
                               ),
                             FilledButton(
-                              onPressed: _busy || _inactive
+                              onPressed: _busy
                                   ? null
                                   : () => _unlock(device: false),
                               child: Text(
@@ -146,7 +176,7 @@ class _PrivacyHostState extends ConsumerState<PrivacyHost>
                               ),
                             ),
                             TextButton(
-                              onPressed: _busy || _inactive
+                              onPressed: _busy
                                   ? null
                                   : () => _unlock(device: true),
                               child: const Text('Use device authentication'),

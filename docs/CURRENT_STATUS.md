@@ -1,96 +1,58 @@
-# Digital Memory — Current Status
+# Current status
 
-> **Review baseline: 19 October 2026 · Asia/Kolkata**
+**As of:** 20 December 2026 (IST)  
+**Release-candidate branch:** `release/notehaven-rc-2026-12-20` (based on local commit `74007ed36be180b70a4edfcce6d9634367b4f7ce`, which descends directly from `origin/main` `cf557f2cb4d174fda2098dca77479ded5e7f08b3` and `codex/notehaven-v1-ux` `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`).  
+**Release decision:** **NO-GO** for production release. This PR prepares a reviewable source-and-docs candidate only; it does not mean the app is signed, deployed, or store-released.
 
-## 1. Verdict
+## Validation executed on 20 December 2026
 
-**Development prototype; not ready for a production release.** The app has substantial note/task/schedule implementation, but privacy, backup recovery, Undo, subtask state, reminders, and test reliability have unresolved defects. A successful debug launch does not remove these blockers.
+Toolchain: Flutter `3.47.5` (`6a19cca564`), Dart `3.13.4` (`windows_x64`), matching `.github/workflows/flutter-privacy.yml`.
 
-## 2. Project health
-
-| Area | Status | Basis |
+| Check | Result | Notes |
 |---|---|---|
-| Product scope | Broad local productivity prototype | Notes, files, tasks, schedule, reminders, settings |
-| Architecture | Partially layered MVVM | Riverpod/repositories coexist with large screen-owned logic |
-| Static analysis | **Failing quality gate** | 29 diagnostics: 6 warnings, 23 info, no analyzer errors |
-| Automated tests | **Failing** | One widget test; bootstrap dependency missing after compiler compatibility fix |
-| Android build/run | **Succeeded after compatibility adjustments** | Fresh APK built/installed; 35 inspected screenshots; one cold restart |
-| Privacy | **Release blocker** | Attachment and reminder routes can bypass locked-note authentication |
-| Recovery | **Release blocker** | Notes-only ZIP export; missing-ID restore cannot insert notes |
-| Deletion Undo | **Defective** | `copyWith(id: null)` preserves the old deleted ID |
-| Task integrity | **Partial** | Subtask edits reset completion or fail to clear the last item |
-| Reminder reliability | **Partial / unverified lifecycle** | Completion does not cancel reminders; seven-day background horizon |
-| UX completeness | **Partial** | Working flows coexist with schedule/settings placeholders |
-| Runtime layout | **Failed in schedule focus card** | Confirmed 16-pixel RenderFlex bottom overflow, F18 |
-| Accessibility | **Not fully verified** | Screenshot review and source risks; no compliance claim |
-| Other platforms | **Not verified** | Platform folders do not establish supported behavior |
-| Git/GitHub | **No local history on arrival** | Connected profile available; no repository/push created |
-| Release packaging | **Template configuration** | Example application ID and debug signing |
+| `git diff --check` | **PASS** | Exit 0 (0 whitespace issues) |
+| `flutter analyze --no-pub` | **PASS** | Exit 0 — `No issues found! (ran in 47.8s)` |
+| `flutter test --no-pub test/home_upcoming_schedule_test.dart` | **PASS** | 2/2 passed (1s) |
+| `flutter test --no-pub --reporter compact` | **PASS** | **554 passed, 0 failed, 1 skipped** (`161.5s`, exit 0). Skipped: `test/android_exported_backup_qa_test.dart` (requires explicit synthetic Android artifact via env vars). |
+| Secret & sensitive-file scan | **PASS** | 0 private key/API/token hits in `origin/main..74007ed`, working-tree diff, or untracked text files; 0 `.env`/keystore/DB/APK/AAB/backup files staged. |
+| Android emulator / physical device | **BLOCKED** | `adb devices -l` returned empty and `emulator -list-avds` returned empty on this host on 20 Dec 2026. |
+| Fresh APK build / release signing | **BLOCKED / OPEN** | No `android/key.properties` or keystore present; `release` build type still signs with `debug` config. |
 
-## 3. What is already useful
+## Prior Template 03B-R evidence (8 December 2026, historical emulator baseline)
 
-### Runtime evidence at a glance
+Recorded in `docs/rebrand/antigravity/template03/03b_native_closure/`:
 
-| Check | Observed result |
-|---|---|
-| Fresh debug build/install | Succeeded after compatibility changes |
-| Captures | 35 inspected Android PNGs, with hash manifest |
-| Main content flows | Created note/file/task/subtask/schedule; preview and date edit worked |
-| Privacy | Normal gate requested PIN; attachment path exposed locked body without authentication |
-| Restore | Unused ID 999999 import claimed success; database count remained zero |
-| Schedule | Main FAB placeholder; long-press creation worked after a dated task exposed timeline |
-| Layout | One-hour focus card overflowed by 16 pixels |
-| Search | Clear removed results but left the query visible |
-| Process restart | Fixture records and dark theme persisted |
-| Documentation | 13 current Markdown files, 373 valid local links, all Dart hashes unchanged |
+- Frozen debug APK `app-debug-03b-frozen.apk` (`SHA-256: 106FE935E598793925275A9DA37C1A9D530B8E8FF6681E3D8015A32092A98414`, archived locally outside Git) passed on API 35 `emulator-5554` (`NoteHaven_E2E_20261205_Clean`):
+  - `integration_test/android_e2e_safe_smoke_test.dart`: 1/1 PASS
+  - `integration_test/phase_a_privacy_test.dart`: 8/8 PASS
+  - `integration_test/notehaven_ux_03c_native_test.dart`: 3/3 PASS
+  - `integration_test/phase4_reliability_test.dart` (`role=full`): 1/1 PASS (variants `denied`, `regranted`, `inexact`, `reopened`, `rebooted` remain unrun)
+  - Scoped `FLAG_SECURE` verified ON in Recents (`c1_flags_recents.txt`) and PIN setup, OFF on public foreground screens.
+- **Manifest drift since 03B-R (verified 20 Dec 2026):** `test_input_manifest.txt` matches 76/76 entries, while `build_input_manifest.txt` matches 103/106. Three files were modified on 20 Dec 2026 (18:17–18:29 IST) after 03B-R:
+  - `lib/presentation/views/home/home_screen.dart`
+  - `lib/presentation/views/home/widgets/home_dashboard.dart` (adds `homeTodaySchedulesProvider`, `filterVisibleTodaySchedules`, and Upcoming Schedule section)
+  - `lib/presentation/views/schedule/schedule_tab.dart` (`FittedBox` overflow fix on calendar day numbers)
+  - Plus new `test/home_upcoming_schedule_test.dart` and `.gitignore` updates.
+  - Because these edits occurred after 03B-R, the 8 Dec emulator APK no longer represents the latest source tree; native re-verification is required before release.
 
-- Rich note content and separate reading/editor experiences.
-- Category, sort, view-mode, and attachment metadata handling.
-- Tasks with due dates, priority, and note links.
-- Calendar/timeline presentation with tasks and note reminders.
-- Material appearance preferences and local-first data access.
-- Repository-level note change notifications and batched attachment loading.
+## Provenance note — active local environment
 
-These strengths justify stabilizing the current product. They do not imply every platform or edge case has passed.
+During the 20 Dec 2026 audit, IDE/agent processes (`Code`, `codex`, `MiniMax Code`, `qwen-code-desktop`) were running on the host while the 18:17–18:29 IST edits landed in `A:\Android Flutter\digital_memory`. To preserve safety and follow the one-writer rule, this release-candidate branch was assembled and committed from a **separate isolated worktree** after capturing a verified non-secret recovery snapshot (`A:\Android Flutter\_notehaven_recovery_snapshot_20261220`). Before merging this PR, confirm no concurrent local session has unsaved follow-up edits.
 
-## 4. Release blockers
+## Open release blockers and limits
 
-| Gate | Required outcome | Finding |
-|---|---|---|
-| Private access | All locked-note/media/export/notification entry paths authenticate | F01, F09 |
-| Restore | Backup round-trip into a clean install restores complete data safely | F02, F03 |
-| Undo | Deleted note, media, and references recover after Undo and restart | F04 |
-| Durable media | Attachments remain available after picker/cache cleanup | F05 |
-| Task edits | Completion and deletion of subtasks survive parent save | F06 |
-| Alerts | Completed/deleted tasks do not fire; lifecycle scheduling reconciles | F07, F08 |
-| Schema upgrades | Versioned fixtures migrate with all required tables and links | F10 |
-| Quality gate | Repaired test fixture plus meaningful regression tests and clean analysis | F12 |
-| Honest workflows | Primary schedule action works; placeholders are removed or labeled | F11, F13 |
-| Release identity | Final package ID, signing, branding/version metadata and licensing | F17 |
+1. **Android `applicationId`:** Still `com.example.digital_memory` in `android/app/build.gradle.kts`.
+2. **Release signing:** `buildTypes.release` still uses `signingConfigs.getByName("debug")`; no release keystore or `key.properties` configured.
+3. **Storage encryption at rest:** Live SQLite databases (`second_brain.db`, `second_brain_drift.db`) and local media are **plaintext at rest**. App lock / locked notes are authorization gates, not database encryption.
+4. **Drift v2-to-v3 migration gap:** `app_drift_database.dart` adds `tasks.sortIndex` only when `from == 1` and `schedules.noteId` when `from < 3`. No separate `from == 2` branch exists for `tasks.sortIndex`.
+5. **Dual-install SAF recovery (`phase3_recovery_test.dart`):** **BLOCKED** — requires multi-role `source`/`target`/`crash` orchestration with Android SAF picker automation.
+6. **Notification role matrix (`phase4_reliability_test.dart`):** Only `role=full` passed on emulator; `denied`, `regranted`, `inexact`, `reopened`, and `rebooted` remain unrun.
+7. **Physical Android acceptance & performance baseline (Gate 03B):** **BLOCKED** — no physical Android device attached.
+8. **Deferred audio recording & permissions:** Audio recording is deferred, yet `RECORD_AUDIO` remains declared in `AndroidManifest.xml`.
+9. **Backup extension copy mismatch (Low):** `about_screen.dart:244` and `privacy_security_screen.dart:113` say `.nhbackup`, while `backup_service.dart:266`, `encrypted_backup_destination.dart:13,28`, `settings_screen.dart:569`, and `MainActivity.kt:104,109` use `.nblbackup`.
+10. **Historical launcher-label bug resolved in source:** `AndroidManifest.xml` now uses `android:label="NoteHaven"`, and zero `Digital Memory` / `Second Brain` user-facing strings remain in `lib/` (pending device confirmation).
+11. **Store/distribution materials:** Play Console eligibility, privacy notice, and release assets remain Hamza's review/approval gates.
 
-Detailed evidence and acceptance steps: [App Feedback](APP_FEEDBACK.md).
+## Existing Git history note
 
-## 5. Review changes
-
-| Changed | Scope |
-|---|---|
-| Documentation | Rewritten root README, structured reports, source inventory, screenshots/logs/diagrams |
-| Historical documents | Root PLAN, Next_Step, Summary and App_plan preserved under `docs/archive/` |
-| Dependencies | SDK-driven lockfile changes and Quill 11.6.0 compatibility |
-| Android tooling | Gradle 8.14, AGP 8.11.1, Kotlin 2.2.20; distribution checksum |
-| Flutter automatic migrations | Android compatibility flags and analyzer exclusions |
-| Application Dart | No edits; all 65 baseline/final hashes match |
-| Existing test | Preserved, including its failure |
-| GitHub | Read-only profile lookup; no publication |
-
-The [verification record](VERIFICATION.md) preserves the initial failures and intermediate build attempts. These adjustments establish a reviewable baseline; they are not a product reliability fix.
-
-## 6. Decision guidance
-
-For personal experimentation, use synthetic/nonessential data until recovery is fixed and independently tested. For a release candidate, finish the trust/data gates before adding cloud sync, AI features, or more settings. For GitHub backup, commit source and sanitized documentation now when you select a repository, then make focused fixes on branches.
-
-## 7. Next milestone
-
-Complete **M0 reproducible baseline**, then **M1 protect and recover** in [Future Scope](FUTURE_SCOPE.md). Track findings by ID so later commits can demonstrate which behavior changed and which check proved it.
-
-Related: [Feature Status](FEATURE_STATUS.md) · [Workflow](APP_WORKFLOW.md) · [GitHub Readiness](GITHUB_READINESS.md).
+Earlier remote commits on `origin/main` (including `b2bd2c3` and `6063142`) remain untouched. No force-push or history rewrite was performed. Raw screenshot/XML/archive bundles remain excluded from this PR via `.gitignore` and preserved in the local recovery snapshot.

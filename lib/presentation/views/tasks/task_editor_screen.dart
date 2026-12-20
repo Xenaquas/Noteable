@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/constants/app_tokens.dart';
 import '../../../data/local/databases/app_drift_database.dart';
 import '../../../domain/entities/note_entity.dart';
+import '../../../data/repositories/task_repository.dart';
 import '../../view_models/tasks_vm.dart';
 import '../../widgets/canvas_scaffold.dart';
 import '../note_preview/note_preview_screen.dart';
 import '../../view_models/di.dart';
+import '../../widgets/motion_aware_pickers.dart';
 part 'subtask_draft.dart';
 
 class TaskEditorScreen extends ConsumerStatefulWidget {
@@ -27,7 +30,12 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   int? _noteId;
   NoteEntity? _linkedNote;
   bool _isCompleted = false;
+  bool _initialCompleted = false;
   bool _showMore = false;
+  bool _hydrating = false;
+  bool _saving = false;
+  bool _loadFailed = false;
+  int? _savedId;
   final List<_SubtaskDraft> _subtasks = [];
 
   @override
@@ -42,6 +50,8 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
       _priority = t.priority;
       _noteId = t.noteId;
       _isCompleted = t.isCompleted;
+      _initialCompleted = t.isCompleted;
+      _hydrating = true;
       _loadSubtasks(t.id);
       _loadLinkedNote();
     }
@@ -49,20 +59,27 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
 
   Future<void> _loadSubtasks(int taskId) async {
     final repo = ref.read(taskRepoProvider);
-    final list = await repo.subtasksFor(taskId);
-    if (mounted) {
-      setState(() {
-        _subtasks
-          ..clear()
-          ..addAll(
-            list.map(
-              (e) => _SubtaskDraft(
-                title: e.title,
-                completed: e.isCompleted,
+    try {
+      final list = await repo.subtasksFor(taskId);
+      if (mounted) {
+        setState(() {
+          _subtasks
+            ..clear()
+            ..addAll(
+              list.map(
+                (e) => _SubtaskDraft(
+                  id: e.id,
+                  title: e.title,
+                  completed: e.isCompleted,
+                ),
               ),
-            ),
-          );
-      });
+            );
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadFailed = true);
+    } finally {
+      if (mounted) setState(() => _hydrating = false);
     }
   }
 
@@ -78,6 +95,13 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   }
 
   @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _descCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return CanvasScaffold(
@@ -86,7 +110,8 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.check),
-            onPressed: _save,
+            tooltip: 'Save task',
+            onPressed: _hydrating || _loadFailed || _saving ? null : _save,
           ),
         ],
       ),
@@ -97,6 +122,10 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (_loadFailed)
+                  const Text(
+                    'Subtasks could not load. Reopen this task before saving.',
+                  ),
                 TextField(
                   controller: _titleCtrl,
                   decoration: _pillInputDecoration(context, label: 'Title'),
@@ -118,51 +147,42 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                   minLines: 3,
                 ),
                 const SizedBox(height: 16),
-                Text(
-                  'Schedule',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
+                Text('Schedule', style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: 8),
-                Text(
-                  'Due date',
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
+                Text('Due date', style: Theme.of(context).textTheme.labelLarge),
                 const SizedBox(height: 6),
-                _actionChipRow(
-                  context,
-                  [
-                    _dateActionChip(
-                      context,
-                      label: 'Today',
-                      selected: _presetFor(_dueAt) == _DatePreset.today,
-                      onPressed: () => _setDuePreset(_DatePreset.today),
+                _actionChipRow(context, [
+                  _dateActionChip(
+                    context,
+                    label: 'Today',
+                    selected: _presetFor(_dueAt) == _DatePreset.today,
+                    onPressed: () => _setDuePreset(_DatePreset.today),
+                  ),
+                  _dateActionChip(
+                    context,
+                    label: 'Tomorrow',
+                    selected: _presetFor(_dueAt) == _DatePreset.tomorrow,
+                    onPressed: () => _setDuePreset(_DatePreset.tomorrow),
+                  ),
+                  _dateActionChip(
+                    context,
+                    label: 'Next Week',
+                    selected: _presetFor(_dueAt) == _DatePreset.nextWeek,
+                    onPressed: () => _setDuePreset(_DatePreset.nextWeek),
+                  ),
+                  _dateActionChip(
+                    context,
+                    label: _customChipLabel(
+                      _presetFor(_dueAt) == _DatePreset.custom ? _dueAt : null,
+                      includeTime: false,
                     ),
-                    _dateActionChip(
-                      context,
-                      label: 'Tomorrow',
-                      selected: _presetFor(_dueAt) == _DatePreset.tomorrow,
-                      onPressed: () => _setDuePreset(_DatePreset.tomorrow),
-                    ),
-                    _dateActionChip(
-                      context,
-                      label: 'Next Week',
-                      selected: _presetFor(_dueAt) == _DatePreset.nextWeek,
-                      onPressed: () => _setDuePreset(_DatePreset.nextWeek),
-                    ),
-                    _dateActionChip(
-                      context,
-                      label: _customChipLabel(
-                        _presetFor(_dueAt) == _DatePreset.custom ? _dueAt : null,
-                        includeTime: false,
-                      ),
-                      selected: _presetFor(_dueAt) == _DatePreset.custom,
-                      onPressed: _pickDueSheet,
-                    ),
-                  ],
-                ),
+                    selected: _presetFor(_dueAt) == _DatePreset.custom,
+                    onPressed: _pickDueSheet,
+                  ),
+                ]),
                 const SizedBox(height: 12),
                 InkWell(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppRadii.lgRadius,
                   onTap: () => setState(() => _showMore = !_showMore),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -177,9 +197,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                         ),
                         const Spacer(),
                         Icon(
-                          _showMore
-                              ? Icons.expand_less
-                              : Icons.expand_more,
+                          _showMore ? Icons.expand_less : Icons.expand_more,
                           color: colors.onSurfaceVariant,
                         ),
                       ],
@@ -187,7 +205,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                   ),
                 ),
                 AnimatedSize(
-                  duration: const Duration(milliseconds: 200),
+                  duration: AppMotion.effective(context, AppMotion.medium),
                   curve: Curves.easeOut,
                   child: _showMore
                       ? Column(
@@ -199,55 +217,48 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                               style: Theme.of(context).textTheme.labelLarge,
                             ),
                             const SizedBox(height: 6),
-                            _actionChipRow(
-                              context,
-                              [
-                                _dateActionChip(
-                                  context,
-                                  label: 'Today',
-                                  selected:
-                                      _presetFor(_reminderAt) ==
-                                          _DatePreset.today,
-                                  onPressed: () => _setReminderPreset(
-                                    _DatePreset.today,
-                                  ),
-                                ),
-                                _dateActionChip(
-                                  context,
-                                  label: 'Tomorrow',
-                                  selected:
-                                      _presetFor(_reminderAt) ==
-                                          _DatePreset.tomorrow,
-                                  onPressed: () => _setReminderPreset(
-                                    _DatePreset.tomorrow,
-                                  ),
-                                ),
-                                _dateActionChip(
-                                  context,
-                                  label: 'Next Week',
-                                  selected:
-                                      _presetFor(_reminderAt) ==
-                                          _DatePreset.nextWeek,
-                                  onPressed: () => _setReminderPreset(
-                                    _DatePreset.nextWeek,
-                                  ),
-                                ),
-                                _dateActionChip(
-                                  context,
-                                  label: _customChipLabel(
+                            _actionChipRow(context, [
+                              _dateActionChip(
+                                context,
+                                label: 'Today',
+                                selected:
                                     _presetFor(_reminderAt) ==
-                                            _DatePreset.custom
-                                        ? _reminderAt
-                                        : null,
-                                    includeTime: true,
-                                  ),
-                                  selected:
-                                      _presetFor(_reminderAt) ==
-                                          _DatePreset.custom,
-                                  onPressed: _pickReminderSheet,
+                                    _DatePreset.today,
+                                onPressed: () =>
+                                    _setReminderPreset(_DatePreset.today),
+                              ),
+                              _dateActionChip(
+                                context,
+                                label: 'Tomorrow',
+                                selected:
+                                    _presetFor(_reminderAt) ==
+                                    _DatePreset.tomorrow,
+                                onPressed: () =>
+                                    _setReminderPreset(_DatePreset.tomorrow),
+                              ),
+                              _dateActionChip(
+                                context,
+                                label: 'Next Week',
+                                selected:
+                                    _presetFor(_reminderAt) ==
+                                    _DatePreset.nextWeek,
+                                onPressed: () =>
+                                    _setReminderPreset(_DatePreset.nextWeek),
+                              ),
+                              _dateActionChip(
+                                context,
+                                label: _customChipLabel(
+                                  _presetFor(_reminderAt) == _DatePreset.custom
+                                      ? _reminderAt
+                                      : null,
+                                  includeTime: true,
                                 ),
-                              ],
-                            ),
+                                selected:
+                                    _presetFor(_reminderAt) ==
+                                    _DatePreset.custom,
+                                onPressed: _pickReminderSheet,
+                              ),
+                            ]),
                             const SizedBox(height: 16),
                             Text(
                               'Priority',
@@ -284,9 +295,8 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
                               itemCount: _subtasks.length,
-                              onReorder: (oldIndex, newIndex) {
+                              onReorderItem: (oldIndex, newIndex) {
                                 setState(() {
-                                  if (newIndex > oldIndex) newIndex -= 1;
                                   final item = _subtasks.removeAt(oldIndex);
                                   _subtasks.insert(newIndex, item);
                                 });
@@ -294,7 +304,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                               itemBuilder: (context, index) {
                                 final sub = _subtasks[index];
                                 return Dismissible(
-                                  key: ValueKey('sub-${sub.title}-$index'),
+                                  key: ObjectKey(sub.key),
                                   direction: DismissDirection.endToStart,
                                   background: Container(
                                     alignment: Alignment.centerRight,
@@ -318,15 +328,25 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                                     leading: Checkbox(
                                       value: sub.completed,
                                       onChanged: (v) => setState(
-                                        () => _subtasks[index] =
-                                            sub.copyWith(
+                                        () => _subtasks[index] = sub.copyWith(
                                           completed: v ?? false,
                                         ),
                                       ),
                                     ),
                                     title: Text(sub.title),
-                                    trailing:
-                                        const Icon(Icons.drag_handle),
+                                    onTap: () async {
+                                      final title = await _promptSubtask();
+                                      if (mounted &&
+                                          title != null &&
+                                          title.trim().isNotEmpty) {
+                                        setState(
+                                          () => _subtasks[index] = sub.copyWith(
+                                            title: title.trim(),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    trailing: const Icon(Icons.drag_handle),
                                   ),
                                 );
                               },
@@ -334,13 +354,10 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
                             TextButton.icon(
                               onPressed: () async {
                                 final title = await _promptSubtask();
-                                if (title != null &&
-                                    title.trim().isNotEmpty) {
+                                if (title != null && title.trim().isNotEmpty) {
                                   setState(
                                     () => _subtasks.add(
-                                      _SubtaskDraft(
-                                        title: title.trim(),
-                                      ),
+                                      _SubtaskDraft(title: title.trim()),
                                     ),
                                   );
                                 }
@@ -361,18 +378,23 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
               TextButton.icon(
                 onPressed: () => setState(() => _isCompleted = !_isCompleted),
                 icon: Icon(
-                  _isCompleted ? Icons.check_circle : Icons.radio_button_unchecked,
+                  _isCompleted
+                      ? Icons.check_circle
+                      : Icons.radio_button_unchecked,
                 ),
                 label: Text(_isCompleted ? 'Mark undone' : 'Mark done'),
               ),
-              Wrap(
-                spacing: 8,
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
                     tooltip: 'Due date',
@@ -406,18 +428,24 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     return InputDecoration(
       labelText: label,
       filled: true,
-      fillColor: colors.surfaceContainerHighest,
+      fillColor: colors.surfaceContainerLow,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
+        borderRadius: AppRadii.lgRadius,
+        borderSide: BorderSide(
+          color: colors.outlineVariant.withValues(alpha: 0.35),
+          width: 1.0,
+        ),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide.none,
+        borderRadius: AppRadii.lgRadius,
+        borderSide: BorderSide(
+          color: colors.outlineVariant.withValues(alpha: 0.35),
+          width: 1.0,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: colors.primary, width: 1),
+        borderRadius: AppRadii.lgRadius,
+        borderSide: BorderSide(color: colors.primary, width: 1.5),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
     );
@@ -429,28 +457,24 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
         ? 'Linked note'
         : _noteChipLabel(_linkedNote!);
     return Material(
-      color: colors.primaryContainer.withOpacity(0.3),
-      borderRadius: BorderRadius.circular(12),
+      color: colors.primaryContainer.withValues(alpha: 0.3),
+      borderRadius: AppRadii.lgRadius,
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadii.lgRadius,
         onTap: _noteId == null
             ? null
             : () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => NotePreviewScreen(
-                      noteId: _noteId!,
-                    ),
+                    builder: (_) => NotePreviewScreen(noteId: _noteId!),
                   ),
                 );
               },
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: colors.primary.withOpacity(0.5),
-            ),
+            borderRadius: AppRadii.lgRadius,
+            border: Border.all(color: colors.primary.withValues(alpha: 0.5)),
           ),
           child: Row(
             children: [
@@ -459,9 +483,9 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
               Expanded(
                 child: Text(
                   title,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -488,7 +512,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
       label: Text(_linkedNote == null ? 'Link note' : 'Change note'),
       onPressed: _pickNote,
       backgroundColor: colors.surfaceContainerHighest,
-      shape: const StadiumBorder(),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
       labelStyle: TextStyle(color: colors.onSurfaceVariant),
     );
   }
@@ -514,7 +538,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     required VoidCallback onPressed,
   }) {
     final colors = Theme.of(context).colorScheme;
-    final selectedColor = Colors.blue;
+    final selectedColor = colors.primary;
     return ActionChip(
       label: Text(
         label,
@@ -524,14 +548,14 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
         ),
       ),
       backgroundColor: selected
-          ? selectedColor.withOpacity(0.15)
+          ? selectedColor.withValues(alpha: 0.15)
           : colors.surfaceContainerHighest,
       side: BorderSide(
         color: selected
-            ? selectedColor.withOpacity(0.5)
-            : colors.outlineVariant.withOpacity(0.4),
+            ? selectedColor.withValues(alpha: 0.5)
+            : colors.outlineVariant.withValues(alpha: 0.4),
       ),
-      shape: const StadiumBorder(),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
       onPressed: onPressed,
     );
   }
@@ -625,6 +649,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
       label: Text(label),
       selectedColor: color.withValues(alpha: 0.18),
       labelStyle: TextStyle(color: selected ? color : null),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
       onSelected: (_) => setState(() => _priority = value),
     );
   }
@@ -632,7 +657,11 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   Future<void> _pickNote() async {
     final selected = await showModalBottomSheet<NoteEntity>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadii.sheetTopRadius,
+      ),
       showDragHandle: true,
       builder: (_) => const _NotePickerSheet(),
     );
@@ -646,31 +675,78 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   }
 
   Future<void> _save() async {
+    if (_hydrating || _loadFailed || _saving) return;
     if (_titleCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Title required')),
+        snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
       );
       return;
     }
-    await ref.read(tasksVmProvider).saveTask(
-          id: widget.task?.id,
-          title: _titleCtrl.text,
-          description: _descCtrl.text.isEmpty ? null : _descCtrl.text,
-          dueAt: _dueAt,
-          reminderAt: _reminderAt,
-          priority: _priority,
-          noteId: _noteId,
-          subtasks: _subtasks.map((s) => s.title).toList(),
-          isCompleted: _isCompleted,
-          sortIndex: widget.task?.sortIndex,
+    setState(() => _saving = true);
+    try {
+      _savedId = await ref
+          .read(tasksVmProvider)
+          .saveTask(
+            id: _savedId ?? widget.task?.id,
+            title: _titleCtrl.text,
+            description: _descCtrl.text.isEmpty ? null : _descCtrl.text,
+            dueAt: _dueAt,
+            reminderAt: _reminderAt,
+            priority: _priority,
+            noteId: _noteId,
+            subtasks: _subtasks
+                .map(
+                  (s) => SubtaskEdit(
+                    id: s.id,
+                    title: s.title,
+                    completed: s.completed,
+                  ),
+                )
+                .toList(),
+            isCompleted: _isCompleted,
+            sortIndex: widget.task?.sortIndex,
+            expectedUpdatedAt: widget.task?.updatedAt,
+            expectedCompleted: _initialCompleted,
+          );
+      if (mounted) {
+        final warning = ref.read(tasksVmProvider).synchronizationWarning;
+        final messenger = ScaffoldMessenger.of(context);
+        final reminderNotice = warning == null
+            ? null
+            : warning.contains('Exact alarms are unavailable')
+            ? (_reminderAt == null ? null : warning)
+            : warning;
+        Navigator.of(context).pop();
+        if (reminderNotice != null) {
+          messenger.showSnackBar(
+            SnackBar(content: Text(reminderNotice)),
+            snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+          );
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Task could not be saved. Your edits are retained.'),
+          ),
+          snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
         );
-    if (mounted) Navigator.of(context).pop();
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _pickDueSheet() async {
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadii.sheetTopRadius,
+      ),
       builder: (_) {
         return _DatePickerSheet(
           initial: _dueAt,
@@ -683,12 +759,25 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   Future<void> _pickReminderSheet() async {
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadii.sheetTopRadius,
+      ),
       builder: (_) {
         return _DatePickerSheet(
           initial: _reminderAt,
           includeTime: true,
-          onSelect: (d) => setState(() => _reminderAt = d),
+          onSelect: (d) async {
+            setState(() => _reminderAt = d);
+            if (d != null) {
+              try {
+                await ref
+                    .read(notificationSyncServiceProvider)
+                    .requestNotificationPermission();
+              } catch (_) {}
+            }
+          },
         );
       },
     );
@@ -697,6 +786,11 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   void _showPrioritySheet(ColorScheme colors) {
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadii.sheetTopRadius,
+      ),
+      showDragHandle: true,
       builder: (_) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -735,14 +829,21 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     final controller = TextEditingController();
     return showDialog<String>(
       context: context,
+      animationStyle: AppMotion.reducedMotionOverride(context),
       builder: (ctx) => AlertDialog(
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadii.dialogRadius,
+        ),
         title: const Text('Add subtask'),
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(hintText: 'Subtask title'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text),
             child: const Text('Add'),
@@ -798,7 +899,9 @@ class _NotePickerSheetState extends ConsumerState<_NotePickerSheet> {
     final colors = Theme.of(context).colorScheme;
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: SizedBox(
           height: MediaQuery.of(context).size.height * 0.75,
           child: Column(
@@ -821,14 +924,20 @@ class _NotePickerSheetState extends ConsumerState<_NotePickerSheet> {
                             },
                           ),
                     filled: true,
-                    fillColor: colors.surfaceContainerHighest,
+                    fillColor: colors.surfaceContainerLow,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
+                      borderRadius: AppRadii.fullRadius,
+                      borderSide: BorderSide(
+                        color: colors.outlineVariant.withValues(alpha: 0.35),
+                        width: 1.0,
+                      ),
                     ),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
+                      borderRadius: AppRadii.fullRadius,
+                      borderSide: BorderSide(
+                        color: colors.outlineVariant.withValues(alpha: 0.35),
+                        width: 1.0,
+                      ),
                     ),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 20,
@@ -929,7 +1038,7 @@ class _DatePickerSheetState extends State<_DatePickerSheet> {
           ),
           TextButton.icon(
             onPressed: () async {
-              final picked = await showDatePicker(
+              final picked = await showMotionAwareDatePicker(
                 context: context,
                 initialDate: _selected ?? now,
                 firstDate: now.subtract(const Duration(days: 1)),
@@ -949,7 +1058,7 @@ class _DatePickerSheetState extends State<_DatePickerSheet> {
           if (widget.includeTime)
             TextButton.icon(
               onPressed: () async {
-                final time = await showTimePicker(
+                final time = await showMotionAwareTimePicker(
                   context: context,
                   initialTime: TimeOfDay.now(),
                 );
@@ -998,26 +1107,16 @@ class _DatePickerSheetState extends State<_DatePickerSheet> {
   }
 
   Widget _quickChip(String label, DateTime date) {
-    final selected = _selected != null &&
+    final selected =
+        _selected != null &&
         _selected!.year == date.year &&
         _selected!.month == date.month &&
         _selected!.day == date.day;
     return ChoiceChip(
       label: Text(label),
       selected: selected,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
       onSelected: (_) => setState(() => _selected = date),
     );
   }
-}
-
-String _friendlyDate(BuildContext context, DateTime date) {
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  final target = DateTime(date.year, date.month, date.day);
-  final diff = target.difference(today).inDays;
-  final time = TimeOfDay.fromDateTime(date).format(context);
-  if (diff == 0) return 'Due today, $time';
-  if (diff == 1) return 'Due tomorrow, $time';
-  if (diff == 7) return 'Due next week, $time';
-  return 'Due ${date.month}/${date.day}/${date.year}, $time';
 }
