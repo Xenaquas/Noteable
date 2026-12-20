@@ -202,7 +202,18 @@ void main() {
     await captureImage(tester, 'after-320-dark-2x.png');
 
     // Scroll to verify body canvas is accessible without layout exception
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    // Use scrollUntilVisible so taller fallback font metrics (e.g. Ahem on
+    // Linux CI) still bring the lazy sliver body into view.
+    await tester.scrollUntilVisible(
+      find.byType(quill.QuillEditor),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(quill.QuillEditor), findsOneWidget);
     expect(tester.takeException(), isNull);

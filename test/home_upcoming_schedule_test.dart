@@ -66,9 +66,52 @@ void main() {
     final authorized = filterVisibleTodaySchedules(schedules, notes, auth, now);
     expect(authorized.any((e) => e.id == 6), isTrue);
     expect(authorized.length, 4);
+
+    // Revoking authorization immediately hides the private-linked event again.
+    auth.relock();
+    final revoked = filterVisibleTodaySchedules(schedules, notes, auth, now);
+    expect(revoked.any((e) => e.id == 6), isFalse);
   });
 
-  testWidgets('Upcoming Schedule renders all-day label, time, empty and error retry cleanly', (tester) async {
+  test('filterVisibleTodaySchedules fails closed on loading, error, and unknown linked notes', () async {
+    final now = DateTime(2026, 12, 20, 10, 0);
+    final auth = NoteAuthorization();
+    addTearDown(auth.dispose);
+
+    final notes = [note(1), note(2, locked: true)];
+    final schedules = [
+      event(1, 'Unlinked event', DateTime(2026, 12, 20, 9)),
+      event(2, 'Public linked event', DateTime(2026, 12, 20, 10), noteId: 1),
+      event(3, 'Locked linked event', DateTime(2026, 12, 20, 11), noteId: 2),
+      event(4, 'Unknown linked event', DateTime(2026, 12, 20, 12), noteId: 999),
+    ];
+
+    // Unresolved note ID (999) is hidden even when notes are loaded.
+    final resolved = filterVisibleTodaySchedules(schedules, notes, auth, now);
+    expect(resolved.map((e) => e.id).toList(), [1, 2]);
+
+    // While notes are loading, all note-linked events are hidden; unlinked stays visible.
+    final loading = filterVisibleTodaySchedules(
+      schedules,
+      notes,
+      auth,
+      now,
+      notesLoading: true,
+    );
+    expect(loading.map((e) => e.id).toList(), [1]);
+
+    // When notes failed to load, all note-linked events are hidden; unlinked stays visible.
+    final errored = filterVisibleTodaySchedules(
+      schedules,
+      notes,
+      auth,
+      now,
+      notesError: StateError('notes load failed'),
+    );
+    expect(errored.map((e) => e.id).toList(), [1]);
+  });
+
+  testWidgets('Upcoming Schedule renders populated events and All events action', (tester) async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     var scheduleOpened = 0;
@@ -80,6 +123,12 @@ void main() {
             (_) async => [
               event(1, 'Journal day', today, allDay: true),
               event(2, 'Dentist', today.add(const Duration(days: 1, hours: 9))),
+              event(
+                3,
+                'Unresolved private title',
+                today.add(const Duration(hours: 11)),
+                noteId: 404,
+              ),
             ],
           ),
         ],
@@ -108,9 +157,90 @@ void main() {
     expect(find.text('All day'), findsOneWidget);
     expect(find.text('Dentist'), findsOneWidget);
     expect(find.textContaining('Tomorrow ·'), findsOneWidget);
+    // Fail-closed: unresolved noteId 404 must never leak its title.
+    expect(find.text('Unresolved private title'), findsNothing);
 
     await tester.ensureVisible(find.text('All events'));
     await tester.tap(find.text('All events'));
     expect(scheduleOpened, 1);
+  });
+
+  testWidgets('Upcoming Schedule renders empty state cleanly', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          homeTodaySchedulesProvider.overrideWith((_) async => const []),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: HomeDashboard(
+              onOpenNote: (_) {},
+              onOpenTaskEditor: ({task}) async {},
+              onShowNotes: () {},
+              onShowTasks: () {},
+              onShowSchedule: () {},
+              onCreateNote: () {},
+              onCreateTask: () {},
+              onOpenAttachments: () {},
+              onOpenVault: () {},
+              onRefresh: () async {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No events scheduled for today or tomorrow.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Upcoming Schedule renders error state and retries', (tester) async {
+    var attempts = 0;
+    final today = DateTime.now();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          homeTodaySchedulesProvider.overrideWith((_) async {
+            attempts++;
+            if (attempts == 1) {
+              throw StateError('simulated schedule failure');
+            }
+            return [event(1, 'Recovered event', today)];
+          }),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: HomeDashboard(
+              onOpenNote: (_) {},
+              onOpenTaskEditor: ({task}) async {},
+              onShowNotes: () {},
+              onShowTasks: () {},
+              onShowSchedule: () {},
+              onCreateNote: () {},
+              onCreateTask: () {},
+              onOpenAttachments: () {},
+              onOpenVault: () {},
+              onRefresh: () async {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Schedule could not be loaded.'), findsOneWidget);
+    final retryFinder = find.descendant(
+      of: find.ancestor(
+        of: find.text('Schedule could not be loaded.'),
+        matching: find.byType(Row),
+      ),
+      matching: find.text('Retry'),
+    );
+    await tester.ensureVisible(retryFinder);
+    await tester.tap(retryFinder);
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
+    expect(find.text('Recovered event'), findsOneWidget);
   });
 }

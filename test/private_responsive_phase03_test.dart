@@ -68,9 +68,19 @@ void main() {
       await tester.runAsync(() async {
         final image = await boundary.toImage(pixelRatio: 1);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        await File(
-          'docs/rebrand/phase03/locked-${config.$1.width.toInt()}${config.$3 ? '-dark' : ''}.png',
-        ).writeAsBytes(bytes!.buffer.asUint8List());
+        expect(bytes, isNotNull);
+        final tempDir = await Directory.systemTemp.createTemp(
+          'notehaven_phase03_',
+        );
+        try {
+          final file = File(
+            '${tempDir.path}/locked-${config.$1.width.toInt()}${config.$3 ? '-dark' : ''}.png',
+          );
+          await file.writeAsBytes(bytes!.buffer.asUint8List());
+          expect(await file.length(), greaterThan(0));
+        } finally {
+          await tempDir.delete(recursive: true);
+        }
       });
       await tester.pumpWidget(const SizedBox());
       session.dispose();

@@ -26,28 +26,37 @@ final homeTodaySchedulesProvider = FutureProvider.autoDispose<List<Schedule>>((
 });
 
 /// Filters events for the Home Today view:
-/// - Excludes events linked to locked notes unless authorized for read.
+/// - Fail-closed privacy: excludes any event linked to a note when notes are
+///   still loading, failed to load, the linked note is missing/unresolved, or
+///   the linked note is locked without an active read grant.
+/// - Preserves unlinked events and events linked to confirmed unlocked notes.
 /// - Preserves local calendar boundaries (today and tomorrow).
 /// - Sorts all-day events first, then chronologically by start time.
 List<Schedule> filterVisibleTodaySchedules(
   List<Schedule> schedules,
   List<NoteEntity> notes,
   NoteAuthorization authorization,
-  DateTime now,
-) {
-  final lockedNoteIds = <int>{
+  DateTime now, {
+  bool notesLoading = false,
+  Object? notesError,
+}) {
+  final notesById = <int, NoteEntity>{
     for (final note in notes)
-      if (note.isLocked && note.id != null) note.id!,
+      if (note.id != null) note.id!: note,
   };
   final today = DateTime(now.year, now.month, now.day);
   final windowEnd = today.add(const Duration(days: 2));
 
   final visible = schedules.where((event) {
     final linkedId = event.noteId;
-    if (linkedId != null &&
-        lockedNoteIds.contains(linkedId) &&
-        !authorization.allows(linkedId, NoteOperation.read)) {
-      return false;
+    if (linkedId != null) {
+      if (notesLoading || notesError != null) return false;
+      final note = notesById[linkedId];
+      if (note == null) return false;
+      if (note.isLocked &&
+          !authorization.allows(linkedId, NoteOperation.read)) {
+        return false;
+      }
     }
     final startLocal = event.startAt.toLocal();
     final endLocal = event.endAt?.toLocal() ??
@@ -162,6 +171,8 @@ class HomeDashboard extends ConsumerWidget {
         final upcomingSection = _UpcomingScheduleSection(
           schedulesAsync: todaySchedulesAsync,
           notes: notesVm.notes,
+          notesLoading: notesVm.isLoading,
+          notesError: notesVm.error,
           authorization: auth,
           now: now,
           onSeeAll: onShowSchedule,
@@ -1507,6 +1518,8 @@ class _UpcomingScheduleSection extends StatelessWidget {
   const _UpcomingScheduleSection({
     required this.schedulesAsync,
     required this.notes,
+    required this.notesLoading,
+    required this.notesError,
     required this.authorization,
     required this.now,
     required this.onSeeAll,
@@ -1515,6 +1528,8 @@ class _UpcomingScheduleSection extends StatelessWidget {
 
   final AsyncValue<List<Schedule>> schedulesAsync;
   final List<NoteEntity> notes;
+  final bool notesLoading;
+  final Object? notesError;
   final NoteAuthorization authorization;
   final DateTime now;
   final VoidCallback? onSeeAll;
@@ -1524,7 +1539,14 @@ class _UpcomingScheduleSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final items = schedulesAsync.whenData(
-      (list) => filterVisibleTodaySchedules(list, notes, authorization, now),
+      (list) => filterVisibleTodaySchedules(
+        list,
+        notes,
+        authorization,
+        now,
+        notesLoading: notesLoading,
+        notesError: notesError,
+      ),
     );
 
     return Column(
