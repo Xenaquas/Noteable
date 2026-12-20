@@ -5,9 +5,12 @@ import 'support/privacy_fixture.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final f = PrivacyFixture();
-  setUpAll(() => f.open());
-  tearDownAll(f.close);
+  late PrivacyFixture f;
+  setUp(() async {
+    f = PrivacyFixture();
+    await f.open();
+  });
+  tearDown(() => f.close());
   testWidgets(
     'Insert accurately marks unavailable audio and omits deferred actions',
     (tester) async {
@@ -30,7 +33,7 @@ void main() {
       expect(tester.widget<ListTile>(audio).onTap, isNull);
       expect(find.text('Unavailable in this preview'), findsOneWidget);
       expect(find.text('Mic not ready'), findsNothing);
-      expect(find.text('Checklist'), findsNothing);
+      expect(find.text('Checklist'), findsOneWidget);
       expect(
         tester.widget<ListTile>(find.widgetWithText(ListTile, 'Files')).onTap,
         isNotNull,
@@ -43,7 +46,6 @@ void main() {
         () => find.text('Change category').evaluate().isNotEmpty,
       );
       for (final deferred in [
-        'Reminder',
         'Find in note',
         'Make a copy',
         'Share / Export',
@@ -51,6 +53,7 @@ void main() {
       ]) {
         expect(find.text(deferred), findsNothing);
       }
+      expect(find.widgetWithText(ListTile, 'Reminder'), findsOneWidget);
       expect(find.widgetWithText(ListTile, 'Save'), findsOneWidget);
       expect(find.widgetWithText(ListTile, 'Change category'), findsOneWidget);
       await tester.tapAt(const Offset(10, 10));
@@ -73,18 +76,28 @@ void main() {
     expect(find.byTooltip('Note options'), findsOneWidget);
     expect(find.byTooltip('Insert'), findsOneWidget);
     expect(find.byTooltip('Format'), findsOneWidget);
-    expect(find.byTooltip('Save'), findsOneWidget);
     await pumpUntil(
       tester,
       () => find.text('Loading attachments...').evaluate().isEmpty,
     );
     await tester.tap(find.byTooltip('Pin note'));
-    await tester.tap(find.byTooltip('Save'));
+    await tester.tap(find.byTooltip('Note options'));
+    await pumpUntil(
+      tester,
+      () => find.widgetWithText(ListTile, 'Save').evaluate().isNotEmpty,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.ensureVisible(find.widgetWithText(ListTile, 'Save'));
+    await tester.tap(find.widgetWithText(ListTile, 'Save'));
+    await pumpUntil(
+      tester,
+      () => find.byType(BottomSheet).evaluate().isEmpty,
+    );
     await tester.pump(const Duration(seconds: 3));
     await pumpUntil(tester, () => find.text('Saved').evaluate().isNotEmpty);
     expect((await tester.runAsync(() => f.repo.getNote(1)))!.isPinned, isTrue);
     await tester.tap(find.byTooltip('Insert'));
-    await tester.pumpAndSettle();
+    await pumpUntil(tester, () => find.text('Files').evaluate().isNotEmpty);
     expect(find.text('Files'), findsOneWidget);
     expect(
       find.ancestor(
@@ -94,17 +107,38 @@ void main() {
       findsWidgets,
     );
     await tester.tapAt(const Offset(10, 10));
-    await tester.pumpAndSettle();
+    await pumpUntil(tester, () => find.text('Files').evaluate().isEmpty);
     await tester.tap(find.byTooltip('Note options'));
-    await tester.pumpAndSettle();
+    await pumpUntil(
+      tester,
+      () => find.text('Change category').evaluate().isNotEmpty,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.ensureVisible(find.text('Change category'));
     expect(find.text('Change category'), findsOneWidget);
     await tester.tap(find.text('Change category'));
-    await tester.pumpAndSettle();
+    await pumpUntil(
+      tester,
+      () => find.widgetWithText(ListTile, 'Work').evaluate().isNotEmpty,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.ensureVisible(find.widgetWithText(ListTile, 'Work'));
     await tester.tap(find.widgetWithText(ListTile, 'Work'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Save'));
+    await pumpUntil(
+      tester,
+      () => find.byType(BottomSheet).evaluate().isEmpty,
+    );
+    await tester.tap(find.byTooltip('Note options'));
+    await pumpUntil(
+      tester,
+      () => find.widgetWithText(ListTile, 'Save').evaluate().isNotEmpty,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.ensureVisible(find.widgetWithText(ListTile, 'Save'));
+    await tester.tap(find.widgetWithText(ListTile, 'Save'));
     await pumpUntil(tester, () => find.text('Saved').evaluate().isNotEmpty);
     expect((await tester.runAsync(() => f.repo.getNote(1)))!.category, 'Work');
     await tester.pumpWidget(const SizedBox());
+    await tester.pump();
   });
 }

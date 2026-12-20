@@ -6,6 +6,7 @@ import 'package:digital_memory/data/local/databases/app_drift_database.dart';
 import 'package:digital_memory/data/sources/settings_local_source.dart';
 import 'package:digital_memory/presentation/view_models/app_settings_vm.dart';
 import 'package:digital_memory/presentation/view_models/di.dart';
+import 'package:digital_memory/presentation/shell/adaptive_navigation.dart';
 import 'package:digital_memory/presentation/views/home/home_screen.dart';
 import 'package:digital_memory/presentation/views/note_editor/note_editor_screen.dart';
 import 'package:digital_memory/presentation/views/settings/settings_screen.dart';
@@ -108,8 +109,9 @@ void main() {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
           themeMode: settings.themeMode,
-          themeAnimationDuration:
-              disableAnimations ? Duration.zero : kThemeAnimationDuration,
+          themeAnimationDuration: disableAnimations
+              ? Duration.zero
+              : kThemeAnimationDuration,
           theme: AppTheme.light(
             colorScheme: dynamicLight,
             highlightColor: settings.highlightColor,
@@ -154,9 +156,15 @@ void main() {
 
     await tester.pumpWidget(app);
     if (home == null) {
-      await pumpUntil(tester, () => find.text('PUBLIC TITLE').evaluate().isNotEmpty);
+      await pumpUntil(
+        tester,
+        () => find.text('PUBLIC TITLE').evaluate().isNotEmpty,
+      );
     } else if (home is NoteEditorScreen) {
-      await pumpUntil(tester, () => find.byType(TextField).evaluate().isNotEmpty);
+      await pumpUntil(
+        tester,
+        () => find.byType(TextField).evaluate().isNotEmpty,
+      );
     } else if (home is SettingsScreen) {
       await pumpUntil(tester, () => find.text('Theme').evaluate().isNotEmpty);
     }
@@ -164,7 +172,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  testWidgets('T01: System mode follows device brightness (light vs dark)', (tester) async {
+  testWidgets('T01: System mode follows device brightness (light vs dark)', (
+    tester,
+  ) async {
     // 1. System brightness = Dark
     await openApp(
       tester,
@@ -172,7 +182,11 @@ void main() {
       platformBrightness: Brightness.dark,
     );
     var context = tester.element(find.byType(HomeScreen));
-    expect(Theme.of(context).brightness, Brightness.dark, reason: 'System mode adopts dark when platform is dark');
+    expect(
+      Theme.of(context).brightness,
+      Brightness.dark,
+      reason: 'System mode adopts dark when platform is dark',
+    );
 
     // 2. System brightness = Light
     await openApp(
@@ -181,109 +195,157 @@ void main() {
       platformBrightness: Brightness.light,
     );
     context = tester.element(find.byType(HomeScreen));
-    expect(Theme.of(context).brightness, Brightness.light, reason: 'System mode adopts light when platform is light');
-    await cleanUp(tester);
-  });
-
-  testWidgets('T02: Explicit Light mode remains light even under dark platform brightness', (tester) async {
-    await openApp(
-      tester,
-      themeMode: ThemeMode.light,
-      platformBrightness: Brightness.dark,
-    );
-    final context = tester.element(find.byType(HomeScreen));
-    expect(Theme.of(context).brightness, Brightness.light, reason: 'Light mode overrides dark platform brightness');
-    await cleanUp(tester);
-  });
-
-  testWidgets('T03: Explicit Dark mode remains dark even under light platform brightness', (tester) async {
-    await openApp(
-      tester,
-      themeMode: ThemeMode.dark,
-      platformBrightness: Brightness.light,
-    );
-    final context = tester.element(find.byType(HomeScreen));
-    expect(Theme.of(context).brightness, Brightness.dark, reason: 'Dark mode overrides light platform brightness');
-    await cleanUp(tester);
-  });
-
-  testWidgets('T04: Preference persistence across restart and local source hydration', (tester) async {
-    final localSource = SettingsLocalSource(f.prefs);
-    await localSource.setThemeMode(ThemeMode.dark);
-
-    // Verify stored preference key
-    expect(f.prefs.getInt('theme_mode'), ThemeMode.dark.index);
-
-    // Rehydrate
-    final reloadedSource = SettingsLocalSource(f.prefs);
-    expect(reloadedSource.getThemeMode(), ThemeMode.dark);
-  });
-
-  testWidgets('T05 & T06: Dynamic Color adoption and NoteHaven Pine Teal fallback', (tester) async {
-    // 1. Fallback when dynamic color is null
-    final fallbackTheme = AppTheme.light(colorScheme: null);
-    expect(fallbackTheme.colorScheme.primary, AppTheme.pineTealSeed, reason: 'Fallback uses Pine Teal seed');
-
-    // 2. Platform dynamic scheme supplied
-    final dynamicScheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFFD97706), // Amber dynamic seed
-      brightness: Brightness.light,
-    );
-    final dynamicTheme = AppTheme.light(colorScheme: dynamicScheme);
-    expect(dynamicTheme.colorScheme.primary, dynamicScheme.primary, reason: 'Dynamic palette is adopted when supplied');
-  });
-
-  testWidgets('T07: Precedence contract: User custom accent > Platform dynamic > Brand fallback', (tester) async {
-    const customAccent = Color(0xFF8B5CF6); // Purple custom accent
-    final dynamicScheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFFD97706),
-      brightness: Brightness.light,
-    );
-
-    // User accent supplied alongside platform dynamic scheme -> user accent takes precedence
-    final theme = AppTheme.light(
-      highlightColor: customAccent,
-      colorScheme: dynamicScheme,
-    );
-    final expectedUserScheme = ColorScheme.fromSeed(
-      seedColor: customAccent,
-      brightness: Brightness.light,
-    );
-    expect(theme.colorScheme.primary, expectedUserScheme.primary, reason: 'User accent has highest precedence');
-  });
-
-  testWidgets('T07a: Roboto font selection and saved scale reach rendered Quill text', (tester) async {
-    await f.prefs.setString('font_family', 'Roboto');
-    await f.prefs.setDouble('font_size_scale', 1.25);
-    await openApp(
-      tester,
-      home: const NoteEditorScreen(noteId: 1),
-      textScale: 1.5,
-    );
-
-    final editor = find.byType(quill.QuillEditor);
-    expect(editor, findsOneWidget);
     expect(
-      Theme.of(tester.element(editor)).textTheme.bodyMedium?.fontFamily,
-      'Roboto',
+      Theme.of(context).brightness,
+      Brightness.light,
+      reason: 'System mode adopts light when platform is light',
     );
-    expect(
-      DefaultTextStyle.of(tester.element(editor)).style.fontFamily,
-      'Roboto',
-    );
-    final paragraphs = find.descendant(
-      of: editor,
-      matching: find.byType(RichText),
-    );
-    expect(paragraphs, findsWidgets);
-    final renderedText = tester.widget<RichText>(paragraphs.first);
-    expect(renderedText.textScaler.scale(16), closeTo(30, 0.01));
-    expect(tester.takeException(), isNull);
     await cleanUp(tester);
   });
 
-  testWidgets('T08: Settings screen appearance UI and live theme switching', (tester) async {
-    await openApp(tester, home: const SettingsScreen(), themeMode: ThemeMode.system);
+  testWidgets(
+    'T02: Explicit Light mode remains light even under dark platform brightness',
+    (tester) async {
+      await openApp(
+        tester,
+        themeMode: ThemeMode.light,
+        platformBrightness: Brightness.dark,
+      );
+      final context = tester.element(find.byType(HomeScreen));
+      expect(
+        Theme.of(context).brightness,
+        Brightness.light,
+        reason: 'Light mode overrides dark platform brightness',
+      );
+      await cleanUp(tester);
+    },
+  );
+
+  testWidgets(
+    'T03: Explicit Dark mode remains dark even under light platform brightness',
+    (tester) async {
+      await openApp(
+        tester,
+        themeMode: ThemeMode.dark,
+        platformBrightness: Brightness.light,
+      );
+      final context = tester.element(find.byType(HomeScreen));
+      expect(
+        Theme.of(context).brightness,
+        Brightness.dark,
+        reason: 'Dark mode overrides light platform brightness',
+      );
+      await cleanUp(tester);
+    },
+  );
+
+  testWidgets(
+    'T04: Preference persistence across restart and local source hydration',
+    (tester) async {
+      final localSource = SettingsLocalSource(f.prefs);
+      await localSource.setThemeMode(ThemeMode.dark);
+
+      // Verify stored preference key
+      expect(f.prefs.getInt('theme_mode'), ThemeMode.dark.index);
+
+      // Rehydrate
+      final reloadedSource = SettingsLocalSource(f.prefs);
+      expect(reloadedSource.getThemeMode(), ThemeMode.dark);
+    },
+  );
+
+  testWidgets(
+    'T05 & T06: Dynamic Color adoption and NoteHaven Pine Teal fallback',
+    (tester) async {
+      // 1. Fallback when dynamic color is null
+      final fallbackTheme = AppTheme.light(colorScheme: null);
+      expect(
+        fallbackTheme.colorScheme.primary,
+        AppTheme.pineTealSeed,
+        reason: 'Fallback uses Pine Teal seed',
+      );
+
+      // 2. Platform dynamic scheme supplied
+      final dynamicScheme = ColorScheme.fromSeed(
+        seedColor: const Color(0xFFD97706), // Amber dynamic seed
+        brightness: Brightness.light,
+      );
+      final dynamicTheme = AppTheme.light(colorScheme: dynamicScheme);
+      expect(
+        dynamicTheme.colorScheme.primary,
+        dynamicScheme.primary,
+        reason: 'Dynamic palette is adopted when supplied',
+      );
+    },
+  );
+
+  testWidgets(
+    'T07: Precedence contract: User custom accent > Platform dynamic > Brand fallback',
+    (tester) async {
+      const customAccent = Color(0xFF8B5CF6); // Purple custom accent
+      final dynamicScheme = ColorScheme.fromSeed(
+        seedColor: const Color(0xFFD97706),
+        brightness: Brightness.light,
+      );
+
+      // User accent supplied alongside platform dynamic scheme -> user accent takes precedence
+      final theme = AppTheme.light(
+        highlightColor: customAccent,
+        colorScheme: dynamicScheme,
+      );
+      final expectedUserScheme = ColorScheme.fromSeed(
+        seedColor: customAccent,
+        brightness: Brightness.light,
+      );
+      expect(
+        theme.colorScheme.primary,
+        expectedUserScheme.primary,
+        reason: 'User accent has highest precedence',
+      );
+    },
+  );
+
+  testWidgets(
+    'T07a: Roboto font selection and saved scale reach rendered Quill text',
+    (tester) async {
+      await f.prefs.setString('font_family', 'Roboto');
+      await f.prefs.setDouble('font_size_scale', 1.25);
+      await openApp(
+        tester,
+        home: const NoteEditorScreen(noteId: 1),
+        textScale: 1.5,
+      );
+
+      final editor = find.byType(quill.QuillEditor);
+      expect(editor, findsOneWidget);
+      expect(
+        Theme.of(tester.element(editor)).textTheme.bodyMedium?.fontFamily,
+        'Roboto',
+      );
+      expect(
+        DefaultTextStyle.of(tester.element(editor)).style.fontFamily,
+        'Roboto',
+      );
+      final paragraphs = find.descendant(
+        of: editor,
+        matching: find.byType(RichText),
+      );
+      expect(paragraphs, findsWidgets);
+      final renderedText = tester.widget<RichText>(paragraphs.first);
+      expect(renderedText.textScaler.scale(16), closeTo(30, 0.01));
+      expect(tester.takeException(), isNull);
+      await cleanUp(tester);
+    },
+  );
+
+  testWidgets('T08: Settings screen appearance UI and live theme switching', (
+    tester,
+  ) async {
+    await openApp(
+      tester,
+      home: const SettingsScreen(),
+      themeMode: ThemeMode.system,
+    );
 
     // Verify Theme tile
     expect(find.text('Theme'), findsOneWidget);
@@ -300,7 +362,7 @@ void main() {
     expect(find.text('Light'), findsOneWidget);
     expect(find.text('Dark'), findsOneWidget);
     expect(
-      find.textContaining('Match Android wallpaper colors when available'),
+      find.textContaining('Use your saved accent or NoteHaven Obsidian Mint'),
       findsOneWidget,
     );
 
@@ -316,120 +378,171 @@ void main() {
     await cleanUp(tester);
   });
 
-  testWidgets('T09: Compact screen (320dp / 2x text) renders appearance controls cleanly', (tester) async {
-    await openApp(
-      tester,
-      home: const SettingsScreen(),
-      size: const Size(320, 568),
-      textScale: 2.0,
-      themeMode: ThemeMode.dark,
-    );
+  testWidgets(
+    'T09: Compact screen (320dp / 2x text) renders appearance controls cleanly',
+    (tester) async {
+      await openApp(
+        tester,
+        home: const SettingsScreen(),
+        size: const Size(320, 568),
+        textScale: 2.0,
+        themeMode: ThemeMode.dark,
+      );
 
-    await tester.ensureVisible(find.text('Theme'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Theme'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+      await tester.ensureVisible(find.text('Theme'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Theme'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Appearance'), findsOneWidget);
-    expect(find.text('Dark'), findsWidgets);
-    expect(tester.takeException(), isNull);
-    await cleanUp(tester);
-  });
+      expect(find.text('Appearance'), findsOneWidget);
+      expect(find.text('Dark'), findsWidgets);
+      expect(tester.takeException(), isNull);
+      await cleanUp(tester);
+    },
+  );
 
-  testWidgets('T10: Wide responsive layout (1280dp) maintains no rail and no split pane (UX-04A-R invariant)', (tester) async {
+  testWidgets('T10: Wide layout (1280dp) keeps bottom navigation and drawer', (
+    tester,
+  ) async {
     await openApp(
       tester,
       size: const Size(1280, 800),
       themeMode: ThemeMode.dark,
     );
 
-    expect(find.byType(NavigationRail), findsNothing, reason: 'No NavigationRail in dark wide window');
-    expect(find.byTooltip('Open navigation menu'), findsOneWidget, reason: 'Drawer hamburger remains available');
-    expect(find.byType(TabBar), findsOneWidget, reason: 'Workspace tabs present across full width');
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(NoteHavenBottomNavigation), findsOneWidget);
+    expect(find.byType(TabBar), findsNothing);
+    expect(find.byTooltip('Open navigation menu'), findsOneWidget);
+    expect(find.byTooltip('Search notes, tasks and schedule'), findsOneWidget);
+    expect(find.byTooltip('More options'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await cleanUp(tester);
   });
 
-  testWidgets('T11: Live window resize (390 -> 800 -> 1280 -> 390dp) maintains dark theme and active tab', (tester) async {
-    await openApp(tester, themeMode: ThemeMode.dark);
+  testWidgets(
+    'T11: Live window resize (390 -> 800 -> 1280 -> 390dp) maintains dark theme and active tab',
+    (tester) async {
+      await openApp(tester, themeMode: ThemeMode.dark);
 
-    // Switch to Tasks tab
-    await tester.tap(find.widgetWithText(Tab, 'Tasks'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(const ValueKey('shell-nav-2')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        tester
+            .widget<Semantics>(find.byKey(const ValueKey('shell-nav-2')))
+            .properties
+            .selected,
+        isTrue,
+      );
 
-    var tabController = tester.widget<TabBar>(find.byType(TabBar)).controller!;
-    expect(tabController.index, 2);
+      tester.view.physicalSize = const Size(800, 1000);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(NoteHavenBottomNavigation), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
+      expect(
+        tester
+            .widget<Semantics>(find.byKey(const ValueKey('shell-nav-2')))
+            .properties
+            .selected,
+        isTrue,
+      );
+      expect(
+        Theme.of(tester.element(find.byType(HomeScreen))).brightness,
+        Brightness.dark,
+      );
 
-    // Resize to 800dp
-    tester.view.physicalSize = const Size(800, 1000);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    tabController = tester.widget<TabBar>(find.byType(TabBar)).controller!;
-    expect(tabController.index, 2);
-    expect(Theme.of(tester.element(find.byType(HomeScreen))).brightness, Brightness.dark);
+      tester.view.physicalSize = const Size(1280, 800);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(NoteHavenBottomNavigation), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
+      expect(
+        tester
+            .widget<Semantics>(find.byKey(const ValueKey('shell-nav-2')))
+            .properties
+            .selected,
+        isTrue,
+      );
 
-    // Resize to 1280dp
-    tester.view.physicalSize = const Size(1280, 800);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    tabController = tester.widget<TabBar>(find.byType(TabBar)).controller!;
-    expect(tabController.index, 2);
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        tester
+            .widget<Semantics>(find.byKey(const ValueKey('shell-nav-2')))
+            .properties
+            .selected,
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+      await cleanUp(tester);
+    },
+  );
 
-    // Resize back to 390dp
-    tester.view.physicalSize = const Size(390, 844);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    tabController = tester.widget<TabBar>(find.byType(TabBar)).controller!;
-    expect(tabController.index, 2);
-    expect(tester.takeException(), isNull);
-    await cleanUp(tester);
-  });
+  testWidgets(
+    'T12: Unsaved note editor edits preserved across live theme switch',
+    (tester) async {
+      await openApp(
+        tester,
+        home: const NoteEditorScreen(),
+        themeMode: ThemeMode.light,
+      );
 
-  testWidgets('T12: Unsaved note editor edits preserved across live theme switch', (tester) async {
-    await openApp(
-      tester,
-      home: const NoteEditorScreen(),
-      themeMode: ThemeMode.light,
-    );
+      // Verify initial note loaded
+      expect(find.byType(NoteEditorScreen), findsOneWidget);
+      await tester.enterText(
+        find.byType(TextField).first,
+        'Edited Theme Title',
+      );
+      await tester.pump();
 
-    // Verify initial note loaded
-    expect(find.byType(NoteEditorScreen), findsOneWidget);
-    await tester.enterText(find.byType(TextField).first, 'Edited Theme Title');
-    await tester.pump();
+      // Verify dirty save status
+      expect(find.text('Unsaved'), findsOneWidget);
 
-    // Verify dirty save status
-    expect(find.text('Unsaved'), findsOneWidget);
+      // Switch theme live to Dark
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(NoteEditorScreen)),
+      );
+      await container
+          .read(appSettingsProvider.notifier)
+          .setThemeMode(ThemeMode.dark);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
-    // Switch theme live to Dark
-    final container = ProviderScope.containerOf(tester.element(find.byType(NoteEditorScreen)));
-    await container.read(appSettingsProvider.notifier).setThemeMode(ThemeMode.dark);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+      // Verify note title and dirty status are intact
+      expect(find.text('Edited Theme Title'), findsOneWidget);
+      expect(find.text('Unsaved'), findsOneWidget);
+      expect(
+        Theme.of(tester.element(find.byType(NoteEditorScreen))).brightness,
+        Brightness.dark,
+      );
+      expect(tester.takeException(), isNull);
+      await cleanUp(tester);
+    },
+  );
 
-    // Verify note title and dirty status are intact
-    expect(find.text('Edited Theme Title'), findsOneWidget);
-    expect(find.text('Unsaved'), findsOneWidget);
-    expect(Theme.of(tester.element(find.byType(NoteEditorScreen))).brightness, Brightness.dark);
-    expect(tester.takeException(), isNull);
-    await cleanUp(tester);
-  });
+  testWidgets(
+    'T13: Dark contrast on skeleton bars, empty states, and drag handles',
+    (tester) async {
+      await openApp(tester, themeMode: ThemeMode.dark);
 
-  testWidgets('T13: Dark contrast on skeleton bars, empty states, and drag handles', (tester) async {
-    await openApp(tester, themeMode: ThemeMode.dark);
+      // Verify dark colors applied
+      final context = tester.element(find.byType(HomeScreen));
+      final colors = Theme.of(context).colorScheme;
+      expect(colors.brightness, Brightness.dark);
+      expect(colors.surfaceContainerHighest, isNotNull);
+      expect(colors.outlineVariant, isNotNull);
+      expect(tester.takeException(), isNull);
+      await cleanUp(tester);
+    },
+  );
 
-    // Verify dark colors applied
-    final context = tester.element(find.byType(HomeScreen));
-    final colors = Theme.of(context).colorScheme;
-    expect(colors.brightness, Brightness.dark);
-    expect(colors.surfaceContainerHighest, isNotNull);
-    expect(colors.outlineVariant, isNotNull);
-    expect(tester.takeException(), isNull);
-    await cleanUp(tester);
-  });
-
-  testWidgets('T14: Reduced motion collapses animation duration to zero', (tester) async {
+  testWidgets('T14: Reduced motion collapses animation duration to zero', (
+    tester,
+  ) async {
     await openApp(
       tester,
       home: const SettingsScreen(),
@@ -437,99 +550,134 @@ void main() {
       themeMode: ThemeMode.light,
     );
 
-    final container = ProviderScope.containerOf(tester.element(find.byType(SettingsScreen)));
-    await container.read(appSettingsProvider.notifier).setThemeMode(ThemeMode.dark);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SettingsScreen)),
+    );
+    await container
+        .read(appSettingsProvider.notifier)
+        .setThemeMode(ThemeMode.dark);
     await tester.pump();
 
     // Instant switch
-    expect(Theme.of(tester.element(find.byType(SettingsScreen))).brightness, Brightness.dark);
+    expect(
+      Theme.of(tester.element(find.byType(SettingsScreen))).brightness,
+      Brightness.dark,
+    );
     expect(tester.takeException(), isNull);
     await cleanUp(tester);
   });
 
-  testWidgets('Visual evidence generation: 10 synthetic host captures for UX-04B', (tester) async {
-    final key = GlobalKey();
+  testWidgets(
+    'Visual evidence generation: 10 synthetic host captures for UX-04B',
+    (tester) async {
+      final key = GlobalKey();
 
-    // 1. Notes Landing — Light (390x844)
-    await openApp(tester, themeMode: ThemeMode.light, boundaryKey: key);
-    await capture(tester, key, '01-notes-landing-light.png');
-    await cleanUp(tester);
+      // 1. Notes Landing — Light (390x844)
+      await openApp(tester, themeMode: ThemeMode.light, boundaryKey: key);
+      await capture(tester, key, '01-notes-landing-light.png');
+      await cleanUp(tester);
 
-    // 2. Notes Landing — Dark (390x844)
-    await openApp(tester, themeMode: ThemeMode.dark, boundaryKey: key);
-    await capture(tester, key, '02-notes-landing-dark.png');
-    await cleanUp(tester);
+      // 2. Notes Landing — Dark (390x844)
+      await openApp(tester, themeMode: ThemeMode.dark, boundaryKey: key);
+      await capture(tester, key, '02-notes-landing-dark.png');
+      await cleanUp(tester);
 
-    // 3. Note Editor — Light (390x844)
-    await openApp(tester, home: const NoteEditorScreen(), themeMode: ThemeMode.light, boundaryKey: key);
-    await capture(tester, key, '03-note-editor-light.png');
-    await cleanUp(tester);
+      // 3. Note Editor — Light (390x844)
+      await openApp(
+        tester,
+        home: const NoteEditorScreen(),
+        themeMode: ThemeMode.light,
+        boundaryKey: key,
+      );
+      await capture(tester, key, '03-note-editor-light.png');
+      await cleanUp(tester);
 
-    // 4. Note Editor — Dark (390x844)
-    await openApp(tester, home: const NoteEditorScreen(), themeMode: ThemeMode.dark, boundaryKey: key);
-    await capture(tester, key, '04-note-editor-dark.png');
-    await cleanUp(tester);
+      // 4. Note Editor — Dark (390x844)
+      await openApp(
+        tester,
+        home: const NoteEditorScreen(),
+        themeMode: ThemeMode.dark,
+        boundaryKey: key,
+      );
+      await capture(tester, key, '04-note-editor-dark.png');
+      await cleanUp(tester);
 
-    // 5. Settings appearance selection sheet (390x844)
-    await openApp(tester, home: const SettingsScreen(), themeMode: ThemeMode.dark, boundaryKey: key);
-    await tester.ensureVisible(find.text('Theme'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Theme'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await capture(tester, key, '05-settings-appearance-selection.png');
-    await cleanUp(tester);
+      // 5. Settings appearance selection sheet (390x844)
+      await openApp(
+        tester,
+        home: const SettingsScreen(),
+        themeMode: ThemeMode.dark,
+        boundaryKey: key,
+      );
+      await tester.ensureVisible(find.text('Theme'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Theme'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await capture(tester, key, '05-settings-appearance-selection.png');
+      await cleanUp(tester);
 
-    // 6. Insert sheet — Dark (390x844)
-    await openApp(tester, home: const NoteEditorScreen(), themeMode: ThemeMode.dark, boundaryKey: key);
-    await tester.tap(find.byTooltip('Insert'));
-    await pumpUntil(tester, () => find.text('Files').evaluate().isNotEmpty);
-    await capture(tester, key, '06-insert-sheet-dark.png');
-    await cleanUp(tester);
+      // 6. Insert sheet — Dark (390x844)
+      await openApp(
+        tester,
+        home: const NoteEditorScreen(),
+        themeMode: ThemeMode.dark,
+        boundaryKey: key,
+      );
+      await tester.tap(find.byTooltip('Insert'));
+      await pumpUntil(tester, () => find.text('Files').evaluate().isNotEmpty);
+      await capture(tester, key, '06-insert-sheet-dark.png');
+      await cleanUp(tester);
 
-    // 7. Drawer — Dynamic Color example (390x844)
-    final dynamicScheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF2D6A6A),
-      brightness: Brightness.dark,
-    );
-    await openApp(tester, themeMode: ThemeMode.dark, dynamicDark: dynamicScheme, boundaryKey: key);
-    await tester.tap(find.byTooltip('Open navigation menu'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await capture(tester, key, '07-drawer-dynamic-color.png');
-    await cleanUp(tester);
+      // 7. Drawer — Dynamic Color example (390x844)
+      final dynamicScheme = ColorScheme.fromSeed(
+        seedColor: const Color(0xFF2D6A6A),
+        brightness: Brightness.dark,
+      );
+      await openApp(
+        tester,
+        themeMode: ThemeMode.dark,
+        dynamicDark: dynamicScheme,
+        boundaryKey: key,
+      );
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await capture(tester, key, '07-drawer-dynamic-color.png');
+      await cleanUp(tester);
 
-    // 8. 320dp / 2x text — Dark
-    await openApp(
-      tester,
-      size: const Size(320, 568),
-      textScale: 2.0,
-      themeMode: ThemeMode.dark,
-      boundaryKey: key,
-    );
-    await capture(tester, key, '08-compact-dark-320dp-2x.png');
-    await cleanUp(tester);
+      // 8. 320dp / 2x text — Dark
+      await openApp(
+        tester,
+        size: const Size(320, 568),
+        textScale: 2.0,
+        themeMode: ThemeMode.dark,
+        boundaryKey: key,
+      );
+      await capture(tester, key, '08-compact-dark-320dp-2x.png');
+      await cleanUp(tester);
 
-    // 9. Wide responsive layout (1280x800) — Light
-    await openApp(
-      tester,
-      size: const Size(1280, 800),
-      themeMode: ThemeMode.light,
-      boundaryKey: key,
-    );
-    await capture(tester, key, '09-wide-responsive-light.png');
-    await cleanUp(tester);
+      // 9. Wide responsive layout (1280x800) — Light
+      await openApp(
+        tester,
+        size: const Size(1280, 800),
+        themeMode: ThemeMode.light,
+        boundaryKey: key,
+      );
+      await capture(tester, key, '09-wide-responsive-light.png');
+      await cleanUp(tester);
 
-    // 10. Wide responsive layout (1280x800) — Dark
-    await openApp(
-      tester,
-      size: const Size(1280, 800),
-      themeMode: ThemeMode.dark,
-      boundaryKey: key,
-    );
-    await capture(tester, key, '10-wide-responsive-dark.png');
-    await cleanUp(tester);
+      // 10. Wide responsive layout (1280x800) — Dark
+      await openApp(
+        tester,
+        size: const Size(1280, 800),
+        themeMode: ThemeMode.dark,
+        boundaryKey: key,
+      );
+      await capture(tester, key, '10-wide-responsive-dark.png');
+      await cleanUp(tester);
 
-    expect(tester.takeException(), isNull);
-  });
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

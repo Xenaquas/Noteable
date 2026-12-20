@@ -55,6 +55,9 @@ desktop.ini
 *.db-journal
 *.sqlite
 *.sqlite3
+*.nblbackup
+*.apk
+*.aab
 *.jks
 *.keystore
 *.p12
@@ -64,6 +67,12 @@ desktop.ini
 key.properties
 signing.properties
 local.properties
+
+# Local QA archives, device snapshots and raw test artifacts
+/docs/qa/
+/docs/rebrand/antigravity/**/archive/
+/docs/rebrand/antigravity/**/snapshot/
+/docs/rebrand/antigravity/**/evidence/
 
 # Private evidence and iterative audit archives
 /docs/evidence/

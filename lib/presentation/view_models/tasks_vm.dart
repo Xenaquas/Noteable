@@ -31,6 +31,9 @@ class TasksViewModel extends ChangeNotifier {
   bool _loading = false;
   bool get isLoading => _loading;
 
+  Object? _error;
+  Object? get error => _error;
+
   List<Task> _tasks = [];
   List<Task> get allTasks => _tasks;
   List<Task> get tasks => _applyFilter(_tasks);
@@ -48,27 +51,41 @@ class TasksViewModel extends ChangeNotifier {
 
   final Set<int> _toggling = {};
 
-  Future<void> load() async {
+  Future<void> load() => _load(throwOnError: true);
+
+  /// Loads without throwing so surfaces such as the Home dashboard can render
+  /// an explicit error state instead of an unhandled provider error.
+  Future<void> loadSafely() => _load(throwOnError: false);
+
+  Future<void> _load({required bool throwOnError}) async {
     _loading = true;
+    _error = null;
     notifyListeners();
-    _prefs ??= await SharedPreferences.getInstance();
-    final savedSort = _prefs!.getString(_focusSortKey);
-    if (savedSort != null) {
-      _focusSort = FocusSort.values.firstWhere(
-        (v) => v.name == savedSort,
-        orElse: () => FocusSort.priority,
-      );
-    } else {
-      _focusSort = FocusSort.priority;
+    try {
+      _prefs ??= await SharedPreferences.getInstance();
+      final savedSort = _prefs!.getString(_focusSortKey);
+      if (savedSort != null) {
+        _focusSort = FocusSort.values.firstWhere(
+          (v) => v.name == savedSort,
+          orElse: () => FocusSort.priority,
+        );
+      } else {
+        _focusSort = FocusSort.priority;
+      }
+      final list = await _repo.allTasks();
+      _tasks = list;
+      _subtasks.clear();
+      for (final t in list) {
+        _subtasks[t.id] = await _repo.subtasksFor(t.id);
+      }
+    } catch (error, stack) {
+      _error = error;
+      debugPrint('Error loading tasks: $error\n$stack');
+      if (throwOnError) rethrow;
+    } finally {
+      _loading = false;
+      notifyListeners();
     }
-    final list = await _repo.allTasks();
-    _tasks = list;
-    _subtasks.clear();
-    for (final t in list) {
-      _subtasks[t.id] = await _repo.subtasksFor(t.id);
-    }
-    _loading = false;
-    notifyListeners();
   }
 
   void setFilter(TaskFilter filter) {
@@ -163,7 +180,13 @@ class TasksViewModel extends ChangeNotifier {
   }
 
   Future<void> toggleComplete(Task task) async {
-    await _repo.toggleComplete(task.id, !task.isCompleted);
+    await setComplete(task.id, !task.isCompleted);
+  }
+
+  /// Writes the requested completion state, allowing Undo to restore a
+  /// captured pre-toggle state without relying on a stale [Task] snapshot.
+  Future<void> setComplete(int taskId, bool isCompleted) async {
+    await _repo.toggleComplete(taskId, isCompleted);
     await _synchronize();
     await load();
   }
@@ -303,5 +326,5 @@ final tasksVmProvider = ChangeNotifierProvider<TasksViewModel>((ref) {
     ref.read(taskRepoProvider),
     ref.read(reminderRepoProvider),
     ref.read(notificationSyncServiceProvider),
-  )..load();
+  )..loadSafely();
 });

@@ -210,28 +210,13 @@ void main() {
             for (final mode in ViewMode.values) {
               await tester.runAsync(() => vm.setViewMode(mode));
               await tester.pumpAndSettle();
-              expect(find.text('Search notes'), findsOneWidget);
-              final search = find.text('Search notes');
-              await tester.ensureVisible(search);
-              final rect = tester.getRect(
-                find.ancestor(of: search, matching: find.byType(InkWell)).first,
-              );
-              expect(rect.height, greaterThanOrEqualTo(48));
-              expect(rect.width, greaterThanOrEqualTo(48));
               expect(
-                tester.getSemantics(
-                  find.widgetWithText(TextButton, 'Search notes'),
-                ),
-                matchesSemantics(
-                  label: 'Search notes',
-                  isButton: true,
-                  hasEnabledState: true,
-                  isEnabled: true,
-                  isFocusable: true,
-                  hasTapAction: true,
-                  hasFocusAction: true,
-                ),
+                find.text('Your notes, captured and organized.'),
+                findsOneWidget,
               );
+              final toggle = find.byKey(ValueKey('notes-view-${mode.name}'));
+              expect(toggle, findsOneWidget);
+              expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
               redacted(tester);
               // Visit the rest of the one feed, including lazy grid metadata.
               final scroll = tester
@@ -267,9 +252,15 @@ void main() {
     tester,
   ) async {
     final vm = await open(tester);
-    expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 1);
+    expect(
+      tester
+          .widget<Semantics>(find.byKey(const ValueKey('shell-nav-1')))
+          .properties
+          .selected,
+      isTrue,
+    );
     expect(find.text('Pinned'), findsOneWidget);
-    expect(find.text('Recent notes'), findsOneWidget);
+    expect(find.text('Recent'), findsOneWidget);
     for (final sort in SortOption.values) {
       await tester.runAsync(() => vm.setSort(sort));
       await tester.pumpAndSettle();
@@ -291,7 +282,7 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('Pinned'), findsNothing);
-    expect(find.text('Recent notes'), findsOneWidget);
+    expect(find.text('Recent'), findsOneWidget);
     await tester.longPress(find.text('PUBLIC TITLE'));
     await tester.pumpAndSettle();
     expect(find.text('Pin'), findsOneWidget);
@@ -317,9 +308,9 @@ void main() {
           await tester.runAsync(vm.toggleViewMode);
           await tester.pump();
           await tester.tap(
-            find
-                .text(destination == 'search' ? 'Search notes' : 'PUBLIC TITLE')
-                .last,
+            destination == 'search'
+                ? find.byTooltip('Search notes, tasks and schedule')
+                : find.text('PUBLIC TITLE').last,
           );
           await pumpUntil(
             tester,
@@ -344,15 +335,21 @@ void main() {
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
           expect(
-            tester.widget<TabBar>(find.byType(TabBar)).controller!.index,
-            1,
+            tester
+                .widget<Semantics>(find.byKey(const ValueKey('shell-nav-1')))
+                .properties
+                .selected,
+            isTrue,
           );
           expect(find.byType(EditableText), findsNothing);
           expect(vm.viewMode, mode);
           expect(tester.testTextInput.isVisible, isFalse);
         }
       }
-      await tester.tap(find.text('New note'));
+      await tester.tap(find.byTooltip('Quick create'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+      await tester.tap(find.byTooltip('Create note'));
       await pumpUntil(
         tester,
         () =>

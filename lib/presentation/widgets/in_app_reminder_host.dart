@@ -154,10 +154,12 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     await ref.read(tasksVmProvider).toggleComplete(task);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Task marked done.'),
+        SnackBar(
+          content: const Text('Task marked done.'),
           behavior: SnackBarBehavior.floating,
+          margin: AppShellInsets.floatingActionSnackBarMargin(context),
         ),
+        snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
       );
     }
     _dismissBanner();
@@ -221,10 +223,12 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     }
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Snoozed for 10 minutes.'),
+        SnackBar(
+          content: const Text('Snoozed for 10 minutes.'),
           behavior: SnackBarBehavior.floating,
+          margin: AppShellInsets.floatingActionSnackBarMargin(context),
         ),
+        snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
       );
     }
     _dismissBanner();

@@ -65,6 +65,25 @@ void main() {
       isTrue,
     );
   });
+  test('completion undo restores the captured pre-toggle state', () async {
+    final id = await f.addTask(title: 'undo target');
+    final viewModel = TasksViewModel(
+      f.tasks,
+      f.reminders,
+      _QuietSync(f.reminders, f.tasks),
+    );
+    addTearDown(viewModel.dispose);
+
+    await viewModel.load();
+    final task = viewModel.allTasks.single;
+    final wasCompleted = task.isCompleted;
+
+    await viewModel.toggleComplete(task);
+    expect((await f.tasks.getTask(id))!.isCompleted, isTrue);
+
+    await viewModel.setComplete(task.id, wasCompleted);
+    expect((await f.tasks.getTask(id))!.isCompleted, isFalse);
+  });
   test(
     'rename reorder add and explicit empty preserve persisted fields',
     () async {
@@ -263,18 +282,27 @@ void main() {
     },
   );
 
-  test('inexact alarm limitation remains available to the reminder workflow', () async {
-    final sync = _InexactAlarmSync(f.reminders, f.tasks);
-    final vm = TasksViewModel(f.tasks, f.reminders, sync);
-    await vm.saveTask(
-      title: 'Reminder follow-up',
-      reminderAt: DateTime.now().add(const Duration(days: 1)),
-    );
+  test(
+    'inexact alarm limitation remains available to the reminder workflow',
+    () async {
+      final sync = _InexactAlarmSync(f.reminders, f.tasks);
+      final vm = TasksViewModel(f.tasks, f.reminders, sync);
+      await vm.saveTask(
+        title: 'Reminder follow-up',
+        reminderAt: DateTime.now().add(const Duration(days: 1)),
+      );
 
-    expect(vm.synchronizationWarning, contains('Exact alarms are unavailable'));
-    expect(vm.synchronizationWarning, contains('Android may delay reminders'));
+      expect(
+        vm.synchronizationWarning,
+        contains('Exact alarms are unavailable'),
+      );
+      expect(
+        vm.synchronizationWarning,
+        contains('Android may delay reminders'),
+      );
 
-    vm.dispose();
-    sync.dispose();
-  });
+      vm.dispose();
+      sync.dispose();
+    },
+  );
 }

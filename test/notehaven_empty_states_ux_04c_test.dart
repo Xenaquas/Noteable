@@ -114,8 +114,9 @@ void main() {
           title: AppConstants.appName,
           debugShowCheckedModeBanner: false,
           themeMode: settings.themeMode,
-          themeAnimationDuration:
-              disableAnimations ? Duration.zero : kThemeAnimationDuration,
+          themeAnimationDuration: disableAnimations
+              ? Duration.zero
+              : kThemeAnimationDuration,
           theme: AppTheme.light(
             colorScheme: dynamicLight,
             highlightColor: settings.highlightColor,
@@ -163,7 +164,10 @@ void main() {
       if (waitForEmpty) {
         await pumpUntil(
           tester,
-          () => find.text('Every thought starts somewhere.').evaluate().isNotEmpty,
+          () => find
+              .text('Every thought starts somewhere.')
+              .evaluate()
+              .isNotEmpty,
         );
       } else {
         await pumpUntil(
@@ -172,7 +176,10 @@ void main() {
         );
       }
     } else if (home is NoteEditorScreen) {
-      await pumpUntil(tester, () => find.byType(TextField).evaluate().isNotEmpty);
+      await pumpUntil(
+        tester,
+        () => find.byType(TextField).evaluate().isNotEmpty,
+      );
     } else if (home is SettingsScreen) {
       await pumpUntil(tester, () => find.text('Theme').evaluate().isNotEmpty);
     } else {
@@ -184,205 +191,262 @@ void main() {
   }
 
   group('NOTEHAVEN V1 — UX-04C Acceptance Suite', () {
-    testWidgets('E01: No notes -> calm empty state and one shell creation action', (tester) async {
+    testWidgets(
+      'E01: No notes -> calm empty state and one shell creation action',
+      (tester) async {
+        final boundaryKey = GlobalKey();
+        await openApp(
+          tester,
+          themeMode: ThemeMode.light,
+          boundaryKey: boundaryKey,
+        );
+
+        // Verify the empty state header and subtitle
+        expect(find.text('Every thought starts somewhere.'), findsOneWidget);
+        expect(
+          find.text(
+            'Capture an idea, write a thought, or save something worth remembering.',
+          ),
+          findsOneWidget,
+        );
+
+        expect(find.text('Create your first note'), findsNothing);
+        expect(find.byTooltip('Quick create'), findsOneWidget);
+        expect(find.byTooltip('More creation options'), findsNothing);
+
+        // Capture Evidence 01
+        await capture(tester, boundaryKey, '01-empty-notes-light.png');
+        await cleanUp(tester);
+      },
+    );
+
+    testWidgets(
+      'E02: Tapping the shell New note action opens one NoteEditorScreen',
+      (tester) async {
+        await openApp(tester, themeMode: ThemeMode.light);
+
+        final ctaFinder = find.byTooltip('Quick create');
+        expect(ctaFinder, findsOneWidget);
+
+        await tester.tap(ctaFinder);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 260));
+        await tester.tap(find.byTooltip('Create note'));
+        await pumpUntil(
+          tester,
+          () => find.byType(NoteEditorScreen).evaluate().isNotEmpty,
+        );
+
+        // NoteEditorScreen should be open
+        expect(find.byType(NoteEditorScreen), findsOneWidget);
+        await cleanUp(tester);
+      },
+    );
+
+    testWidgets(
+      'E03: Existing notes without pinned items -> ordinary feed remains visible; empty pinned section omitted',
+      (tester) async {
+        await tester.runAsync(() async {
+          final sqlite = await AppDatabase.instance.db;
+          await sqlite.insert('notes', {
+            'id': 1,
+            'title': 'PUBLIC TITLE',
+            'content_json': '[{"insert":"PUBLIC BODY\\n"}]',
+            'content_plain': 'PUBLIC BODY',
+            'created_at': DateTime.now().millisecondsSinceEpoch,
+            'updated_at': DateTime.now().millisecondsSinceEpoch,
+          });
+        });
+
+        await openApp(tester, themeMode: ThemeMode.light, waitForEmpty: false);
+
+        // Regular note is present
+        expect(find.text('PUBLIC TITLE'), findsOneWidget);
+
+        // "Pinned" section header must NOT be visible because no note is pinned
+        expect(find.text('Pinned'), findsNothing);
+
+        await cleanUp(tester);
+      },
+    );
+
+    testWidgets(
+      'E04: Search with no results -> "No matching notes found" and "Clear search" CTA; distinct from workspace empty',
+      (tester) async {
+        final boundaryKey = GlobalKey();
+        await openApp(tester, boundaryKey: boundaryKey);
+
+        // Open Search from action bar
+        final searchIcon = find.byTooltip('Search notes, tasks and schedule');
+        expect(searchIcon, findsOneWidget);
+        await tester.tap(searchIcon);
+        await pumpUntil(
+          tester,
+          () => find.byType(SearchScreen).evaluate().isNotEmpty,
+        );
+
+        // Enter query with zero matches
+        await tester.enterText(
+          find.byType(TextField),
+          'xyz_nonexistent_query_123',
+        );
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 400)),
+        );
+        await pumpUntil(
+          tester,
+          () => find.textContaining('No matches for').evaluate().isNotEmpty,
+        );
+
+        expect(find.textContaining('No matches for'), findsOneWidget);
+        expect(
+          find.widgetWithText(OutlinedButton, 'Clear search'),
+          findsOneWidget,
+        );
+
+        // Ensure distinct from workspace empty state
+        expect(
+          find.descendant(
+            of: find.byType(SearchScreen),
+            matching: find.text('Every thought starts somewhere.'),
+          ),
+          findsNothing,
+        );
+
+        // Capture Evidence 03
+        await capture(tester, boundaryKey, '03-search-no-matches.png');
+
+        // Tap "Clear search"
+        await pumpUntil(
+          tester,
+          () => find
+              .widgetWithText(OutlinedButton, 'Clear search')
+              .evaluate()
+              .isNotEmpty,
+        );
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Clear search'));
+        await pumpUntil(
+          tester,
+          () => find
+              .text('Search notes, tasks and schedule')
+              .evaluate()
+              .isNotEmpty,
+        );
+
+        // Query should be cleared
+        expect(find.textContaining('No matches for'), findsNothing);
+        expect(find.text('Search notes, tasks and schedule'), findsOneWidget);
+
+        await cleanUp(tester);
+      },
+    );
+
+    testWidgets(
+      'E05: Search entry state (empty query) -> displays search prompt, not misleading empty',
+      (tester) async {
+        await openApp(tester);
+
+        final searchIcon = find.byTooltip('Search notes, tasks and schedule');
+        await tester.tap(searchIcon);
+        await pumpUntil(
+          tester,
+          () => find.byType(SearchScreen).evaluate().isNotEmpty,
+        );
+
+        // Initial entry state with no search query
+        expect(find.text('Search notes, tasks and schedule'), findsOneWidget);
+        expect(
+          find.text('One search surface for everything you have captured.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('No matches for'), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(SearchScreen),
+            matching: find.text('Every thought starts somewhere.'),
+          ),
+          findsNothing,
+        );
+
+        await cleanUp(tester);
+      },
+    );
+
+    testWidgets('E06: Tasks empty state relies on the shared New task action', (
+      tester,
+    ) async {
       final boundaryKey = GlobalKey();
-      await openApp(
+      await openApp(tester, boundaryKey: boundaryKey);
+
+      // Switch to Tasks tab (index 2)
+      await tester.tap(find.byKey(const ValueKey('shell-nav-2')));
+      await pumpUntil(
         tester,
-        themeMode: ThemeMode.light,
-        boundaryKey: boundaryKey,
+        () => find.text('No tasks yet').evaluate().isNotEmpty,
       );
 
-      // Verify the empty state header and subtitle
-      expect(find.text('Every thought starts somewhere.'), findsOneWidget);
+      expect(find.text('No tasks yet'), findsOneWidget);
       expect(
-        find.text('Capture an idea, write a thought, or save something worth remembering.'),
+        find.text('Add a task to stay organized and keep track of your plans.'),
         findsOneWidget,
       );
 
-      expect(find.text('Create your first note'), findsNothing);
-      expect(find.widgetWithText(FloatingActionButton, 'New note'), findsOneWidget);
-      expect(find.byTooltip('More creation options'), findsOneWidget);
-
-      // Capture Evidence 01
-      await capture(tester, boundaryKey, '01-empty-notes-light.png');
-      await cleanUp(tester);
-    });
-
-    testWidgets('E02: Tapping the shell New note action opens one NoteEditorScreen', (tester) async {
-      await openApp(
-        tester,
-        themeMode: ThemeMode.light,
-      );
-
-      final ctaFinder = find.widgetWithText(FloatingActionButton, 'New note');
-      expect(ctaFinder, findsOneWidget);
-
-      // Tap the button
-      await tester.tap(ctaFinder);
-      await pumpUntil(tester, () => find.byType(NoteEditorScreen).evaluate().isNotEmpty);
-
-      // NoteEditorScreen should be open
-      expect(find.byType(NoteEditorScreen), findsOneWidget);
-      await cleanUp(tester);
-    });
-
-    testWidgets('E03: Existing notes without pinned items -> ordinary feed remains visible; empty pinned section omitted', (tester) async {
-      await tester.runAsync(() async {
-        final sqlite = await AppDatabase.instance.db;
-        await sqlite.insert('notes', {
-          'id': 1,
-          'title': 'PUBLIC TITLE',
-          'content_json': '[{"insert":"PUBLIC BODY\\n"}]',
-          'content_plain': 'PUBLIC BODY',
-          'created_at': DateTime.now().millisecondsSinceEpoch,
-          'updated_at': DateTime.now().millisecondsSinceEpoch,
-        });
-      });
-
-      await openApp(
-        tester,
-        themeMode: ThemeMode.light,
-        waitForEmpty: false,
-      );
-
-      // Regular note is present
-      expect(find.text('PUBLIC TITLE'), findsOneWidget);
-
-      // "Pinned" section header must NOT be visible because no note is pinned
-      expect(find.text('Pinned'), findsNothing);
-
-      await cleanUp(tester);
-    });
-
-    testWidgets('E04: Search with no results -> "No matching notes found" and "Clear search" CTA; distinct from workspace empty', (tester) async {
-      final boundaryKey = GlobalKey();
-      await openApp(
-        tester,
-        boundaryKey: boundaryKey,
-      );
-
-      // Open Search from action bar
-      final searchIcon = find.byIcon(Icons.search);
-      expect(searchIcon, findsOneWidget);
-      await tester.tap(searchIcon);
-      await pumpUntil(tester, () => find.byType(SearchScreen).evaluate().isNotEmpty);
-
-      // Enter query with zero matches
-      await tester.enterText(find.byType(TextField), 'xyz_nonexistent_query_123');
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
-      await pumpUntil(tester, () => find.text('No matching notes found').evaluate().isNotEmpty);
-
-      expect(find.text('No matching notes found'), findsOneWidget);
-      expect(find.widgetWithText(OutlinedButton, 'Clear search'), findsOneWidget);
-
-      // Ensure distinct from workspace empty state
-      expect(
-        find.descendant(
-          of: find.byType(SearchScreen),
-          matching: find.text('Every thought starts somewhere.'),
-        ),
-        findsNothing,
-      );
-
-      // Capture Evidence 03
-      await capture(tester, boundaryKey, '03-search-no-matches.png');
-
-      // Tap "Clear search"
-      await pumpUntil(tester, () => find.widgetWithText(OutlinedButton, 'Clear search').evaluate().isNotEmpty);
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Clear search'));
-      await pumpUntil(tester, () => find.text('Search across your notes and tasks').evaluate().isNotEmpty);
-
-      // Query should be cleared
-      expect(find.text('No matching notes found'), findsNothing);
-      expect(find.text('Search across your notes and tasks'), findsOneWidget);
-
-      await cleanUp(tester);
-    });
-
-    testWidgets('E05: Search entry state (empty query) -> displays search prompt, not misleading empty', (tester) async {
-      await openApp(
-        tester,
-      );
-
-      final searchIcon = find.byIcon(Icons.search);
-      await tester.tap(searchIcon);
-      await pumpUntil(tester, () => find.byType(SearchScreen).evaluate().isNotEmpty);
-
-      // Initial entry state with no search query
-      expect(find.text('Search across your notes and tasks'), findsOneWidget);
-      expect(find.text('Find thoughts, checklists, and dates quickly.'), findsOneWidget);
-      expect(find.text('No matching notes found'), findsNothing);
-      expect(
-        find.descendant(
-          of: find.byType(SearchScreen),
-          matching: find.text('Every thought starts somewhere.'),
-        ),
-        findsNothing,
-      );
-
-      await cleanUp(tester);
-    });
-
-    testWidgets('E06: Tasks empty state relies on the shared New task action', (tester) async {
-      final boundaryKey = GlobalKey();
-      await openApp(
-        tester,
-        boundaryKey: boundaryKey,
-      );
-
-      // Switch to Tasks tab (index 2)
-      await tester.tap(find.text('Tasks'));
-      await pumpUntil(tester, () => find.text('No tasks yet').evaluate().isNotEmpty);
-
-      expect(find.text('No tasks yet'), findsOneWidget);
-      expect(find.text('Use New task to organize your day and track priorities.'), findsOneWidget);
-
       expect(find.text('Create your first task'), findsNothing);
-      final taskCta = find.widgetWithText(FloatingActionButton, 'New task');
+      final taskCta = find.byTooltip('Quick create');
       expect(taskCta, findsOneWidget);
 
       // Capture Evidence 04
       await capture(tester, boundaryKey, '04-empty-tasks.png');
 
-      // Tap CTA to open TaskEditorScreen
+      // Tap CTA and choose the task action to open TaskEditorScreen
       await tester.tap(taskCta);
-      await pumpUntil(tester, () => find.byType(TaskEditorScreen).evaluate().isNotEmpty);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+      await tester.tap(find.byTooltip('Create task'));
+      await pumpUntil(
+        tester,
+        () => find.byType(TaskEditorScreen).evaluate().isNotEmpty,
+      );
 
       expect(find.byType(TaskEditorScreen), findsOneWidget);
 
       await cleanUp(tester);
     });
 
-    testWidgets('E07: Protected Vault content remains redacted before authorization; authorized empty vault displays "Your vault is empty"', (tester) async {
-      final boundaryKey = GlobalKey();
-      // Test authorized empty vault
-      final emptyVault = RepaintBoundary(
-        key: boundaryKey,
-        child: LockedNotesPage(
-          notes: const [],
-          attachmentsFor: _emptyAttachments,
-          vaultSession: _TestVaultSession(f.authorization),
-        ),
-      );
+    testWidgets(
+      'E07: Protected Vault content remains redacted before authorization; authorized empty vault displays "Your vault is empty"',
+      (tester) async {
+        final boundaryKey = GlobalKey();
+        // Test authorized empty vault
+        final emptyVault = RepaintBoundary(
+          key: boundaryKey,
+          child: LockedNotesPage(
+            notes: const [],
+            attachmentsFor: _emptyAttachments,
+            vaultSession: _TestVaultSession(f.authorization),
+          ),
+        );
 
-      await openApp(
-        tester,
-        home: emptyVault,
-      );
+        await openApp(tester, home: emptyVault);
 
-      expect(find.text('Your vault is empty'), findsOneWidget);
-      expect(
-        find.text('Lock private notes from the editor to keep them protected behind biometric security or PIN.'),
-        findsOneWidget,
-      );
+        expect(find.text('Your vault is empty'), findsOneWidget);
+        expect(
+          find.text(
+            'Lock private notes from the editor to keep them protected behind biometric security or PIN.',
+          ),
+          findsOneWidget,
+        );
 
-      // Capture Evidence 06
-      await capture(tester, boundaryKey, '06-authorized-empty-vault.png');
+        // Capture Evidence 06
+        await capture(tester, boundaryKey, '06-authorized-empty-vault.png');
 
-      await cleanUp(tester);
-    });
+        await cleanUp(tester);
+      },
+    );
 
-    testWidgets('E08: NoteHaven branding is consistent on modified surfaces', (tester) async {
+    testWidgets('E08: NoteHaven branding is consistent on modified surfaces', (
+      tester,
+    ) async {
       // 1. AppConstants.appName
       expect(AppConstants.appName, 'NoteHaven');
 
@@ -390,10 +454,7 @@ void main() {
       expect(LockService.kBiometricReason, 'Unlock NoteHaven');
 
       // 3. AboutScreen branding
-      await openApp(
-        tester,
-        home: const AboutScreen(),
-      );
+      await openApp(tester, home: const AboutScreen());
       expect(find.text('NoteHaven'), findsWidgets);
       expect(find.text('Second Brain'), findsNothing);
       expect(find.text('Digital Memory'), findsNothing);
@@ -401,47 +462,52 @@ void main() {
       await cleanUp(tester);
     });
 
-    testWidgets('E09: No old user-facing product name remains in audited UI locations', (tester) async {
-      final boundaryKey = GlobalKey();
-      await openApp(
-        tester,
-        boundaryKey: boundaryKey,
-      );
+    testWidgets(
+      'E09: No old user-facing product name remains in audited UI locations',
+      (tester) async {
+        final boundaryKey = GlobalKey();
+        await openApp(tester, boundaryKey: boundaryKey);
 
-      // Open drawer
-      final scaffoldState = tester.firstState<ScaffoldState>(find.byType(Scaffold));
-      scaffoldState.openDrawer();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+        // Open drawer
+        final scaffoldState = tester.firstState<ScaffoldState>(
+          find.byType(Scaffold),
+        );
+        scaffoldState.openDrawer();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
-      // Header branding
-      expect(find.text('NoteHaven'), findsWidgets);
-      expect(find.text('Offline personal sanctuary'), findsOneWidget);
-      expect(find.text('Digital Memory'), findsNothing);
-      expect(find.text('Second Brain'), findsNothing);
+        // Header branding
+        expect(find.text('NoteHaven'), findsWidgets);
+        expect(find.text('A quiet place for your thoughts.'), findsOneWidget);
+        expect(find.text('Digital Memory'), findsNothing);
+        expect(find.text('Second Brain'), findsNothing);
 
-      // Capture Evidence 07 (Drawer branding)
-      await capture(tester, boundaryKey, '07-drawer-branding-polish.png');
+        // Capture Evidence 07 (Drawer branding)
+        await capture(tester, boundaryKey, '07-drawer-branding-polish.png');
 
-      await cleanUp(tester);
-    });
+        await cleanUp(tester);
+      },
+    );
 
-    testWidgets('E10: Empty states render cleanly under Light, Dark, and Dynamic Color schemes', (tester) async {
-      final darkKey = GlobalKey();
+    testWidgets(
+      'E10: Empty states render cleanly under Light, Dark, and Dynamic Color schemes',
+      (tester) async {
+        final darkKey = GlobalKey();
 
-      // Dark Mode
-      await openApp(
-        tester,
-        themeMode: ThemeMode.dark,
-        platformBrightness: Brightness.dark,
-        boundaryKey: darkKey,
-      );
-      expect(find.text('Every thought starts somewhere.'), findsOneWidget);
-      await capture(tester, darkKey, '02-empty-notes-dark.png');
-      await cleanUp(tester);
+        // Dark Mode
+        await openApp(
+          tester,
+          themeMode: ThemeMode.dark,
+          platformBrightness: Brightness.dark,
+          boundaryKey: darkKey,
+        );
+        expect(find.text('Every thought starts somewhere.'), findsOneWidget);
+        await capture(tester, darkKey, '02-empty-notes-dark.png');
+        await cleanUp(tester);
 
-      // Dynamic Color Scheme in separate sub-test or clean app
-    });
+        // Dynamic Color Scheme in separate sub-test or clean app
+      },
+    );
 
     testWidgets('E10b: Dynamic color empty state capture', (tester) async {
       final dynamicKey = GlobalKey();
@@ -460,116 +526,130 @@ void main() {
       await cleanUp(tester);
     });
 
-    testWidgets('E11: Compact 320dp / 2x text scale renders without RenderFlex overflow', (tester) async {
-      final compactKey = GlobalKey();
-      await openApp(
-        tester,
-        size: const Size(320, 600),
-        textScale: 2.0,
-        boundaryKey: compactKey,
-      );
+    testWidgets(
+      'E11: Compact 320dp / 2x text scale renders without RenderFlex overflow',
+      (tester) async {
+        final compactKey = GlobalKey();
+        await openApp(
+          tester,
+          size: const Size(320, 600),
+          textScale: 2.0,
+          boundaryKey: compactKey,
+        );
+
+        expect(find.text('Every thought starts somewhere.'), findsOneWidget);
+        expect(find.byTooltip('Quick create'), findsOneWidget);
+        expect(find.byTooltip('More creation options'), findsNothing);
+
+        // No overflow errors recorded
+        expect(tester.takeException(), isNull);
+
+        // Capture Evidence 08
+        await capture(tester, compactKey, '08-compact-empty-320dp-2x.png');
+        await cleanUp(tester);
+      },
+    );
+
+    testWidgets(
+      'E12: Live resizing (390 -> 800 -> 1280 -> 390dp) preserves empty state and active tab',
+      (tester) async {
+        final wideKey = GlobalKey();
+        await openApp(tester, size: const Size(390, 844), boundaryKey: wideKey);
+
+        expect(find.text('Every thought starts somewhere.'), findsOneWidget);
+
+        // Resize to Tablet 800dp
+        tester.view.physicalSize = const Size(800, 1024);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Every thought starts somewhere.'), findsOneWidget);
+
+        // Resize to Desktop 1280dp
+        tester.view.physicalSize = const Size(1280, 800);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Every thought starts somewhere.'), findsOneWidget);
+
+        // Capture Evidence 09 (Wide workspace 1280dp)
+        await capture(tester, wideKey, '09-wide-empty-workspace-1280dp.png');
+
+        // Resize back to Phone 390dp
+        tester.view.physicalSize = const Size(390, 844);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Every thought starts somewhere.'), findsOneWidget);
+
+        await cleanUp(tester);
+      },
+    );
+
+    testWidgets('E13: Reduced motion collapses transition animations to 0ms', (
+      tester,
+    ) async {
+      await openApp(tester, disableAnimations: true);
 
       expect(find.text('Every thought starts somewhere.'), findsOneWidget);
-      expect(find.byTooltip('New note'), findsOneWidget);
-      expect(find.byTooltip('More creation options'), findsOneWidget);
-
-      // No overflow errors recorded
       expect(tester.takeException(), isNull);
 
-      // Capture Evidence 08
-      await capture(tester, compactKey, '08-compact-empty-320dp-2x.png');
       await cleanUp(tester);
     });
 
-    testWidgets('E12: Live resizing (390 -> 800 -> 1280 -> 390dp) preserves empty state and active tab', (tester) async {
-      final wideKey = GlobalKey();
-      await openApp(
-        tester,
-        size: const Size(390, 844),
-        boundaryKey: wideKey,
-      );
+    testWidgets(
+      'E14: Existing New Note and Search interactions continue to function normally',
+      (tester) async {
+        await openApp(tester);
 
-      expect(find.text('Every thought starts somewhere.'), findsOneWidget);
+        // Search button in the shared app bar
+        final searchBtn = find.byTooltip('Search notes, tasks and schedule');
+        expect(searchBtn, findsOneWidget);
+        await tester.tap(searchBtn);
+        await pumpUntil(
+          tester,
+          () => find.byType(SearchScreen).evaluate().isNotEmpty,
+        );
+        expect(find.byType(SearchScreen), findsOneWidget);
 
-      // Resize to Tablet 800dp
-      tester.view.physicalSize = const Size(800, 1024);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Every thought starts somewhere.'), findsOneWidget);
+        // Back to home
+        await tester.tap(find.byIcon(Icons.arrow_back));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await pumpUntil(
+          tester,
+          () => find.byType(HomeScreen).evaluate().isNotEmpty,
+        );
+        await tester.pump(const Duration(milliseconds: 300));
 
-      // Resize to Desktop 1280dp
-      tester.view.physicalSize = const Size(1280, 800);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Every thought starts somewhere.'), findsOneWidget);
+        // Shared quick-create note action
+        await tester.tap(find.byTooltip('Quick create'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 260));
+        await tester.tap(find.byTooltip('Create note'));
+        await pumpUntil(
+          tester,
+          () => find.byType(NoteEditorScreen).evaluate().isNotEmpty,
+        );
+        expect(find.byType(NoteEditorScreen), findsOneWidget);
 
-      // Capture Evidence 09 (Wide workspace 1280dp)
-      await capture(tester, wideKey, '09-wide-empty-workspace-1280dp.png');
+        await cleanUp(tester);
+      },
+    );
 
-      // Resize back to Phone 390dp
-      tester.view.physicalSize = const Size(390, 844);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Every thought starts somewhere.'), findsOneWidget);
-
-      await cleanUp(tester);
-    });
-
-    testWidgets('E13: Reduced motion collapses transition animations to 0ms', (tester) async {
-      await openApp(
-        tester,
-        disableAnimations: true,
-      );
-
-      expect(find.text('Every thought starts somewhere.'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-
-      await cleanUp(tester);
-    });
-
-    testWidgets('E14: Existing New Note and Search interactions continue to function normally', (tester) async {
-      await openApp(
-        tester,
-      );
-
-      // Search button
-      final searchBtn = find.byIcon(Icons.search);
-      expect(searchBtn, findsOneWidget);
-      await tester.tap(searchBtn);
-      await pumpUntil(tester, () => find.byType(SearchScreen).evaluate().isNotEmpty);
-      expect(find.byType(SearchScreen), findsOneWidget);
-
-      // Back to home
-      await tester.tap(find.byIcon(Icons.arrow_back));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      await pumpUntil(tester, () => find.byType(HomeScreen).evaluate().isNotEmpty);
-      await tester.pump(const Duration(milliseconds: 300));
-
-      // FAB
-      final fab = find.byType(FloatingActionButton).first;
-      expect(fab, findsOneWidget);
-      await tester.tap(fab);
-      await pumpUntil(tester, () => find.byType(NoteEditorScreen).evaluate().isNotEmpty);
-      expect(find.byType(NoteEditorScreen), findsOneWidget);
-
-      await cleanUp(tester);
-    });
-
-    testWidgets('E15: No unsupported or misleading action is exposed', (tester) async {
+    testWidgets('E15: No unsupported or misleading action is exposed', (
+      tester,
+    ) async {
       final boundaryKey = GlobalKey();
-      await openApp(
-        tester,
-        boundaryKey: boundaryKey,
-      );
+      await openApp(tester, boundaryKey: boundaryKey);
 
       // Switch to Schedule tab (index 3)
-      await tester.tap(find.text('Schedule'));
-      await pumpUntil(tester, () => find.text('No events for this day').evaluate().isNotEmpty);
+      await tester.tap(find.byKey(const ValueKey('shell-nav-3')));
+      await pumpUntil(
+        tester,
+        () => find.text('No events for this day').evaluate().isNotEmpty,
+      );
 
       expect(find.text('No events for this day'), findsOneWidget);
       expect(find.text('Create Event'), findsNothing);
-      expect(find.widgetWithText(FloatingActionButton, 'New event'), findsOneWidget);
+      expect(find.byTooltip('Quick create'), findsOneWidget);
       expect(find.byTooltip('Create event'), findsNothing);
 
       // Capture Evidence 05

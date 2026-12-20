@@ -25,17 +25,24 @@ void main() {
     'UX-03C Journey A: Native Android Insert Sheet hierarchy, disabled audio, and rapid tap safety',
     (tester) async {
       app.main();
-      await waitFor(tester, () => find.byType(HomeScreen).evaluate().isNotEmpty);
+      await waitFor(
+        tester,
+        () => find.byType(HomeScreen).evaluate().isNotEmpty,
+      );
 
       // Navigate to Notes tab if needed
-      final tabBar = tester.widget<TabBar>(find.byType(TabBar));
-      if (tabBar.controller?.index != 1) {
-        await tester.tap(find.text('Notes\nTab 2 of 4'));
+      final notesNav = tester.widget<Semantics>(
+        find.byKey(const ValueKey('shell-nav-1')),
+      );
+      if (notesNav.properties.selected != true) {
+        await tester.tap(find.byKey(const ValueKey('shell-nav-1')));
         await tester.pumpAndSettle();
       }
 
-      // Open new note
-      await tester.tap(find.text('New note'));
+      // Open new note through the shared radial quick create
+      await tester.tap(find.byTooltip('Quick create'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Create note'));
       await waitFor(
         tester,
         () => find.byType(quill.QuillEditor).evaluate().isNotEmpty,
@@ -63,8 +70,8 @@ void main() {
       expect(tileWidget.onTap, isNull);
       expect(find.text('Unavailable in this preview'), findsOneWidget);
 
-      // Verify non-presence of deferred features
-      expect(find.text('Checklist'), findsNothing);
+      // Checklist is implemented in Template 02; stale audio placeholder remains absent.
+      expect(find.text('Checklist'), findsOneWidget);
       expect(find.text('Mic not ready'), findsNothing);
 
       // 2. Rapid tap safety on close button
@@ -85,10 +92,15 @@ void main() {
     'UX-03C Journey B: Note Options, Category selection, semantics, and persistence',
     (tester) async {
       app.main();
-      await waitFor(tester, () => find.byType(HomeScreen).evaluate().isNotEmpty);
+      await waitFor(
+        tester,
+        () => find.byType(HomeScreen).evaluate().isNotEmpty,
+      );
 
-      // Open new note
-      await tester.tap(find.text('New note'));
+      // Open new note through the shared radial quick create
+      await tester.tap(find.byTooltip('Quick create'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Create note'));
       await waitFor(
         tester,
         () => find.byType(quill.QuillEditor).evaluate().isNotEmpty,
@@ -141,14 +153,39 @@ void main() {
       expect(find.widgetWithText(ChoiceChip, 'Work'), findsOneWidget);
       expect(find.text('Unsaved'), findsOneWidget);
 
-      // 4. Save note
-      await tester.tap(find.byTooltip('Save'));
+      // 4. Save note via Note options -> Save
+      await tester.tap(find.byTooltip('Note options'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.widgetWithText(ListTile, 'Save'));
       await waitFor(tester, () => find.text('Saved').evaluate().isNotEmpty);
       expect(find.text('Saved'), findsWidgets);
 
       // 5. Navigate back to Home and verify persistence
-      await tester.tap(find.byTooltip('Save'));
-      await waitFor(tester, () => find.byType(HomeScreen).evaluate().isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 400));
+      if (find.byType(quill.QuillEditor).evaluate().isNotEmpty) {
+        await tester.binding.handlePopRoute();
+      }
+      await waitFor(
+        tester,
+        () => find.byType(quill.QuillEditor).evaluate().isEmpty,
+      );
+      await waitFor(
+        tester,
+        () => find.byType(HomeScreen).evaluate().isNotEmpty,
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      if (find.text('UX-03C Native Category Note').evaluate().isEmpty) {
+        final scrollables = find.byType(Scrollable);
+        if (scrollables.evaluate().isNotEmpty) {
+          await tester.scrollUntilVisible(
+            find.text('UX-03C Native Category Note'),
+            240,
+            scrollable: scrollables.first,
+            maxScrolls: 15,
+          );
+        }
+      }
       await waitFor(
         tester,
         () => find.text('UX-03C Native Category Note').evaluate().isNotEmpty,
@@ -160,10 +197,15 @@ void main() {
     'UX-03C Journey C: Editor cursor selection continuity and formatting retention',
     (tester) async {
       app.main();
-      await waitFor(tester, () => find.byType(HomeScreen).evaluate().isNotEmpty);
+      await waitFor(
+        tester,
+        () => find.byType(HomeScreen).evaluate().isNotEmpty,
+      );
 
-      // Open new note
-      await tester.tap(find.text('New note'));
+      // Open new note through the shared radial quick create
+      await tester.tap(find.byTooltip('Quick create'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Create note'));
       await waitFor(
         tester,
         () => find.byType(quill.QuillEditor).evaluate().isNotEmpty,
@@ -203,16 +245,23 @@ void main() {
       );
       expect(editor.controller.selection.baseOffset, 10);
 
-      // Apply bold formatting to part of document
+      // Apply bold formatting to part of document via Format mode
       editor.controller.updateSelection(
         const TextSelection(baseOffset: 0, extentOffset: 5),
         quill.ChangeSource.local,
       );
+      await tester.tap(find.byTooltip('Format'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
       await tester.tap(find.byTooltip('Bold'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
-      // Trigger save
-      await tester.tap(find.byTooltip('Save'));
+      // Trigger save via Note options -> Save
+      await tester.tap(find.byTooltip('Note options'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.widgetWithText(ListTile, 'Save'));
       await waitFor(tester, () => find.text('Saved').evaluate().isNotEmpty);
       expect(find.text('Saved'), findsWidgets);
     },

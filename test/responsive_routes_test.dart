@@ -109,11 +109,41 @@ void main() {
             await tester.pumpAndSettle();
           }
           if (page == 'notification center') {
+            for (var k = 0;
+                k < 100 &&
+                    find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+                k++) {
+              await tester.pump(const Duration(milliseconds: 50));
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 20)),
+              );
+            }
+            expect(find.byType(CircularProgressIndicator), findsNothing);
             expect(find.textContaining('System notifications are disabled.'),
                 findsOneWidget);
             await tester.ensureVisible(find.text('Retry synchronization'));
-            await tester.pumpAndSettle();
+            await tester.pump(const Duration(milliseconds: 300));
+            await tester.pump();
             expect(find.text('Enable notifications'), findsOneWidget);
+            expect(
+              tester
+                  .getSize(find.widgetWithText(TextButton, 'Enable notifications'))
+                  .height,
+              greaterThanOrEqualTo(48),
+            );
+            expect(
+              tester
+                  .getSize(find.widgetWithText(TextButton, 'Retry synchronization'))
+                  .height,
+              greaterThanOrEqualTo(48),
+            );
+            await tester.scrollUntilVisible(
+              find.text('No scheduled reminders.'),
+              160,
+              scrollable: find.byType(Scrollable).first,
+            );
+            expect(find.text('Upcoming reminders'), findsOneWidget);
+            expect(find.text('No scheduled reminders.'), findsOneWidget);
           }
           expect(tester.takeException(), isNull, reason: errors.join('\n'));
           await tester.pumpWidget(const SizedBox());

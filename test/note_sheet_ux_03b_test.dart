@@ -249,8 +249,11 @@ void main() {
       // Persistence contract: note is dirty (Unsaved status shows)
       expect(find.text('Unsaved'), findsOneWidget);
 
-      // Save note manually to persist
-      await tester.tap(find.byTooltip('Save'));
+      // Save note manually via Note options sheet to persist
+      await tester.tap(find.byTooltip('Note options'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Save'));
       await tester.pump();
       await pumpUntil(tester, () => find.text('Saved').evaluate().isNotEmpty);
 

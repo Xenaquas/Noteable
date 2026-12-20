@@ -19,16 +19,21 @@ void main() {
     await fixture.close();
   });
 
-  testWidgets('Home renders public notes and redacts private content', (tester) async {
+  testWidgets('Home renders public notes and redacts private content', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(480, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(fixture.app(const HomeScreen(), drift: drift));
-    await tester.tap(find.widgetWithText(Tab, 'Notes'));
-    await pumpUntil(tester, () => find.text('PUBLIC TITLE').evaluate().isNotEmpty);
-    expect(find.text('Search notes'), findsOneWidget);
-    expect(find.widgetWithText(Tab, 'Notes'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('shell-nav-1')));
+    await pumpUntil(
+      tester,
+      () => find.text('PUBLIC TITLE').evaluate().isNotEmpty,
+    );
+    expect(find.text('Your notes, captured and organized.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('shell-nav-1')), findsOneWidget);
     expect(find.text('PRIVATE TITLE'), findsNothing);
     expect(find.textContaining('PRIVATE BODY'), findsNothing);
     expect(find.text('PRIVATE FILE'), findsNothing);

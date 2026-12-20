@@ -56,7 +56,7 @@ class NotificationSyncService {
       tzdata.initializeTimeZones();
       final initialized = await _plugin.initialize(
         const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          android: AndroidInitializationSettings('ic_notification'),
           iOS: DarwinInitializationSettings(
             requestAlertPermission: false,
             requestBadgePermission: false,
@@ -241,7 +241,9 @@ class NotificationSyncService {
       }
       await _plugin.zonedSchedule(
         entry.key,
-        r.ownerType == 'note' ? 'Note reminder' : 'Reminder',
+        r.ownerType == 'note'
+            ? 'Note reminder'
+            : (r.ownerType == 'schedule' ? 'Event reminder' : 'Reminder'),
         'A reminder is due. Open the app to view it.',
         tz.TZDateTime.from(r.fireAt, tz.UTC),
         _notificationDetails(tone),
@@ -264,6 +266,10 @@ class NotificationSyncService {
         final current = currentMap[entry.value.$1.id];
         if (current == null ||
             current.status != kReminderScheduled ||
+            current.ownerType != entry.value.$1.ownerType ||
+            current.ownerId != entry.value.$1.ownerId ||
+            !current.fireAt.isAtSameMomentAs(entry.value.$1.fireAt) ||
+            current.notificationId != entry.key.toString() ||
             !await _isEligible(current)) {
           cancellations.add(entry.key);
         }
@@ -473,6 +479,7 @@ class NotificationSyncService {
       android: AndroidNotificationDetails(
         isCritical ? _criticalChannelId : _standardChannelId,
         isCritical ? 'Critical Reminders' : 'Standard Reminders',
+        icon: 'ic_notification',
         importance: isCritical ? Importance.max : Importance.high,
         priority: Priority.high,
         playSound: isCritical,
@@ -533,12 +540,8 @@ class NotificationTap {
 
 enum ReminderTone { critical, standard }
 
-
 class _IntentSnapshot {
-  const _IntentSnapshot({
-    required this.expected,
-    required this.rows,
-  });
+  const _IntentSnapshot({required this.expected, required this.rows});
   final Map<int, (Reminder, ReminderTone, String)> expected;
   final List<Reminder> rows;
 }

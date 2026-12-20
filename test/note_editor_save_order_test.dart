@@ -282,10 +282,14 @@ void main() {
       await tester.ensureVisible(find.byTooltip('Format'));
       await tester.tap(find.byTooltip('Format'));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(quill.QuillSimpleToolbar), findsOneWidget);
-      await tester.binding.handlePopRoute();
+      expect(find.byTooltip('Bold'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back to main toolbar'));
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(quill.QuillSimpleToolbar), findsNothing);
+      expect(find.byTooltip('Insert'), findsOneWidget);
+      // Verify system Back (handlePopRoute) also dismisses cleanly when pushed.
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 200));
       await tester.ensureVisible(find.byTooltip('Insert'));
       await tester.tap(find.byTooltip('Insert'));
       await tester.pump(const Duration(milliseconds: 400));

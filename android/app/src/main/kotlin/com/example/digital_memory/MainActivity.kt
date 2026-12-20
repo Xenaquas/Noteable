@@ -26,13 +26,46 @@ class MainActivity: FlutterFragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Approved product decision: Screenshots and screen recording are allowed throughout NoteHaven.
-        // Explicitly clear FLAG_SECURE so that screenshots, screen recordings, and task-switcher previews are enabled.
-        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // Fail-closed: enable FLAG_SECURE on startup; Flutter's CaptureProtectionService
+        // clears it only after confirming a safe foreground state with no sensitive scopes.
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    override fun onPause() {
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        super.onPause()
+    }
+
+    override fun onStop() {
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        super.onStop()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        if (!hasFocus) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        super.onWindowFocusChanged(hasFocus)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "noteable/privacy_capture")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "setCaptureProtection") {
+                    val secure = call.argument<Boolean>("secure") ?: true
+                    runOnUiThread {
+                        if (secure) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        }
+                        result.success(secure)
+                    }
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "noteable/backup_io")
             .setMethodCallHandler { call, result ->
                 if (call.method == "syncDirectory" || call.method == "availableBytes") {

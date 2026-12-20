@@ -149,8 +149,8 @@ void main() {
     expect(find.text('Audio recording unavailable'), findsOneWidget);
     expect(find.text('Unavailable in this preview'), findsOneWidget);
 
-    // Non-presence of deferred features
-    expect(find.text('Checklist'), findsNothing);
+    // Template 02 approved Checklist insertion & non-presence of deferred items
+    expect(find.text('Checklist'), findsOneWidget);
     expect(find.text('Mic not ready'), findsNothing);
     expect(find.text('Delete note'), findsNothing);
 
@@ -189,9 +189,9 @@ void main() {
     expect(find.widgetWithText(ListTile, 'Change category'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Lock'), findsOneWidget);
 
-    // Deferred actions findNothing
+    // Template 02 approved Reminder & non-presence of deferred actions
+    expect(find.widgetWithText(ListTile, 'Reminder'), findsOneWidget);
     for (final deferred in [
-      'Reminder',
       'Find in note',
       'Make a copy',
       'Share / Export',

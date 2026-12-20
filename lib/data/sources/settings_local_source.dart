@@ -25,7 +25,8 @@ class SettingsLocalSource {
     return ThemeMode.values[index];
   }
 
-  Future<void> setThemeMode(ThemeMode mode) => WorkspaceAccess.run(() => _prefs.setInt(_keyThemeMode, mode.index));
+  Future<void> setThemeMode(ThemeMode mode) =>
+      WorkspaceAccess.run(() => _prefs.setInt(_keyThemeMode, mode.index));
 
   Locale getLocale() {
     final code = _prefs.getString(_keyLocale);
@@ -33,51 +34,67 @@ class SettingsLocalSource {
     return Locale(code);
   }
 
-  Future<void> setLocale(Locale locale) => WorkspaceAccess.run(() => _prefs.setString(_keyLocale, locale.languageCode));
+  Future<void> setLocale(Locale locale) => WorkspaceAccess.run(
+    () => _prefs.setString(_keyLocale, locale.languageCode),
+  );
 
   String getFontFamily() => _prefs.getString(_keyFontFamily) ?? 'Roboto';
 
-  Future<void> setFontFamily(String family) => WorkspaceAccess.run(() => _prefs.setString(_keyFontFamily, family));
+  Future<void> setFontFamily(String family) =>
+      WorkspaceAccess.run(() => _prefs.setString(_keyFontFamily, family));
 
   double getFontSizeScale() => _prefs.getDouble(_keyFontSizeScale) ?? 1.0;
 
-  Future<void> setFontSizeScale(double scale) => WorkspaceAccess.run(() => _prefs.setDouble(_keyFontSizeScale, scale));
+  Future<void> setFontSizeScale(double scale) =>
+      WorkspaceAccess.run(() => _prefs.setDouble(_keyFontSizeScale, scale));
 
   bool getBiometricEnabled() => _prefs.getBool(_keyBiometric) ?? false;
 
-  Future<void> setBiometricEnabled(bool enabled) => WorkspaceAccess.run(() => _prefs.setBool(_keyBiometric, enabled));
+  Future<void> setBiometricEnabled(bool enabled) =>
+      WorkspaceAccess.run(() => _prefs.setBool(_keyBiometric, enabled));
 
   int getAutoLockMinutes() => _prefs.getInt(_keyAutoLock) ?? 5;
 
-  Future<void> setAutoLockMinutes(int minutes) => WorkspaceAccess.run(() => _prefs.setInt(_keyAutoLock, minutes));
+  Future<void> setAutoLockMinutes(int minutes) =>
+      WorkspaceAccess.run(() => _prefs.setInt(_keyAutoLock, minutes));
 
   Color? getCanvasColor() {
     final val = _prefs.getInt(_keyCanvasColor);
     return val == null ? null : Color(val);
   }
 
-  Future<void> setCanvasColor(Color color) => WorkspaceAccess.run(() => _prefs.setInt(_keyCanvasColor, color.toARGB32()));
+  Future<void> setCanvasColor(Color color) => WorkspaceAccess.run(
+    () => _prefs.setInt(_keyCanvasColor, color.toARGB32()),
+  );
 
   Color? getTextColor() {
     final val = _prefs.getInt(_keyTextColor);
     return val == null ? null : Color(val);
   }
 
-  Future<void> setTextColor(Color color) => WorkspaceAccess.run(() => _prefs.setInt(_keyTextColor, color.toARGB32()));
+  Future<void> setTextColor(Color color) =>
+      WorkspaceAccess.run(() => _prefs.setInt(_keyTextColor, color.toARGB32()));
 
   Color? getHighlightColor() {
     final val = _prefs.getInt(_keyHighlightColor);
     return val == null ? null : Color(val);
   }
 
-  Future<void> setHighlightColor(Color color) => WorkspaceAccess.run(() => _prefs.setInt(_keyHighlightColor, color.toARGB32()));
+  Future<void> setHighlightColor(Color color) => WorkspaceAccess.run(
+    () => _prefs.setInt(_keyHighlightColor, color.toARGB32()),
+  );
 
-  /// Preserve the Material You behavior used by existing installs.
-  bool getUseDynamicColor() => _prefs.getBool(_keyUseDynamicColor) ?? true;
+  Future<void> clearHighlightColor() =>
+      WorkspaceAccess.run(() => _prefs.remove(_keyHighlightColor));
 
-  Future<void> setUseDynamicColor(bool enabled) => WorkspaceAccess.run(() => _prefs.setBool(_keyUseDynamicColor, enabled));
+  /// Defaults to false so new installs use NoteHaven Obsidian Mint; opt-in via Settings.
+  bool getUseDynamicColor() => _prefs.getBool(_keyUseDynamicColor) ?? false;
+
+  Future<void> setUseDynamicColor(bool enabled) =>
+      WorkspaceAccess.run(() => _prefs.setBool(_keyUseDynamicColor, enabled));
 
   bool getKeepScreenOn() => _prefs.getBool(_keyKeepScreenOn) ?? false;
 
-  Future<void> setKeepScreenOn(bool value) => WorkspaceAccess.run(() => _prefs.setBool(_keyKeepScreenOn, value));
+  Future<void> setKeepScreenOn(bool value) =>
+      WorkspaceAccess.run(() => _prefs.setBool(_keyKeepScreenOn, value));
 }

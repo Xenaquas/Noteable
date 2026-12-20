@@ -16,6 +16,7 @@ import 'phase4_notification_test.dart' show FakeNotifications;
 class ControllableGatedNotifications extends FakeNotifications {
   Completer<void>? pendingGate;
   Completer<void>? scheduleGate;
+  Completer<void>? scheduleEntered;
 
   @override
   Future<List<PendingNotificationRequest>> pendingNotificationRequests() async {
@@ -34,6 +35,9 @@ class ControllableGatedNotifications extends FakeNotifications {
     String? payload,
     DateTimeComponents? matchDateTimeComponents,
   }) async {
+    if (scheduleEntered case final entered? when !entered.isCompleted) {
+      entered.complete();
+    }
     if (scheduleGate != null) await scheduleGate!.future;
     return super.zonedSchedule(
       id,
@@ -119,8 +123,11 @@ void main() {
         // B's completion must remain intact
         final stored = (await tasks.getTask(id))!;
         expect(stored.title, 'Updated Title by A');
-        expect(stored.isCompleted, isTrue,
-            reason: 'Completion was preserved against stale editor save');
+        expect(
+          stored.isCompleted,
+          isTrue,
+          reason: 'Completion was preserved against stale editor save',
+        );
 
         // Conflict warning surfaced to user
         expect(vmA.synchronizationWarning, contains('completed elsewhere'));
@@ -130,12 +137,18 @@ void main() {
           ownerType: 'task',
           ownerId: id,
         )).where((r) => r.status == kReminderScheduled);
-        expect(activeReminders, isEmpty,
-            reason: 'Reminder was not resurrected for completed task');
+        expect(
+          activeReminders,
+          isEmpty,
+          reason: 'Reminder was not resurrected for completed task',
+        );
 
         await sync.reconcile();
-        expect(plugin.pending, isEmpty,
-            reason: 'Native scheduler remains empty');
+        expect(
+          plugin.pending,
+          isEmpty,
+          reason: 'Native scheduler remains empty',
+        );
 
         vmA.dispose();
         sync.dispose();
@@ -198,37 +211,31 @@ void main() {
       },
     );
 
-    test(
-      'Rapid competing saves have deterministic outcomes',
-      () async {
-        final id = await tasks.upsertTask(title: 'Race');
-        await Future.wait([
-          tasks.saveTask(
-            TasksCompanion(id: Value(id), title: const Value('Save 1')),
-          ),
-          tasks.saveTask(
-            TasksCompanion(id: Value(id), title: const Value('Save 2')),
-          ),
-          tasks.saveTask(
-            TasksCompanion(id: Value(id), title: const Value('Save 3')),
-          ),
-        ]);
+    test('Rapid competing saves have deterministic outcomes', () async {
+      final id = await tasks.upsertTask(title: 'Race');
+      await Future.wait([
+        tasks.saveTask(
+          TasksCompanion(id: Value(id), title: const Value('Save 1')),
+        ),
+        tasks.saveTask(
+          TasksCompanion(id: Value(id), title: const Value('Save 2')),
+        ),
+        tasks.saveTask(
+          TasksCompanion(id: Value(id), title: const Value('Save 3')),
+        ),
+      ]);
 
-        final stored = await tasks.getTask(id);
-        expect(stored, isNotNull);
-        expect(['Save 1', 'Save 2', 'Save 3'].contains(stored!.title), isTrue);
-      },
-    );
+      final stored = await tasks.getTask(id);
+      expect(stored, isNotNull);
+      expect(['Save 1', 'Save 2', 'Save 3'].contains(stored!.title), isTrue);
+    });
 
     test(
       'Force-stop and relaunch preserves the final committed state',
       () async {
         final at = DateTime.now().toUtc().add(const Duration(hours: 1));
         final id = await tasks.saveTask(
-          TasksCompanion(
-            title: const Value('Durable'),
-            reminderAt: Value(at),
-          ),
+          TasksCompanion(title: const Value('Durable'), reminderAt: Value(at)),
         );
         await tasks.toggleComplete(id, true);
 
@@ -265,6 +272,54 @@ void main() {
   // SECTION 4: P4-02 DATABASE LEASE BLOCKING TESTS
   // ---------------------------------------------------------------------------
   group('P4-02 Database Lease Non-Blocking Reconciliation', () {
+    test(
+      'reminder changed during native scheduling cancels stale registration',
+      () async {
+        final plugin = ControllableGatedNotifications();
+        plugin.scheduleGate = Completer<void>();
+        plugin.scheduleEntered = Completer<void>();
+        final sync = NotificationSyncService(
+          reminders,
+          tasks,
+          plugin: plugin,
+          notificationsEnabled: () async => true,
+          exactAlarmsEnabled: () async => true,
+        );
+        final at = DateTime.now().toUtc().add(const Duration(hours: 2));
+        final taskId = await tasks.saveTask(
+          TasksCompanion(
+            title: const Value('Moved reminder'),
+            reminderAt: Value(at),
+          ),
+        );
+        final pendingSync = sync.reconcile();
+        await plugin.scheduleEntered!.future.timeout(
+          const Duration(seconds: 5),
+        );
+        final row = (await reminders.forOwner(
+          ownerType: 'task',
+          ownerId: taskId,
+        )).single;
+        final moved = at.add(const Duration(hours: 1));
+        await (db.update(db.reminders)..where((r) => r.id.equals(row.id)))
+            .write(RemindersCompanion(fireAt: Value(moved)));
+        plugin.scheduleGate!.complete();
+        await pendingSync;
+        expect(plugin.pending, isEmpty);
+        plugin.scheduleGate = null;
+        await sync.reconcile();
+        expect(plugin.pending, hasLength(1));
+        final persisted = (await reminders.forOwner(
+          ownerType: 'task',
+          ownerId: taskId,
+        )).single;
+        expect(
+          plugin.pending.values.single.payload,
+          contains(persisted.fireAt.millisecondsSinceEpoch.toString()),
+        );
+        sync.dispose();
+      },
+    );
     test(
       'While native scheduling is blocked on platform channel, TaskRepository.getTask completes immediately',
       () async {
@@ -311,7 +366,10 @@ void main() {
         );
         final at = DateTime.now().toUtc().add(const Duration(hours: 2));
         final id = await tasks.saveTask(
-          TasksCompanion(title: const Value('Concurrent Task'), reminderAt: Value(at)),
+          TasksCompanion(
+            title: const Value('Concurrent Task'),
+            reminderAt: Value(at),
+          ),
         );
 
         // Start reconciliation, which gates during zonedSchedule
@@ -326,8 +384,12 @@ void main() {
         await reconcileFuture;
 
         // Post-verification phase must cancel the native alert
-        expect(plugin.pending, isEmpty,
-            reason: 'Scheduled notification canceled after detecting concurrent completion');
+        expect(
+          plugin.pending,
+          isEmpty,
+          reason:
+              'Scheduled notification canceled after detecting concurrent completion',
+        );
 
         sync.dispose();
       },
@@ -353,69 +415,86 @@ void main() {
 
       await sync.reconcile();
       expect(plugin.pending, hasLength(1));
-      expect(plugin.schedules, 1,
-          reason: 'No duplicate schedule call on second reconcile');
+      expect(
+        plugin.schedules,
+        1,
+        reason: 'No duplicate schedule call on second reconcile',
+      );
 
       sync.dispose();
     });
 
-    test('Platform exceptions during reconciliation do not retain the lease', () async {
-      final plugin = FakeNotifications();
-      final sync = NotificationSyncService(
-        reminders,
-        tasks,
-        plugin: plugin,
-        notificationsEnabled: () async => true,
-        exactAlarmsEnabled: () async => true,
-      );
-      final at = DateTime.now().toUtc().add(const Duration(minutes: 30));
-      final id = await tasks.saveTask(
-        TasksCompanion(title: const Value('Fail'), reminderAt: Value(at)),
-      );
-      // Reconcile once so the notification is scheduled natively
-      await sync.reconcile();
-      expect(plugin.pending, hasLength(1));
+    test(
+      'Platform exceptions during reconciliation do not retain the lease',
+      () async {
+        final plugin = FakeNotifications();
+        final sync = NotificationSyncService(
+          reminders,
+          tasks,
+          plugin: plugin,
+          notificationsEnabled: () async => true,
+          exactAlarmsEnabled: () async => true,
+        );
+        final at = DateTime.now().toUtc().add(const Duration(minutes: 30));
+        final id = await tasks.saveTask(
+          TasksCompanion(title: const Value('Fail'), reminderAt: Value(at)),
+        );
+        // Reconcile once so the notification is scheduled natively
+        await sync.reconcile();
+        expect(plugin.pending, hasLength(1));
 
-      // Now complete the task and inject cancellation failure
-      await tasks.toggleComplete(id, true);
-      plugin.failCancel = true;
+        // Now complete the task and inject cancellation failure
+        await tasks.toggleComplete(id, true);
+        plugin.failCancel = true;
 
-      // Reconcile throws platform exception on cancellation
-      await expectLater(sync.reconcile(), throwsA(anything));
+        // Reconcile throws platform exception on cancellation
+        await expectLater(sync.reconcile(), throwsA(anything));
 
-      // Lease must be free: normal read and write immediately succeed
-      final task = await tasks.getTask(id).timeout(const Duration(milliseconds: 200));
-      expect(task, isNotNull);
-      final newId = await tasks.upsertTask(title: 'After Fail');
-      expect(newId, isPositive);
+        // Lease must be free: normal read and write immediately succeed
+        final task = await tasks
+            .getTask(id)
+            .timeout(const Duration(milliseconds: 200));
+        expect(task, isNotNull);
+        final newId = await tasks.upsertTask(title: 'After Fail');
+        expect(newId, isPositive);
 
-      sync.dispose();
-    });
+        sync.dispose();
+      },
+    );
   });
 
   // ---------------------------------------------------------------------------
   // SECTION 5: P4-08 & P4-09 STATUS AND API CONTRACT TESTS
   // ---------------------------------------------------------------------------
   group('P4-08 & P4-09 Status and API Semantics', () {
-    test('P4-08: fired reminder rows are not overwritten to canceled on subsequent task edits', () async {
-      final at = DateTime.now().toUtc().subtract(const Duration(hours: 1));
-      final id = await tasks.upsertTask(title: 'Fired Task');
-      final reminderId = await reminders.insert(
-        ownerType: 'task',
-        ownerId: id,
-        fireAtUtc: at,
-      );
-      await reminders.markStatus(reminderId, kReminderFired);
+    test(
+      'P4-08: fired reminder rows are not overwritten to canceled on subsequent task edits',
+      () async {
+        final at = DateTime.now().toUtc().subtract(const Duration(hours: 1));
+        final id = await tasks.upsertTask(title: 'Fired Task');
+        final reminderId = await reminders.insert(
+          ownerType: 'task',
+          ownerId: id,
+          fireAtUtc: at,
+        );
+        await reminders.markStatus(reminderId, kReminderFired);
 
-      // Later edit on task
-      await tasks.saveTask(
-        TasksCompanion(id: Value(id), title: const Value('Fired Task Renamed')),
-      );
+        // Later edit on task
+        await tasks.saveTask(
+          TasksCompanion(
+            id: Value(id),
+            title: const Value('Fired Task Renamed'),
+          ),
+        );
 
-      final rows = await reminders.forOwner(ownerType: 'task', ownerId: id);
-      expect(rows.single.status, kReminderFired,
-          reason: 'Fired reminder history preserved');
-    });
+        final rows = await reminders.forOwner(ownerType: 'task', ownerId: id);
+        expect(
+          rows.single.status,
+          kReminderFired,
+          reason: 'Fired reminder history preserved',
+        );
+      },
+    );
 
     test('P4-09: reschedulePending(until) honors horizon boundary', () async {
       final plugin = FakeNotifications();

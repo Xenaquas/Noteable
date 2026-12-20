@@ -98,6 +98,41 @@ void main() {
     authorization.dispose();
   });
 
+  testWidgets('inactive transition covers protected content and semantics', (
+    tester,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final authorization = NoteAuthorization();
+    await authorization.authorize(
+      noteIds: [7],
+      operation: NoteOperation.read,
+      authenticate: () async => true,
+    );
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          noteAuthorizationProvider.overrideWithValue(authorization),
+        ],
+        child: MaterialApp(
+          builder: (_, child) => PrivacyHost(child: child!),
+          home: const Scaffold(body: Text('SYNTHETIC PRIVATE CONTENT')),
+        ),
+      ),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(find.text('SYNTHETIC PRIVATE CONTENT'), findsNothing);
+    expect(find.bySemanticsLabel('SYNTHETIC PRIVATE CONTENT'), findsNothing);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(find.text('SYNTHETIC PRIVATE CONTENT'), findsOneWidget);
+    semantics.dispose();
+    await tester.pumpWidget(const SizedBox());
+    authorization.dispose();
+  });
+
   testWidgets('canceling PIN confirmation creates no credential or access', (
     tester,
   ) async {
