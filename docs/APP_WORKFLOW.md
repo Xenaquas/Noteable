@@ -1,10 +1,10 @@
 # App workflow
 
-The diagrams and flows below describe the current source structure. Android screenshots are intentionally omitted until current, synthetic captures can be made without weakening the secure-window setting.
+The diagrams and flows below describe the current source structure as of 20 December 2026 (`release/notehaven-rc-2026-12-20`).
 
 ## Notes and editor
 
-The Notes landing displays pinned and recent notes, with search, layout, category/filter, drawer navigation, and a create-note action. The editor loads or creates a note, tracks title/body/metadata changes, writes revisions through the note view model/repository, and exposes save status and contextual sheets.
+The Home/Notes surface displays pinned and recent notes, Focus Today tasks, Upcoming Schedule (today/tomorrow local calendar window excluding locked-note events unless authorized), search, layout toggle, category/filter, drawer navigation, and contextual create actions.
 
 ```mermaid
 sequenceDiagram
@@ -25,27 +25,27 @@ sequenceDiagram
   Editor-->>User: Saved state
 ```
 
-## Authentication and protected-note access
+## Authentication, protected-note access, and capture protection
 
-App-level lock state is handled by `PrivacyHost`; protected note operations are separately authorized by `NoteAuthorization` and repository/service gates. The user-facing lock is access control, not database encryption.
+App-level lock state is handled by `PrivacyHost`; protected note operations are separately authorized by `NoteAuthorization` and repository/service gates. Android `MainActivity.kt` and `CaptureProtectionService` enforce **fail-closed scoped `FLAG_SECURE`**: protected on startup, pause, stop, focus loss, and any active auth/PIN/sensitive scope; cleared post-frame only after confirming a safe public foreground state. The user-facing lock is access control, not database encryption.
 
 ```mermaid
 flowchart TD
   A[Open locked note or protected route] --> B{App lock active?}
-  B -- Yes --> C[PrivacyHost presents unlock gate]
+  B -- Yes --> C[PrivacyHost presents unlock gate + FLAG_SECURE ON]
   C --> D{PIN or device authentication accepted?}
   D -- No --> E[Keep protected content hidden]
   D -- Yes --> F[Resume authorized session]
   B -- No --> F
   F --> G{Requested note operation authorized?}
   G -- No --> C
-  G -- Yes --> H[Read protected content or attachment]
-  H --> I[Android window retains FLAG_SECURE]
+  G -- Yes --> H[Read protected content with FLAG_SECURE ON]
+  H --> I[On pause/stop/focus loss: FLAG_SECURE forced ON]
 ```
 
 ## Search and navigation
 
-The home surface switches between overview, Notes, Tasks, and Schedule. Drawer routes include Vault and Settings. Search uses a dedicated view model and search screen for note/task results; ordinary results omit locked notes.
+The adaptive shell switches between Home, Notes, Tasks, and Schedule. Drawer routes include Vault, Attachments/File Manager, Settings, About, and Privacy & Security. Search uses a dedicated view model and omits locked notes from ordinary results.
 
 ```mermaid
 flowchart LR
@@ -58,12 +58,5 @@ flowchart LR
   R -->|select| P[Destination preview/editor]
   P -->|locked note| A[Authorization gate]
   H -->|tabs| W[Tasks or Schedule]
-  H -->|drawer| V[Vault or Settings]
+  H -->|drawer| V[Vault, Attachments, Settings, About]
 ```
-
-## Tasks, schedule, vault, and settings
-
-- **Tasks:** Home Tasks tab shows task filters and completion controls. The task editor saves task fields and optional subtasks through repositories backed by Drift.
-- **Schedule:** Home Schedule tab shows calendar/timeline periods, event creation, and task/note items where supported. Reminder delivery depends on Android notification setup and was not verified in this publication session.
-- **Vault:** The drawer opens the private-note destination. Unlock state is maintained for a bounded authorization session; note access checks still apply.
-- **Settings:** The drawer opens appearance, lock, notification, storage/backup, and about controls. Some platform and distribution options remain partial or deferred; consult the [feature matrix](FEATURE_STATUS.md).

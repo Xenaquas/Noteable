@@ -124,16 +124,16 @@ When initiating **UI Modernization Phase 5**, the implementer has:
 
 ## 6. Phase 5 Final Handoff — 2026-11-05
 
-**Source baseline:** Phase 4 local HEAD `7a59226cc9f6d6cb193fad77554389a419f2c157` on `publish/notehaven-v1-local-history`. The final Phase 5 commit SHA is supplied in the final response because a commit cannot include its own hash. No push was performed.
+**Source baseline:** Phase 4 local HEAD `7a59226cc9f6d6cb193fad77554389a419f2c157`; audited Phase 5 candidate `74007ed36be180b70a4edfcce6d9634367b4f7ce`, followed by the task Undo correction and final Android smoke. The final commit SHA is supplied in the final response because a commit cannot include its own hash. No push was performed.
 
 ### 6.1 Verdicts
 
 - **UI DESIGN: PASS (qualified)** — Quiet Journal ownership and shared theme/motion/contrast decisions pass source and host review for U1–U16. U17 is deferred for six non-Roboto choices whose glyph rendering/offline delivery is not verified. Original audit images were unavailable for visual comparison.
-- **FEATURE PRESERVATION: PASS** — no repository/schema/auth/route/backup/Quill storage/task-event data model was intentionally redesigned. Host regression suite passed; no unverified Android-flow claim is made.
-- **ANDROID QA: PARTIAL** — evidence is from an Android 15/API 35 emulator only. ARTEMIS and physical-device acceptance were unavailable. The APK was built but not installed.
+- **FEATURE PRESERVATION: PASS** — no repository/schema/auth/route/backup/Quill storage/task-event data model was intentionally redesigned. Host regression suite and limited synthetic emulator flows passed; reminders, private authorization and all destination journeys were not tested end to end on device.
+- **ANDROID QA: PARTIAL** — the final x86_64 debug APK was installed and smoke-tested on an isolated Android 15/API 35 emulator. ARTEMIS journey execution and physical-device acceptance remain unavailable.
 - **SECURITY REGRESSION: NOT VERIFIED** — auth, locked-content authorization, and redaction source paths were not changed; host security/privacy tests pass, but no complete device security acceptance was run.
 - **QA DATA-PRESERVATION INCIDENT: FAIL** — see Section 6.4. The incident is a QA safety failure, not an identified app-source security regression.
-- **RELEASE READINESS: NO-GO** — do not release until emulator data is accounted for and a safe final-build Android journey is completed using ARTEMIS or an authorized device.
+- **RELEASE READINESS: NO-GO** — the prior emulator data-preservation incident remains unresolved, ARTEMIS journey execution was blocked, physical-device/security acceptance was not run, and U17 has six deferred font choices.
 
 ### 6.2 Work Completed and Current Status
 
@@ -148,25 +148,29 @@ When initiating **UI Modernization Phase 5**, the implementer has:
 
 - `flutter pub get`: PASS; no package upgrades applied (192 newer versions are incompatible with current constraints).
 - Focused Phase 5/theme/navigation/reminder suite: 63 pass; S14 Focus-chip contrast test: 1 pass separately.
-- `flutter test --no-pub --reporter compact`: 388 passed, 0 failed.
+- `flutter test --no-pub --reporter compact`: 390 passed, 0 failed in about 2m08s. It includes the task completion Undo and All-dashboard single-create regressions.
+- Focused post-correction reruns: `notehaven_home_ux_test.dart` 2 passed and `phase4_task_integrity_test.dart` 11 passed.
 - `flutter analyze --no-pub`: 0 issues.
-- `git diff --check` and staged diff check: PASS before commit.
-- `flutter build apk --debug --target-platform android-arm64`: PASS.
-- APK: `build/app/outputs/flutter-apk/app-debug.apk`; 150,037,110 bytes; SHA-256 `66FBBD2902CFDE03128FA7DA051B77C5F7A10A2B19610200F846D82E46094543`. Archive contains `lib/arm64-v8a/libflutter.so` and arm64 native libraries. This is a debug APK and it was not installed. Gradle/AGP/Kotlin forward-compatibility warnings did not fail the build.
+- `git diff --check`: PASS on the source and documentation tree before commit.
+- `flutter build apk --debug --split-per-abi --target-platform android-arm64,android-x64`: PASS. Both artifacts are installable debug APKs. Gradle/AGP/Kotlin forward-compatibility warnings did not fail the build.
+- Arm64 APK: `build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk`; 117,833,582 bytes; SHA-256 `381F8E848E1BC3D197C15698E0E8150A0CE3A8FA1839C776562C6AE79DB5947C`.
+- x86_64 APK: `build/app/outputs/flutter-apk/app-x86_64-debug.apk`; 103,895,441 bytes; SHA-256 `8219E2A7DFBCED6D3DD9EB9C5C51C03E6D57889B324AEA4CE9D615FB672ACCE0`. This exact build was installed on the isolated QA emulator and hot-reloaded after the final All-dashboard correction. Screenshots under `evidence/phase5/final-android/` were captured from this build. Package `com.example.digital_memory`, version `1.0.0`, versionCode 4001, minSdk 24, targetSdk 36 (arm64 split versionCode 2001).
+- Toolchain: Flutter 3.47.5 stable, Dart 3.13.4; emulator Android 15/API 35.
 - See [`IMPLEMENTATION_LOG.md`](IMPLEMENTATION_LOG.md) Section 11 for the full verification ledger and [`evidence/phase5/README.md`](evidence/phase5/README.md) for capture age/limits.
 
 ### 6.4 Android Evidence and Data-Preservation Incident
 
-- Emulator: `sdk_gphone64_x86_64`, Android 15/API 35, 1080×2400 physical pixels, 420 dpi (~411×914dp); not a physical phone. The latest installed-session capture predates final source edits. Schedule/Settings and other named historical captures are not final-build visual acceptance.
-- ARTEMIS MCP, DeepSeek, and ZCode were not available in the tool registry. No trace IDs, physical-device journey, or final-APK screenshot is claimed.
+- Final QA emulator: `sdk_gphone64_x86_64`, Android 15/API 35, 1080×2400 physical pixels, 420 dpi (~411×914dp); not a physical phone. The x86_64 split APK was installed with `adb install -r` on this separate, clean AVD; versionCode 4001, versionName 1.0.0. Final-source synthetic-content captures are in [`evidence/phase5/final-android/`](evidence/phase5/final-android/) and indexed in [`evidence/phase5/README.md`](evidence/phase5/README.md).
+- Direct ADB/UIAutomator smoke covered All/Notes/Tasks/Schedule switching, Drawer selection/destinations, contextual create menu, creating/saving/reopening a synthetic note with a synthetic existing-file attachment, task completion and Undo, Schedule Today/Week/date and synthetic event create/edit/delete, Settings System/Light/Dark and Material You/brand fallback, and screenshot capture. The task Undo snackbar was tapped after the fix and returned the task to Pending. No app crash was observed; filtered `AndroidRuntime:E` and `flutter:E` logcat returned no entries during the sampled interval. This is limited smoke evidence, not full Android journey acceptance. The QA AVD retains one synthetic note with attachment and one synthetic completed task; the synthetic event was deleted. No private/locked content was used.
+- ARTEMIS MCP tools were not exposed in the Codex tool registry. The installed local ARTEMIS CLI doctor reported runtime/system configuration, MCP host and connected emulator OK, but task execution is blocked by a missing Multimodal LLM API key; optional scrcpy is missing and the accessibility helper is pending. Therefore there are no ARTEMIS journeys or trace IDs. No physical-device test is claimed.
 - The supplied files were transcripts, not the original Claude/Gemini audits or eight reference screenshots. The originals could not be compared.
-- An earlier `flutter run -d emulator-5554` attempted to replace an installed package (version code 4001) with the local debug build (version code 1). Flutter reported `INSTALL_FAILED_VERSION_DOWNGRADE`, then automatically uninstalled the existing package before installing the debug build. This may have deleted that emulator installation's application data. No further install, uninstall, clear-data, or replacement action was taken. The prior app-data state is unknown and cannot be restored by this task.
+- An earlier `flutter run -d emulator-5554` attempted to replace an installed package (version code 4001) with the local debug build (version code 1). Flutter reported `INSTALL_FAILED_VERSION_DOWNGRADE`, then automatically uninstalled the existing package before installing the debug build. This may have deleted that original emulator installation's application data. No further install, uninstall, clear-data, or replacement action was performed on the affected `emulator-5554`. The separate clean QA AVD `emulator-5556` was used for the later install and smoke checks. The original emulator's prior app-data state is unknown and cannot be restored by this task.
 - `window_dump.xml` remains untracked user data and was excluded from the local commit.
 
 ### 6.5 Independent Review and Stop Gate
 
 - The isolated EGM design critic gave the contract a conditional pass and found no remaining reviewed source-level blocker. The remaining blocker is final visual/device acceptance evidence.
-- The EGM implementation-readiness review confirmed the U17 deferral, Android limitation, and artifact hash; its requests for refreshed verification and a frozen local candidate were completed. See [`evidence/phase5/goldfish_review_report.md`](evidence/phase5/goldfish_review_report.md).
+- The earlier EGM implementation-readiness review confirmed the U17 deferral and identified stale verification statements that this handoff refreshes. A final independent review of the updated evidence and frozen candidate is recorded in [`evidence/phase5/goldfish_review_report.md`](evidence/phase5/goldfish_review_report.md).
 - The source-to-contract drift report is [`2026-11-05_DRIFT_REPORT.md`](2026-11-05_DRIFT_REPORT.md).
 - **Phase 5 source and host verification are complete.** No Phase 6 work was started; stop here as requested.
 

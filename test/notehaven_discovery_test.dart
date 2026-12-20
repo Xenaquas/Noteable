@@ -57,14 +57,20 @@ void main() {
           );
           await pumpUntil(
             tester,
-            () => find.text('PUBLIC TITLE', skipOffstage: false).evaluate().isNotEmpty,
+            () => find
+                .text('PUBLIC TITLE', skipOffstage: false)
+                .evaluate()
+                .isNotEmpty,
           );
           await tester.pump(const Duration(milliseconds: 400));
-          expect(
-            tester.widget<TabBar>(find.byType(TabBar)).controller!.index,
-            1,
+          final notesNav = tester.widget<Semantics>(
+            find.byKey(const ValueKey('shell-nav-1')),
           );
-          expect(find.text('Search notes'), findsOneWidget);
+          expect(notesNav.properties.selected, isTrue);
+          expect(
+            find.text('Your notes, captured and organized.'),
+            findsOneWidget,
+          );
           expect(tester.takeException(), isNull);
           void expectPrivateRedacted() {
             final tree = tester
@@ -90,7 +96,7 @@ void main() {
           expect(vm.sortOption, SortOption.title);
           expect(vm.notes.singleWhere((n) => n.id == 1).isPinned, isTrue);
           expectPrivateRedacted();
-          await tester.tap(find.text('Search notes'));
+          await tester.tap(find.byTooltip('Search notes, tasks and schedule'));
           await pumpUntil(
             tester,
             () => find.byType(SearchScreen).evaluate().isNotEmpty,
@@ -102,6 +108,7 @@ void main() {
           expect(find.widgetWithText(ChoiceChip, 'All'), findsOneWidget);
           expect(find.widgetWithText(ChoiceChip, 'Notes'), findsOneWidget);
           expect(find.widgetWithText(ChoiceChip, 'Tasks'), findsOneWidget);
+          expect(find.widgetWithText(ChoiceChip, 'Schedule'), findsOneWidget);
           await tester.enterText(field, 'PRIVATE');
           await tester.pump(const Duration(milliseconds: 320));
           final search = ProviderScope.containerOf(

@@ -302,10 +302,18 @@ class SchedulesDao extends DatabaseAccessor<AppDriftDatabase>
         return (select(schedules)..where(
               (s) =>
                   s.startAt.isSmallerOrEqualValue(endUtc) &
-                  s.endAt.isBiggerOrEqualValue(startUtc),
+                  ((s.endAt.isNull() &
+                          s.startAt.isBiggerOrEqualValue(startUtc)) |
+                      s.endAt.isBiggerOrEqualValue(startUtc)),
             ))
             .get();
       });
+
+  Future<List<Schedule>> allSchedules() => WorkspaceAccess.run(() async {
+    return (select(
+      schedules,
+    )..orderBy([(s) => OrderingTerm.desc(s.startAt)])).get();
+  });
 
   Future<void> deleteSchedule(int id) => WorkspaceAccess.run(
     () async => (delete(schedules)..where((s) => s.id.equals(id))).go(),

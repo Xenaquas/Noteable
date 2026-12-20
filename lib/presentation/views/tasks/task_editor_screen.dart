@@ -9,6 +9,7 @@ import '../../view_models/tasks_vm.dart';
 import '../../widgets/canvas_scaffold.dart';
 import '../note_preview/note_preview_screen.dart';
 import '../../view_models/di.dart';
+import '../../widgets/motion_aware_pickers.dart';
 part 'subtask_draft.dart';
 
 class TaskEditorScreen extends ConsumerStatefulWidget {
@@ -430,11 +431,17 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
       fillColor: colors.surfaceContainerLow,
       border: OutlineInputBorder(
         borderRadius: AppRadii.lgRadius,
-        borderSide: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.35), width: 1.0),
+        borderSide: BorderSide(
+          color: colors.outlineVariant.withValues(alpha: 0.35),
+          width: 1.0,
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: AppRadii.lgRadius,
-        borderSide: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.35), width: 1.0),
+        borderSide: BorderSide(
+          color: colors.outlineVariant.withValues(alpha: 0.35),
+          width: 1.0,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: AppRadii.lgRadius,
@@ -650,8 +657,11 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   Future<void> _pickNote() async {
     final selected = await showModalBottomSheet<NoteEntity>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadii.sheetTopRadius,
+      ),
       showDragHandle: true,
       builder: (_) => const _NotePickerSheet(),
     );
@@ -667,9 +677,10 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   Future<void> _save() async {
     if (_hydrating || _loadFailed || _saving) return;
     if (_titleCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Title required')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Title required')),
+        snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+      );
       return;
     }
     setState(() => _saving = true);
@@ -708,7 +719,10 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
             : warning;
         Navigator.of(context).pop();
         if (reminderNotice != null) {
-          messenger.showSnackBar(SnackBar(content: Text(reminderNotice)));
+          messenger.showSnackBar(
+            SnackBar(content: Text(reminderNotice)),
+            snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+          );
         }
       }
     } catch (_) {
@@ -717,6 +731,7 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
           const SnackBar(
             content: Text('Task could not be saved. Your edits are retained.'),
           ),
+          snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
         );
       }
     } finally {
@@ -727,8 +742,11 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   Future<void> _pickDueSheet() async {
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       showDragHandle: true,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadii.sheetTopRadius,
+      ),
       builder: (_) {
         return _DatePickerSheet(
           initial: _dueAt,
@@ -741,8 +759,11 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   Future<void> _pickReminderSheet() async {
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       showDragHandle: true,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadii.sheetTopRadius,
+      ),
       builder: (_) {
         return _DatePickerSheet(
           initial: _reminderAt,
@@ -765,7 +786,10 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
   void _showPrioritySheet(ColorScheme colors) {
     showModalBottomSheet<void>(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadii.sheetTopRadius,
+      ),
       showDragHandle: true,
       builder: (_) => SafeArea(
         child: Column(
@@ -805,8 +829,11 @@ class _TaskEditorScreenState extends ConsumerState<TaskEditorScreen> {
     final controller = TextEditingController();
     return showDialog<String>(
       context: context,
+      animationStyle: AppMotion.reducedMotionOverride(context),
       builder: (ctx) => AlertDialog(
-        shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadii.dialogRadius,
+        ),
         title: const Text('Add subtask'),
         content: TextField(
           controller: controller,
@@ -900,11 +927,17 @@ class _NotePickerSheetState extends ConsumerState<_NotePickerSheet> {
                     fillColor: colors.surfaceContainerLow,
                     border: OutlineInputBorder(
                       borderRadius: AppRadii.fullRadius,
-                      borderSide: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.35), width: 1.0),
+                      borderSide: BorderSide(
+                        color: colors.outlineVariant.withValues(alpha: 0.35),
+                        width: 1.0,
+                      ),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: AppRadii.fullRadius,
-                      borderSide: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.35), width: 1.0),
+                      borderSide: BorderSide(
+                        color: colors.outlineVariant.withValues(alpha: 0.35),
+                        width: 1.0,
+                      ),
                     ),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 20,
@@ -1005,7 +1038,7 @@ class _DatePickerSheetState extends State<_DatePickerSheet> {
           ),
           TextButton.icon(
             onPressed: () async {
-              final picked = await showDatePicker(
+              final picked = await showMotionAwareDatePicker(
                 context: context,
                 initialDate: _selected ?? now,
                 firstDate: now.subtract(const Duration(days: 1)),
@@ -1025,7 +1058,7 @@ class _DatePickerSheetState extends State<_DatePickerSheet> {
           if (widget.includeTime)
             TextButton.icon(
               onPressed: () async {
-                final time = await showTimePicker(
+                final time = await showMotionAwareTimePicker(
                   context: context,
                   initialTime: TimeOfDay.now(),
                 );

@@ -24,6 +24,31 @@ abstract final class AppSpacing {
   static const double xxxl = 32.0;
 }
 
+/// Scroll clearance for content that may pass behind the shared create FAB.
+abstract final class AppShellInsets {
+  /// Keeps the last scrollable control above the shell's end-aligned FAB.
+  ///
+  /// The default extended FAB is 56dp tall. At larger text scales, reserve a
+  /// little more for its scaled label, then include the Scaffold's 16dp float
+  /// margin and a 12dp visual gap. SafeArea already accounts for system bars.
+  static double floatingActionContentClearance(BuildContext context) {
+    final scaledLabelHeight = MediaQuery.textScalerOf(context).scale(14) + 32;
+    final fabHeight = scaledLabelHeight > 56 ? scaledLabelHeight : 56.0;
+    return fabHeight + AppSpacing.lg + AppSpacing.md;
+  }
+
+  /// Places floating snackbars above the shared create control and bottom
+  /// navigation instead of letting a shell overlay cover either one.
+  static EdgeInsets floatingActionSnackBarMargin(BuildContext context) {
+    return EdgeInsets.fromLTRB(
+      AppSpacing.lg,
+      AppSpacing.sm,
+      AppSpacing.lg,
+      floatingActionContentClearance(context),
+    );
+  }
+}
+
 /// Unified corner radius scale for NoteHaven components.
 abstract final class AppRadii {
   /// 4dp (Status indicator pills, scroll thumb indicators).
@@ -87,6 +112,13 @@ abstract final class AppMotion {
   /// Returns effective duration honoring accessibility motion preference.
   static Duration effective(BuildContext context, Duration standard) {
     return MediaQuery.disableAnimationsOf(context) ? Duration.zero : standard;
+  }
+
+  /// Returns the Material override used by route and overlay transitions.
+  static AnimationStyle? reducedMotionOverride(BuildContext context) {
+    return MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null;
   }
 }
 

@@ -29,7 +29,7 @@ class AppSettingsState {
     this.canvasColor,
     this.textColor,
     this.highlightColor,
-    this.useDynamicColor = true,
+    this.useDynamicColor = false,
   });
 
   AppSettingsState copyWith({
@@ -43,6 +43,7 @@ class AppSettingsState {
     Color? canvasColor,
     Color? textColor,
     Color? highlightColor,
+    bool clearHighlightColor = false,
     bool? useDynamicColor,
   }) {
     return AppSettingsState(
@@ -55,7 +56,9 @@ class AppSettingsState {
       keepScreenOn: keepScreenOn ?? this.keepScreenOn,
       canvasColor: canvasColor ?? this.canvasColor,
       textColor: textColor ?? this.textColor,
-      highlightColor: highlightColor ?? this.highlightColor,
+      highlightColor: clearHighlightColor
+          ? null
+          : highlightColor ?? this.highlightColor,
       useDynamicColor: useDynamicColor ?? this.useDynamicColor,
     );
   }
@@ -154,6 +157,11 @@ class AppSettingsViewModel extends StateNotifier<AppSettingsState> {
   Future<void> setHighlightColor(Color color) async {
     state = state.copyWith(highlightColor: color);
     await _source.setHighlightColor(color);
+  }
+
+  Future<void> clearHighlightColor() async {
+    await _source.clearHighlightColor();
+    state = state.copyWith(clearHighlightColor: true);
   }
 
   Future<void> setUseDynamicColor(bool enabled) async {

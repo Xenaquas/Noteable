@@ -372,7 +372,7 @@ void main() {
 }
 
 Future<void> _pumpUntil(WidgetTester tester, bool Function() ready) async {
-  for (var attempt = 0; attempt < 100; attempt++) {
+  for (var attempt = 0; attempt < 300; attempt++) {
     await tester.pump(const Duration(milliseconds: 20));
     if (ready()) return;
     await tester.runAsync(

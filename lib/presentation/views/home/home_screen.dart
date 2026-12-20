@@ -1,24 +1,26 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:animations/animations.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../../core/services/note_share_archive.dart';
 // ignore: depend_on_referenced_packages
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
-import 'package:sticky_headers/sticky_headers.dart';
 
 import '../../../core/constants/app_tokens.dart';
 import '../../../core/services/note_authorization.dart';
 import '../../../data/local/databases/app_drift_database.dart';
 import '../../../domain/entities/attachment_entity.dart';
 import '../../../domain/entities/note_entity.dart';
+import '../../shell/adaptive_navigation.dart';
+import '../../shell/app_destinations.dart';
+import '../../shell/radial_quick_create.dart';
 import '../../view_models/di.dart';
 import '../../view_models/home_vm.dart';
 import '../../widgets/note_card.dart';
@@ -32,15 +34,28 @@ import '../schedule/schedule_tab.dart';
 import '../../view_models/tasks_vm.dart';
 import '../../widgets/smooth_refresh_indicator.dart';
 import '../home/locked_notes_page.dart';
+import 'widgets/home_dashboard.dart';
 import 'widgets/locked_vault.dart';
+import 'widgets/notes_library_components.dart';
+import 'widgets/tasks_workspace_components.dart';
 import '../about/about_screen.dart';
 import '../settings/notification_center_screen.dart';
 
 double _fabClearance(BuildContext context) {
-  final bottomInset = MediaQuery.paddingOf(context).bottom;
-  final textScale =
-      (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.5);
-  return (56.0 * textScale) + 32.0 + bottomInset;
+  return math.max(
+    104.0,
+    AppShellInsets.floatingActionContentClearance(context) + 20.0,
+  );
+}
+
+enum _MoreAction {
+  sortNotes,
+  goToToday,
+  privateNotes,
+  fileManager,
+  reminders,
+  settings,
+  about,
 }
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -53,81 +68,27 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen>
-    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
-  static const _destinations = [
-    _NavDestination(
-      icon: Icons.dashboard_outlined,
-      selectedIcon: Icons.dashboard,
-      label: 'All',
-      route: '/all',
-    ),
-    _NavDestination(
-      icon: Icons.note_alt_outlined,
-      selectedIcon: Icons.note_alt,
-      label: 'Notes',
-      route: '/notes',
-    ),
-    _NavDestination(
-      icon: Icons.check_circle_outline,
-      selectedIcon: Icons.task_alt,
-      label: 'Tasks',
-      route: '/tasks',
-    ),
-    _NavDestination(
-      icon: Icons.calendar_today_outlined,
-      selectedIcon: Icons.calendar_month,
-      label: 'Schedule',
-      route: '/schedule',
-    ),
-    _NavDestination(
-      icon: Icons.lock_outline,
-      selectedIcon: Icons.lock,
-      label: 'Private notes',
-      route: '/private',
-    ),
-    _NavDestination(
-      icon: Icons.attach_file_outlined,
-      selectedIcon: Icons.attach_file,
-      label: 'File Manager',
-      route: '/attachments',
-    ),
-    _NavDestination(
-      icon: Icons.notifications_outlined,
-      selectedIcon: Icons.notifications,
-      label: 'Reminders',
-      route: '/reminders',
-    ),
-    _NavDestination(
-      icon: Icons.settings_outlined,
-      selectedIcon: Icons.settings,
-      label: 'Settings',
-      route: '/settings',
-    ),
-    _NavDestination(
-      icon: Icons.info_outline,
-      selectedIcon: Icons.info,
-      label: 'About',
-      route: '/about',
-    ),
-  ];
-
-  final ValueNotifier<bool> _fabVisible = ValueNotifier<bool>(true);
-  bool _creationOpen = false;
+    with WidgetsBindingObserver {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _openingEditor = false;
   bool _openingTask = false;
   bool _openingSchedule = false;
+  bool _quickCreateOpen = false;
+  bool _drawerOpen = false;
+  final FocusNode _menuFocus = FocusNode(debugLabel: 'navigation menu');
   int _scheduleRevision = 0;
+  DateTime? _scheduleInitialDay;
   late final VaultSession _vaultSession;
-  late final TabController _tabController;
+
+  late int _selectedIndex;
+  late Set<int> _visitedTabs;
 
   @override
   void initState() {
     super.initState();
     _vaultSession = VaultSession(ref.read(noteAuthorizationProvider));
-    final safeIndex = widget.initialTabIndex.clamp(0, 3);
-    _tabController =
-        TabController(length: 4, vsync: this, initialIndex: safeIndex);
-    _tabController.addListener(() => setState(() {}));
+    _selectedIndex = widget.initialTabIndex.clamp(0, AppTab.values.length - 1);
+    _visitedTabs = {_selectedIndex};
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await ref.read(homeVmProvider).init();
     });
@@ -136,8 +97,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   void dispose() {
-    _tabController.dispose();
-    _fabVisible.dispose();
+    _menuFocus.dispose();
     _vaultSession.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -155,44 +115,52 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (_openingEditor) return;
     _openingEditor = true;
     try {
-    final changed = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => NoteEditorScreen(noteId: id, heroTag: heroTag),
-      ),
-    );
-    if (changed == true && mounted) {
-      await ref.read(homeVmProvider).loadNotes();
+      final changed = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => NoteEditorScreen(noteId: id, heroTag: heroTag),
+        ),
+      );
+      if (changed == true && mounted) {
+        await ref.read(homeVmProvider).loadNotes();
+      }
+    } finally {
+      _openingEditor = false;
     }
-    } finally { _openingEditor = false; }
   }
 
   Future<void> _openTaskEditor({Task? task}) async {
     if (_openingTask) return;
     _openingTask = true;
     try {
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => TaskEditorScreen(task: task)));
-    if (mounted) {
-      await ref.read(tasksVmProvider).load();
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => TaskEditorScreen(task: task)));
+      if (mounted) {
+        await ref.read(tasksVmProvider).load();
+      }
+    } finally {
+      _openingTask = false;
     }
-    } finally { _openingTask = false; }
   }
 
   bool _isNavigating = false;
 
+  void _selectTab(int index) {
+    final safeIndex = index.clamp(0, AppTab.values.length - 1);
+    if (_selectedIndex == safeIndex && !_quickCreateOpen) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _selectedIndex = safeIndex;
+      _visitedTabs.add(safeIndex);
+      _quickCreateOpen = false;
+    });
+  }
+
   void _handleNav(String route) {
-    const tabs = ['/all', '/notes', '/tasks', '/schedule'];
-    final index = tabs.indexOf(route);
-    if (index >= 0) {
-      if (_tabController.index != index) {
-        if (MediaQuery.disableAnimationsOf(context)) {
-          _tabController.index = index;
-        } else {
-          _tabController.animateTo(index);
-        }
-      }
+    final tab = appTabForRoute(route);
+    if (tab != null) {
+      _selectTab(tab.index);
       return;
     }
     if (route == '/private') {
@@ -200,9 +168,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       return;
     }
     if (route == '/attachments') {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const AttachmentsScreen()),
-      );
+      _openUtility(const AttachmentsScreen());
       return;
     }
     if (route == '/reminders') {
@@ -212,7 +178,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       return;
     }
     if (route == '/backup') {
-      _openSettings();
+      _openSettings(showBackup: true);
       return;
     }
     if (route == '/settings') {
@@ -220,19 +186,117 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       return;
     }
     if (route == '/about') {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const AboutScreen()),
-      );
+      _openUtility(const AboutScreen());
       return;
     }
   }
 
-  Future<void> _openSettings() async {
+  void _setQuickCreateOpen(bool open) {
+    if (_quickCreateOpen == open) return;
+    setState(() {
+      _quickCreateOpen = open;
+    });
+  }
+
+  void _handleEscape() {
+    if (_drawerOpen || (_scaffoldKey.currentState?.isDrawerOpen ?? false)) {
+      _scaffoldKey.currentState?.closeDrawer();
+      return;
+    }
+    if (_quickCreateOpen) {
+      _setQuickCreateOpen(false);
+      return;
+    }
+    if (_selectedIndex != AppTab.home.index) {
+      _selectTab(AppTab.home.index);
+    }
+  }
+
+  Future<void> _openSearch() async {
+    _setQuickCreateOpen(false);
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SearchScreen(
+          onOpenSchedule: (schedule) {
+            if (!mounted) return;
+            Navigator.of(context).pop();
+            setState(() {
+              _selectedIndex = AppTab.schedule.index;
+              _visitedTabs.add(AppTab.schedule.index);
+              _scheduleInitialDay = schedule.startAt.toLocal();
+              _scheduleRevision++;
+              _quickCreateOpen = false;
+            });
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openNotePreview(NoteEntity note) async {
+    final id = note.id;
+    if (id == null) return;
+    if (note.isLocked) {
+      final authorized = await ref
+          .read(lockServiceProvider)
+          .authorizeNote(context: context, noteId: id);
+      if (!authorized || !mounted) return;
+    }
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => NotePreviewScreen(noteId: id)));
+  }
+
+  Future<void> _handleMoreAction(_MoreAction action) async {
+    _setQuickCreateOpen(false);
+    switch (action) {
+      case _MoreAction.sortNotes:
+        _showSortSheet(ref.read(homeVmProvider));
+        break;
+      case _MoreAction.goToToday:
+        setState(() {
+          _scheduleInitialDay = null;
+          _scheduleRevision++;
+        });
+        break;
+      case _MoreAction.privateNotes:
+        await _openPrivateNotes();
+        break;
+      case _MoreAction.fileManager:
+        _handleNav('/attachments');
+        break;
+      case _MoreAction.reminders:
+        _handleNav('/reminders');
+        break;
+      case _MoreAction.settings:
+        _handleNav('/settings');
+        break;
+      case _MoreAction.about:
+        _handleNav('/about');
+        break;
+    }
+  }
+
+  Future<void> _openUtility(Widget screen) async {
+    if (_isNavigating || !mounted) return;
+    _isNavigating = true;
+    try {
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => screen));
+    } finally {
+      _isNavigating = false;
+    }
+  }
+
+  Future<void> _openSettings({bool showBackup = false}) async {
     if (_isNavigating || !mounted) return;
     _isNavigating = true;
     try {
       await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const SettingsScreen()),
+        MaterialPageRoute(
+          builder: (_) => SettingsScreen(showBackup: showBackup),
+        ),
       );
     } finally {
       if (mounted) {
@@ -253,18 +317,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         return;
       }
       final vm = ref.read(homeVmProvider);
-      final notes = <NoteEntity>[];
-      for (final summary in vm.notes.where((note) => note.isLocked)) {
-        final note = await ref
-            .read(noteRepoProvider)
-            .getNote(summary.id!, operation: NoteOperation.read);
-        if (note != null) notes.add(note);
-      }
       if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => LockedNotesPage(
-            notes: notes,
+            notes: vm.notes.where((note) => note.isLocked).toList(),
             attachmentsFor: vm.attachmentsFor,
             vaultSession: _vaultSession,
           ),
@@ -281,6 +338,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final colors = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -336,7 +394,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Widget build(BuildContext context) {
     final vm = ref.watch(homeVmProvider);
     final colors = Theme.of(context).colorScheme;
-    final greeting = _greeting();
 
     ref.listen(homeVmProvider, (prev, next) {
       if (next.error != null && next.error != prev?.error) {
@@ -344,341 +401,497 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           SnackBar(
             content: Text('Error loading notes: ${next.error}'),
             backgroundColor: colors.error,
+            behavior: SnackBarBehavior.floating,
+            margin: AppShellInsets.floatingActionSnackBarMargin(context),
           ),
+          snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
         );
       }
     });
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final notesPane = _NotesPane(
-          vm: vm,
-          viewMode: vm.viewMode,
-          onRefresh: () => ref.read(homeVmProvider).loadNotes(),
-          onOpenEditor: _openEditor,
-          onScrollDirectionChanged: (isUp) => _fabVisible.value = isUp,
-          onSearch: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const SearchScreen()),
-          ),
-        );
+        final width = constraints.maxWidth;
+        final largeText = MediaQuery.textScalerOf(context).scale(14) > 18.5;
+        final availableContentWidth = width;
+        final constrainedContentWidth =
+            availableContentWidth > ShellBreakpoints.contentMaxWidth
+            ? ShellBreakpoints.contentMaxWidth
+            : availableContentWidth;
+        final fabTrailingInset =
+            ((availableContentWidth - constrainedContentWidth) / 2) +
+            AppSpacing.lg;
 
-        final tasksPane = _TasksPane(
-          onOpenTaskEditor: _openTaskEditor,
-          onOpenNote: _openEditor,
-        );
+        final content = _constrainContent(_buildTabContent(vm));
+        final mainBody = SafeArea(top: false, bottom: false, child: content);
 
-        final allPane = _AllPane(
-          notesVm: vm,
-          greeting: greeting,
-          onOpenNote: _openEditor,
-          onOpenTaskEditor: _openTaskEditor,
-          onShowTasks: () => _tabController.animateTo(2),
-          onShowNotes: () => _tabController.animateTo(1),
-          vaultSession: _vaultSession,
-        );
-
-        final tabbedContent = TabBarView(
-          controller: _tabController,
-          children: [
-            allPane,
-            notesPane,
-            tasksPane,
-            ScheduleTab(
-              key: ValueKey(_scheduleRevision),
-              showLocalCreationActions: false,
-            ),
-          ],
-        );
-
-        final body = SafeArea(child: tabbedContent);
-
-        final fab = _buildFab(colors);
-
-        return Scaffold(
-          backgroundColor: colors.surface,
-          drawer: _AppDrawer(
-            destinations: _destinations,
-            selectedIndex: _tabController.index,
-            onSelect: _handleNav,
-          ),
-          appBar: AppBar(
-            centerTitle: false,
-            leading: Builder(
-              builder: (ctx) => IconButton(
-                icon: const Icon(Icons.menu),
-                tooltip: 'Open navigation menu',
-                onPressed: () => Scaffold.of(ctx).openDrawer(),
+        return PopScope(
+          canPop:
+              _selectedIndex == AppTab.home.index &&
+              !_quickCreateOpen &&
+              !_drawerOpen,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            final scaffold = _scaffoldKey.currentState;
+            if (_drawerOpen || (scaffold?.isDrawerOpen ?? false)) {
+              scaffold?.closeDrawer();
+              return;
+            }
+            if (_quickCreateOpen) {
+              _setQuickCreateOpen(false);
+              return;
+            }
+            if (_selectedIndex != AppTab.home.index) {
+              _selectTab(AppTab.home.index);
+            }
+          },
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): _handleEscape,
+              const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+                  _openSearch,
+              const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
+                  _openSearch,
+            },
+            child: Focus(
+              autofocus: true,
+              child: Scaffold(
+                key: _scaffoldKey,
+                onDrawerChanged: (open) {
+                  if (_drawerOpen != open) {
+                    setState(() => _drawerOpen = open);
+                    if (!open) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted &&
+                            (ModalRoute.of(context)?.isCurrent ?? false)) {
+                          _menuFocus.requestFocus();
+                        }
+                      });
+                    }
+                  }
+                },
+                backgroundColor: colors.surface,
+                drawer: _AppDrawer(
+                  selectedTab: AppTab.values[_selectedIndex],
+                  onSelect: _handleNav,
+                ),
+                appBar: _buildFloatingSearchPillBar(context, vm, width, largeText),
+                bottomNavigationBar: NoteHavenBottomNavigation(
+                  selectedTab: AppTab.values[_selectedIndex],
+                  onSelected: (tab) => _selectTab(tab.index),
+                ),
+                body: Stack(
+                  children: [
+                    Positioned.fill(
+                      key: const ValueKey('shell-content'),
+                      child: mainBody,
+                    ),
+                    if (_quickCreateOpen)
+                      Positioned.fill(
+                        key: const ValueKey('quick-create-scrim'),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _setQuickCreateOpen(false),
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                    Positioned(
+                      key: const ValueKey('quick-create-anchor'),
+                      right: fabTrailingInset,
+                      bottom: AppSpacing.lg,
+                      child: RadialQuickCreate(
+                        expanded: _quickCreateOpen,
+                        onExpandedChanged: _setQuickCreateOpen,
+                        primaryLabel: _primaryCreateLabel,
+                        primaryIcon: _primaryCreateIcon,
+                        onPrimary: _primaryCreateAction,
+                        onCreateNote: () => _openEditor(),
+                        onCreateTask: () => _openTaskEditor(),
+                        onCreateEvent: _createSchedule,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            title: const Text(
-              'NoteHaven',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            actions: [
-              if (_tabController.index == 1) ...[
-                AnimatedSwitcher(
-                  duration: AppMotion.effective(context, AppMotion.fast),
-                  transitionBuilder: (child, animation) {
-                    return RotationTransition(
-                      turns: Tween<double>(
-                        begin: 0.0,
-                        end: 1.0,
-                      ).animate(animation),
-                      child: FadeTransition(opacity: animation, child: child),
-                    );
-                  },
-                  child: IconButton(
-                    key: ValueKey<ViewMode>(vm.viewMode),
-                    icon: Icon(
-                      vm.viewMode == ViewMode.grid
-                          ? Icons.view_agenda_outlined
-                          : Icons.grid_view,
-                    ),
-                    tooltip: vm.viewMode == ViewMode.grid
-                        ? 'Switch to List view'
-                        : 'Switch to Grid view',
-                    onPressed: () async {
-                      await ref.read(homeVmProvider).toggleViewMode();
-                    },
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.sort),
-                  tooltip: 'Sort notes',
-                  onPressed: () => _showSortSheet(vm),
-                ),
-              ],
-              if (_tabController.index == 3)
-                IconButton(
-                  icon: const Icon(Icons.today_outlined),
-                  tooltip: 'Today',
-                  onPressed: () => setState(() => _scheduleRevision++),
-                ),
-            ],
-            bottom: TabBar(
-              controller: _tabController,
-              isScrollable: constraints.maxWidth < 600 &&
-                  MediaQuery.textScalerOf(context).scale(14) > 20,
-              indicatorSize: TabBarIndicatorSize.label,
-              dividerColor: Colors.transparent,
-              overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
-                if (states.contains(WidgetState.pressed)) {
-                  return colors.primary.withValues(alpha: 0.12);
-                }
-                if (states.contains(WidgetState.focused)) {
-                  return colors.primary.withValues(alpha: 0.16);
-                }
-                if (states.contains(WidgetState.hovered)) {
-                  return colors.primary.withValues(alpha: 0.08);
-                }
-                return null;
-              }),
-              splashBorderRadius: BorderRadius.circular(20),
-              tabs: const [
-                Tab(text: 'All'),
-                Tab(text: 'Notes'),
-                Tab(text: 'Tasks'),
-                Tab(text: 'Schedule'),
-              ],
-            ),
           ),
-          floatingActionButton: ValueListenableBuilder<bool>(
-            valueListenable: _fabVisible,
-            builder: (context, visible, child) {
-              final fabDuration = AppMotion.effective(context, AppMotion.fab);
-              return AnimatedSlide(
-                duration: fabDuration,
-                offset: visible ? Offset.zero : const Offset(0, 0.4),
-                curve: AppMotion.curveDefault,
-                child: AnimatedOpacity(
-                  duration: fabDuration,
-                  opacity: visible ? 1 : 0,
-                  child: child,
-                ),
-              );
-            },
-            child: fab,
-          ),
-          body: body,
         );
       },
     );
+  }
+
+  Widget _buildTabContent(HomeViewModel vm) {
+    final pages = <Widget>[
+      _AllPane(
+        onOpenNote: _openNotePreview,
+        onOpenTaskEditor: _openTaskEditor,
+        onShowTasks: () => _selectTab(AppTab.tasks.index),
+        onShowNotes: () => _selectTab(AppTab.notes.index),
+        onShowSchedule: () => _selectTab(AppTab.schedule.index),
+        onCreateNote: _openEditor,
+        onCreateTask: _openTaskEditor,
+        vaultSession: _vaultSession,
+      ),
+      _NotesPane(
+        vm: vm,
+        viewMode: vm.viewMode,
+        onRefresh: () => ref.read(homeVmProvider).loadNotes(),
+        onOpenEditor: _openEditor,
+        onScrollDirectionChanged: (_) {},
+      ),
+      _TasksPane(
+        onOpenTaskEditor: _openTaskEditor,
+        onOpenNote: _openEditor,
+        onSearch: _openSearch,
+      ),
+      ScheduleTab(
+        key: ValueKey('shell-schedule-$_scheduleRevision'),
+        initialDay: _scheduleInitialDay,
+        showLocalCreationActions: false,
+        bottomContentInset: AppShellInsets.floatingActionContentClearance(
+          context,
+        ),
+      ),
+    ];
+
+    return IndexedStack(
+      index: _selectedIndex,
+      children: [
+        for (var i = 0; i < pages.length; i++)
+          _visitedTabs.contains(i)
+              ? KeyedSubtree(key: ValueKey('shell-page-$i'), child: pages[i])
+              : const SizedBox.shrink(),
+      ],
+    );
+  }
+
+  Widget _constrainContent(Widget child) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth > ShellBreakpoints.contentMaxWidth
+            ? ShellBreakpoints.contentMaxWidth
+            : constraints.maxWidth;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: width,
+            height: constraints.maxHeight,
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
+  PreferredSizeWidget _buildFloatingSearchPillBar(
+    BuildContext context,
+    HomeViewModel vm,
+    double width,
+    bool largeText,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final horizontalPadding = width >= 720 ? 24.0 : 12.0;
+    final isCompactWidth = width < 360;
+    final showSearchIcon = width >= 340;
+    final showViewToggle = _selectedIndex == AppTab.notes.index;
+    const pillHeight = 52.0;
+    const barHeight = pillHeight + 16.0;
+
+    return PreferredSize(
+      preferredSize: const Size.fromHeight(barHeight),
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: _quickCreateOpen
+            ? (_) => _setQuickCreateOpen(false)
+            : null,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            8,
+            horizontalPadding,
+            8,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: ShellBreakpoints.searchMaxWidth,
+              ),
+              child: Material(
+                key: const ValueKey('floating-search-pill'),
+                color: colors.surfaceContainerHigh,
+                surfaceTintColor: Colors.transparent,
+                elevation: 1,
+                shadowColor: colors.shadow.withValues(alpha: 0.14),
+                shape: StadiumBorder(
+                  side: BorderSide(
+                    color: colors.outlineVariant.withValues(alpha: 0.45),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: SizedBox(
+                  height: pillHeight,
+                  child: Row(
+                    children: [
+                      IconButton(
+                        focusNode: _menuFocus,
+                        icon: const Icon(Icons.menu),
+                        tooltip: 'Open navigation menu',
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        padding: EdgeInsets.zero,
+                        onPressed: () {
+                          _setQuickCreateOpen(false);
+                          _scaffoldKey.currentState?.openDrawer();
+                        },
+                      ),
+                      Expanded(
+                        child: Semantics(
+                          button: true,
+                          label: 'Search notes, tasks and schedule',
+                          onTap: _openSearch,
+                          excludeSemantics: true,
+                          child: Tooltip(
+                            message: 'Search notes, tasks and schedule',
+                            child: InkWell(
+                              key: const ValueKey('search-pill-trigger'),
+                              onTap: _openSearch,
+                              borderRadius: AppRadii.fullRadius,
+                              child: SizedBox(
+                                height: 48,
+                                child: Row(
+                                  children: [
+                                    if (showSearchIcon) ...[
+                                      Icon(
+                                        Icons.search_rounded,
+                                        size: 20,
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 8),
+                                    ],
+                                    Expanded(
+                                      child: Text(
+                                        isCompactWidth || largeText
+                                            ? 'Search'
+                                            : 'Search NoteHaven',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: textTheme.bodyLarge?.copyWith(
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (showViewToggle)
+                        IconButton(
+                          key: const ValueKey('search-pill-view-toggle'),
+                          icon: Icon(
+                            vm.viewMode == ViewMode.grid
+                                ? Icons.view_agenda_outlined
+                                : Icons.grid_view_rounded,
+                          ),
+                          tooltip: vm.viewMode == ViewMode.grid
+                              ? 'Switch to list view'
+                              : 'Switch to grid view',
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          padding: EdgeInsets.zero,
+                          onPressed: () {
+                            _setQuickCreateOpen(false);
+                            vm.setViewMode(
+                              vm.viewMode == ViewMode.grid
+                                  ? ViewMode.list
+                                  : ViewMode.grid,
+                            );
+                          },
+                        ),
+                      ListenableBuilder(
+                        listenable: _vaultSession,
+                        builder: (context, _) {
+                          final unlocked = _vaultSession.unlocked;
+                          return IconButton(
+                            key: const ValueKey('search-pill-vault-status'),
+                            icon: Icon(
+                              unlocked
+                                  ? Icons.lock_open_rounded
+                                  : Icons.lock_outline_rounded,
+                              color: unlocked
+                                  ? colors.primary
+                                  : colors.onSurfaceVariant,
+                            ),
+                            tooltip: unlocked
+                                ? 'Vault unlocked'
+                                : 'Private vault',
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            padding: EdgeInsets.zero,
+                            onPressed: () {
+                              _setQuickCreateOpen(false);
+                              _openPrivateNotes();
+                            },
+                          );
+                        },
+                      ),
+                      PopupMenuButton<_MoreAction>(
+                        key: const ValueKey('search-pill-more'),
+                        icon: const Icon(Icons.more_vert),
+                        tooltip: 'More options',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        onOpened: () => _setQuickCreateOpen(false),
+                        onSelected: _handleMoreAction,
+                        itemBuilder: (context) => _moreMenuItems(context),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      ),
+    );
+  }
+
+  List<PopupMenuEntry<_MoreAction>> _moreMenuItems(BuildContext context) {
+    final items = <PopupMenuEntry<_MoreAction>>[];
+
+    if (_selectedIndex == AppTab.notes.index) {
+      items.add(
+        PopupMenuItem(
+          value: _MoreAction.sortNotes,
+          child: _menuRow(Icons.sort, 'Sort notes'),
+        ),
+      );
+      items.add(const PopupMenuDivider());
+    }
+
+    if (_selectedIndex == AppTab.schedule.index) {
+      items.add(
+        PopupMenuItem(
+          value: _MoreAction.goToToday,
+          child: _menuRow(Icons.today_outlined, 'Go to today'),
+        ),
+      );
+      items.add(const PopupMenuDivider());
+    }
+
+    for (final destination in kAppUtilityDestinations) {
+      items.add(
+        PopupMenuItem(
+          value: _moreActionForRoute(destination.route),
+          child: _menuRow(destination.icon, destination.label),
+        ),
+      );
+    }
+    return items;
+  }
+
+  Widget _menuRow(IconData icon, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 20),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ],
+    );
+  }
+
+  _MoreAction _moreActionForRoute(String route) {
+    return switch (route) {
+      '/private' => _MoreAction.privateNotes,
+      '/attachments' => _MoreAction.fileManager,
+      '/reminders' => _MoreAction.reminders,
+      '/settings' => _MoreAction.settings,
+      '/about' => _MoreAction.about,
+      _ => _MoreAction.about,
+    };
   }
 
   Future<void> _createSchedule() async {
     if (_openingSchedule) return;
     _openingSchedule = true;
     try {
-    final now = DateTime.now();
-    final result = await showModalBottomSheet<QuickAddResult>(
-      context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true,
-      builder: (_) => QuickAddScheduleSheet(initialStart: DateTime(now.year, now.month, now.day, now.hour)),
-    );
-    if (result == null || !mounted) return;
-    final start = result.isAllDay ? DateTime.utc(result.start.year, result.start.month, result.start.day) : result.start.toUtc();
-    await ref.read(scheduleRepoProvider).upsertSchedule(
-      title: result.title.trim().isEmpty ? 'Schedule' : result.title.trim(),
-      description: result.description, location: result.location,
-      startAtUtc: start, endAtUtc: start.add(result.isAllDay ? const Duration(days: 1) : result.duration),
-      isAllDay: result.isAllDay,
-    );
-    if (mounted) setState(() => _scheduleRevision++);
-    } finally { _openingSchedule = false; }
-  }
-
-  Future<void> _showCreationOptions() async {
-    if (_creationOpen) return;
-    _creationOpen = true;
-    FocusScope.of(context).unfocus();
-    final colors = Theme.of(context).colorScheme;
-    try {
-      final choice = await showModalBottomSheet<String>(
+      final now = DateTime.now();
+      final result = await showModalBottomSheet<QuickAddResult>(
         context: context,
-        useSafeArea: true,
+        sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
         isScrollControlled: true,
+        useSafeArea: true,
         showDragHandle: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadii.sheetTopRadius,
-        ),
-        builder: (ctx) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Text(
-                  'Create new',
-                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              ListTile(
-                shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
-                leading: Icon(Icons.note_add_outlined, color: colors.primary),
-                title: const Text('Text note', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('Write a thought, memo, or rich note'),
-                onTap: () => Navigator.pop(ctx, 'Text note'),
-              ),
-              ListTile(
-                shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
-                leading: Icon(Icons.task_alt, color: colors.primary),
-                title: const Text('Task', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('Add a to-do with due date and priority'),
-                onTap: () => Navigator.pop(ctx, 'Task'),
-              ),
-              ListTile(
-                shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
-                leading: Icon(Icons.event_outlined, color: colors.primary),
-                title: const Text('Schedule event', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('Block time on your daily schedule'),
-                onTap: () => Navigator.pop(ctx, 'Schedule event'),
-              ),
-            ],
-          ),
+        builder: (_) => QuickAddScheduleSheet(
+          initialStart: DateTime(now.year, now.month, now.day, now.hour),
         ),
       );
-      if (!mounted) return;
-      if (choice == 'Text note') await _openEditor();
-      if (choice == 'Task') await _openTaskEditor();
-      if (choice == 'Schedule event') await _createSchedule();
+      if (result == null || !mounted) return;
+      final start = result.isAllDay
+          ? DateTime.utc(
+              result.start.year,
+              result.start.month,
+              result.start.day,
+            )
+          : result.start.toUtc();
+      await ref
+          .read(scheduleRepoProvider)
+          .upsertSchedule(
+            title: result.title.trim().isEmpty
+                ? 'Schedule'
+                : result.title.trim(),
+            description: result.description,
+            location: result.location,
+            startAtUtc: start,
+            endAtUtc: result.endUtcFor(null),
+            isAllDay: result.isAllDay,
+            reminderAtUtc: result.reminderOffset != null
+                ? start.subtract(result.reminderOffset!)
+                : null,
+            noteId: result.noteId,
+          );
+      if (mounted) setState(() => _scheduleRevision++);
     } finally {
-      _creationOpen = false;
+      _openingSchedule = false;
     }
   }
 
-  Widget _buildFab(ColorScheme colors) {
-    final tab = _tabController.index;
-    final isCompact = MediaQuery.sizeOf(context).width < 420 &&
-        MediaQuery.textScalerOf(context).scale(1) > 1.5;
+  String get _primaryCreateLabel => switch (AppTab.values[_selectedIndex]) {
+    AppTab.home || AppTab.notes => 'New note',
+    AppTab.tasks => 'New task',
+    AppTab.schedule => 'New event',
+  };
 
-    final primaryIcon = tab == 2
-        ? Icons.task_alt
-        : tab == 3
-            ? Icons.event_outlined
-            : Icons.note_add_outlined;
+  IconData get _primaryCreateIcon => switch (AppTab.values[_selectedIndex]) {
+    AppTab.home || AppTab.notes => Icons.edit_outlined,
+    AppTab.tasks => Icons.add_task,
+    AppTab.schedule => Icons.event_outlined,
+  };
 
-    final primaryLabel = tab == 2
-        ? 'New task'
-        : tab == 3
-            ? 'New event'
-            : 'New note';
-
-    void onPrimaryTap() {
-      if (tab == 2) {
-        _openTaskEditor();
-      } else if (tab == 3) {
-        _createSchedule();
-      } else {
-        _openEditor();
-      }
-    }
-
-    return Material(
-      elevation: 3,
-      shape: const StadiumBorder(),
-      color: colors.primaryContainer,
-      clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (isCompact)
-              FloatingActionButton(
-                heroTag: 'primary-create',
-                elevation: 0,
-                focusElevation: 0,
-                hoverElevation: 0,
-                highlightElevation: 0,
-                backgroundColor: colors.primaryContainer,
-                foregroundColor: colors.onPrimaryContainer,
-                tooltip: primaryLabel,
-                onPressed: onPrimaryTap,
-                child: Icon(primaryIcon),
-              )
-            else
-              FloatingActionButton.extended(
-                heroTag: 'primary-create',
-                elevation: 0,
-                focusElevation: 0,
-                hoverElevation: 0,
-                highlightElevation: 0,
-                backgroundColor: colors.primaryContainer,
-                foregroundColor: colors.onPrimaryContainer,
-                onPressed: onPrimaryTap,
-                icon: Icon(primaryIcon),
-                label: Text(
-                  primaryLabel,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            VerticalDivider(
-              width: 1,
-              thickness: 1,
-              color: colors.onPrimaryContainer.withValues(alpha: 0.15),
-            ),
-            FloatingActionButton.small(
-              heroTag: 'expand-create',
-              elevation: 0,
-              focusElevation: 0,
-              hoverElevation: 0,
-              highlightElevation: 0,
-              backgroundColor: colors.primaryContainer,
-              foregroundColor: colors.onPrimaryContainer,
-              tooltip: 'More creation options',
-              onPressed: _showCreationOptions,
-              child: const Icon(Icons.expand_less),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Future<void> Function() get _primaryCreateAction =>
+      switch (AppTab.values[_selectedIndex]) {
+        AppTab.home || AppTab.notes => () => _openEditor(),
+        AppTab.tasks => () => _openTaskEditor(),
+        AppTab.schedule => _createSchedule,
+      };
 
   String _sortLabel(SortOption o) {
     switch (o) {
@@ -690,19 +903,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         return 'Title';
     }
   }
-
-  String _greeting() {
-    final hour = DateTime.now().hour;
-    if (hour >= 5 && hour < 12) {
-      return 'Good morning';
-    } else if (hour >= 12 && hour < 17) {
-      return 'Good afternoon';
-    } else if (hour >= 17 && hour < 22) {
-      return 'Good evening';
-    } else {
-      return 'Good night';
-    }
-  }
 }
 
 class _NotesPane extends ConsumerWidget {
@@ -712,7 +912,6 @@ class _NotesPane extends ConsumerWidget {
     required this.onRefresh,
     required this.onOpenEditor,
     required this.onScrollDirectionChanged,
-    required this.onSearch,
   });
 
   final HomeViewModel vm;
@@ -720,44 +919,48 @@ class _NotesPane extends ConsumerWidget {
   final Future<void> Function() onRefresh;
   final void Function({int? id, String? heroTag}) onOpenEditor;
   final void Function(bool isScrollingUp) onScrollDirectionChanged;
-  final VoidCallback onSearch;
 
-  String attachmentsDigest(
-    List<NoteEntity> notes,
-    List<AttachmentEntity> Function(int?) provider,
-  ) {
-    final buffer = StringBuffer();
-    for (final n in notes) {
-      buffer.write('${n.id}-${provider(n.id).length};');
-    }
-    return buffer.toString();
-  }
-
-  int _crossAxisCount(double width) {
-    if (viewMode == ViewMode.list) return 1;
-    if (width >= 1200) return 4;
-    if (width >= 900) return 3;
-    if (width >= 600) return 2;
-    return 1;
+  int _gridColumns(BuildContext context, double width) {
+    final textScale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
+      1.0,
+      2.0,
+    );
+    final columns = ((width / textScale) / 330).round();
+    return columns.clamp(1, 6);
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     double? lastOffset;
+    final actionContext = context;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final count = _crossAxisCount(constraints.maxWidth / textScale.clamp(1, 2));
         final gutter = constraints.maxWidth >= 600 ? 24.0 : 16.0;
+        final listGutter = constraints.maxWidth > 820
+            ? (constraints.maxWidth - 820) / 2
+            : gutter;
+        final contentGutter = viewMode == ViewMode.list ? listGutter : gutter;
+        final columns = viewMode == ViewMode.grid
+            ? _gridColumns(context, constraints.maxWidth)
+            : 1;
         final sections = [
-          (title: 'Pinned', notes: vm.notes.where((note) => note.isPinned).toList()),
-          (title: 'Recent notes', notes: vm.notes.where((note) => !note.isPinned).toList()),
+          (
+            title: 'Pinned',
+            kind: NotesSectionKind.pinned,
+            notes: vm.notes.where((note) => note.isPinned).toList(),
+          ),
+          (
+            title: 'Recent',
+            kind: NotesSectionKind.recent,
+            notes: vm.notes.where((note) => !note.isPinned).toList(),
+          ),
         ];
 
-        final contentKey = ValueKey(
-          '${viewMode.name}-${vm.notes.length}-${vm.isLoading}-'
-          '${attachmentsDigest(vm.notes, vm.attachmentsFor)}',
+        final header = NotesLibraryHeader(
+          viewMode: viewMode,
+          onViewModeChanged: (mode) =>
+              ref.read(homeVmProvider).setViewMode(mode),
         );
 
         final scrollable = SmoothRefreshIndicator(
@@ -782,44 +985,49 @@ class _NotesPane extends ConsumerWidget {
               slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 8),
-                    child: TextButton(
-                      onPressed: onSearch,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size.fromHeight(56),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-                        foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                        shape: StadiumBorder(
-                          side: BorderSide(
-                            color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
-                            width: 1.0,
-                          ),
-                        ),
-                        textStyle: Theme.of(context).textTheme.bodyLarge,
-                        alignment: Alignment.centerLeft,
-                      ),
-                      child: const Row(children: [
-                        Icon(Icons.search),
-                        SizedBox(width: 12),
-                        Expanded(child: Text('Search notes')),
-                      ]),
+                    padding: EdgeInsets.fromLTRB(
+                      contentGutter,
+                      10,
+                      contentGutter,
+                      12,
                     ),
+                    child: header,
                   ),
                 ),
-                const SliverToBoxAdapter(child: SizedBox(height: 8)),
                 if (vm.isLoading)
                   SliverPadding(
-                    padding: EdgeInsets.fromLTRB(gutter, 4, gutter, 24),
+                    padding: EdgeInsets.fromLTRB(
+                      contentGutter,
+                      4,
+                      contentGutter,
+                      24,
+                    ),
                     sliver: SliverMasonryGrid.count(
-                      crossAxisCount: count,
+                      crossAxisCount: columns,
                       mainAxisSpacing: 16,
                       crossAxisSpacing: 16,
-                      itemBuilder: (_, __) => MediaQuery.disableAnimationsOf(context)
+                      itemBuilder: (_, __) =>
+                          MediaQuery.disableAnimationsOf(context)
                           ? const _NoteSkeleton()
-                          : const _NoteSkeleton().animate(onPlay: (c) => c.repeat())
-                              .shimmer(duration: 1200.ms),
-                      childCount: 6,
+                          : const _NoteSkeleton()
+                                .animate(onPlay: (c) => c.repeat())
+                                .shimmer(duration: 1200.ms),
+                      childCount: columns < 2 ? 4 : columns * 2,
+                    ),
+                  )
+                else if (vm.error != null && vm.notes.isEmpty)
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      contentGutter,
+                      4,
+                      contentGutter,
+                      24,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: NotesLoadError(
+                        message: 'Your notes are still on this device.',
+                        onRetry: onRefresh,
+                      ),
                     ),
                   )
                 else if (vm.notes.isEmpty)
@@ -832,37 +1040,53 @@ class _NotesPane extends ConsumerWidget {
                     if (section.notes.isNotEmpty) ...[
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 12),
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              section.title,
-                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: section.title == 'Pinned'
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(context).colorScheme.onSurface,
-                              ),
-                            ),
+                          padding: EdgeInsets.fromLTRB(
+                            contentGutter,
+                            10,
+                            contentGutter,
+                            10,
+                          ),
+                          child: NotesSectionHeader(
+                            title: section.title,
+                            kind: section.kind,
+                            count: section.notes.length,
                           ),
                         ),
                       ),
                       (viewMode == ViewMode.grid
-                      ? _ContentListBuilder.masonry(
-                          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 16),
-                          crossAxisCount: count,
-                          mainAxisSpacing: 16,
-                          crossAxisSpacing: 16,
-                          itemCount: section.notes.length,
-                          itemBuilder: (context, i) =>
-                              _buildNoteItem(context, section.notes[i], ref, isGrid: true),
-                        )
-                      : _ContentListBuilder.list(
-                          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 16),
-                          itemCount: section.notes.length,
-                          itemBuilder: (context, i) =>
-                              _buildNoteItem(context, section.notes[i], ref, isGrid: false),
-                        )),
+                          ? _ContentListBuilder.masonry(
+                              padding: EdgeInsets.fromLTRB(
+                                contentGutter,
+                                0,
+                                contentGutter,
+                                16,
+                              ),
+                              crossAxisCount: columns,
+                              mainAxisSpacing: 16,
+                              crossAxisSpacing: 16,
+                              itemCount: section.notes.length,
+                              itemBuilder: (context, i) => _buildNoteItem(
+                                actionContext,
+                                section.notes[i],
+                                ref,
+                                isGrid: true,
+                              ),
+                            )
+                          : _ContentListBuilder.list(
+                              padding: EdgeInsets.fromLTRB(
+                                contentGutter,
+                                0,
+                                contentGutter,
+                                16,
+                              ),
+                              itemCount: section.notes.length,
+                              itemBuilder: (context, i) => _buildNoteItem(
+                                actionContext,
+                                section.notes[i],
+                                ref,
+                                isGrid: false,
+                              ),
+                            )),
                     ],
                   SliverToBoxAdapter(
                     child: SizedBox(height: _fabClearance(context)),
@@ -873,37 +1097,7 @@ class _NotesPane extends ConsumerWidget {
           ),
         );
 
-        return AnimatedSwitcher(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero : const Duration(milliseconds: 180),
-          switchInCurve: Curves.easeInOutCubic,
-          switchOutCurve: Curves.easeInOutCubic,
-          // Outgoing feeds must not expose duplicate controls or route Heroes.
-          layoutBuilder: (currentChild, previousChildren) =>
-              AnimatedSwitcher.defaultLayoutBuilder(currentChild, [
-                for (final child in previousChildren)
-                  HeroMode(enabled: false, child: Offstage(child: child)),
-              ]),
-          transitionBuilder: (child, animation) {
-            return FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position:
-                    Tween<Offset>(
-                      begin: const Offset(0, 0.02),
-                      end: Offset.zero,
-                    ).animate(
-                      CurvedAnimation(
-                        parent: animation,
-                        curve: Curves.easeOutCubic,
-                      ),
-                    ),
-                child: child,
-              ),
-            );
-          },
-          child: KeyedSubtree(key: contentKey, child: scrollable),
-        );
+        return scrollable;
       },
     );
   }
@@ -921,10 +1115,7 @@ class _NotesPane extends ConsumerWidget {
     Widget card = isGrid
         ? OpenContainer(
             transitionType: ContainerTransitionType.fadeThrough,
-            transitionDuration: AppMotion.effective(
-              context,
-              AppMotion.medium,
-            ),
+            transitionDuration: AppMotion.effective(context, AppMotion.medium),
             closedElevation: 0,
             openElevation: 0,
             closedColor: Colors.transparent,
@@ -932,10 +1123,8 @@ class _NotesPane extends ConsumerWidget {
             closedShape: RoundedRectangleBorder(
               borderRadius: AppRadii.xlRadius,
             ),
-            openBuilder: (_, __) => NotePreviewScreen(
-              noteId: note.id!,
-              heroTag: heroTag,
-            ),
+            openBuilder: (_, __) =>
+                NotePreviewScreen(noteId: note.id!, heroTag: heroTag),
             closedBuilder: (context, open) => NoteCard(
               note: note,
               category: note.category,
@@ -948,19 +1137,17 @@ class _NotesPane extends ConsumerWidget {
                 if (note.isLocked) {
                   final ok = await ref
                       .read(lockServiceProvider)
-                      .authorizeNote(
-                        context: context,
-                        noteId: note.id!,
-                      );
+                      .authorizeNote(context: context, noteId: note.id!);
                   if (!ok) return;
                 }
                 open();
               },
               onLongPress: () => _showNoteMenu(context, note, heroTag, ref),
+              onMore: () => _showNoteMenu(context, note, heroTag, ref),
             ),
           )
         : Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: 8),
             child: OpenContainer(
               transitionType: ContainerTransitionType.fadeThrough,
               transitionDuration: AppMotion.effective(
@@ -974,10 +1161,8 @@ class _NotesPane extends ConsumerWidget {
               closedShape: RoundedRectangleBorder(
                 borderRadius: AppRadii.lgRadius,
               ),
-              openBuilder: (_, __) => NotePreviewScreen(
-                noteId: note.id!,
-                heroTag: heroTag,
-              ),
+              openBuilder: (_, __) =>
+                  NotePreviewScreen(noteId: note.id!, heroTag: heroTag),
               closedBuilder: (context, open) => NoteCard(
                 note: note,
                 category: note.category,
@@ -990,15 +1175,13 @@ class _NotesPane extends ConsumerWidget {
                   if (note.isLocked) {
                     final ok = await ref
                         .read(lockServiceProvider)
-                        .authorizeNote(
-                          context: context,
-                          noteId: note.id!,
-                        );
+                        .authorizeNote(context: context, noteId: note.id!);
                     if (!ok) return;
                   }
                   open();
                 },
                 onLongPress: () => _showNoteMenu(context, note, heroTag, ref),
+                onMore: () => _showNoteMenu(context, note, heroTag, ref),
               ),
             ),
           );
@@ -1009,8 +1192,14 @@ class _NotesPane extends ConsumerWidget {
         direction: DismissDirection.endToStart,
         background: _dismissBackground(context),
         confirmDismiss: (_) async {
-          if (!await ref.read(lockServiceProvider).authorizeNote(context: context,
-              noteId: note.id!, operation: NoteOperation.delete) || !context.mounted) {
+          if (!await ref
+                  .read(lockServiceProvider)
+                  .authorizeNote(
+                    context: context,
+                    noteId: note.id!,
+                    operation: NoteOperation.delete,
+                  ) ||
+              !context.mounted) {
             return false;
           }
           return _confirmDelete(context);
@@ -1040,7 +1229,7 @@ class _NotesPane extends ConsumerWidget {
       margin: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
         color: colors.errorContainer,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadii.lgRadius,
       ),
       alignment: Alignment.centerRight,
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -1048,10 +1237,19 @@ class _NotesPane extends ConsumerWidget {
     );
   }
 
-  Future<void> _togglePin(BuildContext context, NoteEntity note, WidgetRef ref) async {
+  Future<void> _togglePin(
+    BuildContext context,
+    NoteEntity note,
+    WidgetRef ref,
+  ) async {
     final repo = ref.read(noteRepoProvider);
-    if (!await ref.read(lockServiceProvider).authorizeNote(context: context,
-        noteId: note.id!, operation: NoteOperation.edit)) {
+    if (!await ref
+        .read(lockServiceProvider)
+        .authorizeNote(
+          context: context,
+          noteId: note.id!,
+          operation: NoteOperation.edit,
+        )) {
       return;
     }
     final current = await repo.getNote(note.id!, operation: NoteOperation.edit);
@@ -1069,11 +1267,15 @@ class _NotesPane extends ConsumerWidget {
         .read(lockServiceProvider)
         .authorizeNote(
           context: context,
-          noteId: note.id!, operation: NoteOperation.changeLock,
+          noteId: note.id!,
+          operation: NoteOperation.changeLock,
         );
     if (!ok) return;
     final repo = ref.read(noteRepoProvider);
-    final current = await repo.getNote(note.id!, operation: NoteOperation.changeLock);
+    final current = await repo.getNote(
+      note.id!,
+      operation: NoteOperation.changeLock,
+    );
     if (current == null) return;
     await repo.upsert(current.copyWith(isLocked: !current.isLocked));
     await ref.read(homeVmProvider).loadNotes();
@@ -1082,6 +1284,7 @@ class _NotesPane extends ConsumerWidget {
   Future<bool> _confirmDelete(BuildContext context) async {
     return await showDialog<bool>(
           context: context,
+          animationStyle: AppMotion.reducedMotionOverride(context),
           builder: (ctx) => AlertDialog(
             title: const Text('Delete note?'),
             content: const Text('This will remove the note and attachments.'),
@@ -1108,42 +1311,68 @@ class _NotesPane extends ConsumerWidget {
   ) async {
     if (note.id == null) return;
     final repo = ref.read(noteRepoProvider);
-    if (!await ref.read(lockServiceProvider).authorizeNote(context: context,
-        noteId: note.id!, operation: NoteOperation.delete)) {
+    final messenger = ScaffoldMessenger.of(context);
+    final snackBarAnimationStyle = AppMotion.reducedMotionOverride(context);
+    if (!await ref
+        .read(lockServiceProvider)
+        .authorizeNote(
+          context: context,
+          noteId: note.id!,
+          operation: NoteOperation.delete,
+        )) {
       return;
     }
     await repo.deleteNote(note.id!);
-    if (!context.mounted) return;
     await ref.read(homeVmProvider).loadNotes();
-    if (!context.mounted) return;
+    if (!messenger.mounted) return;
 
-    final messenger = ScaffoldMessenger.of(context);
     messenger.clearSnackBars();
     messenger.showSnackBar(
       SnackBar(
         content: const Text('Note hidden; retained for recovery'),
         behavior: SnackBarBehavior.floating,
+        margin: AppShellInsets.floatingActionSnackBarMargin(messenger.context),
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () async {
-            if (!context.mounted) { return; }
-            if (!await ref.read(lockServiceProvider).authorizeNote(
-                context: context, noteId: note.id!, operation: NoteOperation.delete)) { return; }
+            if (!messenger.mounted) return;
+            if (!await ref
+                .read(lockServiceProvider)
+                .authorizeNote(
+                  context: messenger.context,
+                  noteId: note.id!,
+                  operation: NoteOperation.delete,
+                )) {
+              return;
+            }
             try {
               await repo.restoreDeletedNote(note.id!);
             } catch (_) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Unable to restore note. It remains retained.')));
+              if (messenger.mounted) {
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: const Text(
+                      'Unable to restore note. It remains retained.',
+                    ),
+                    behavior: SnackBarBehavior.floating,
+                    margin: AppShellInsets.floatingActionSnackBarMargin(
+                      messenger.context,
+                    ),
+                  ),
+                  snackBarAnimationStyle: AppMotion.reducedMotionOverride(
+                    messenger.context,
+                  ),
+                );
               }
               return;
             }
-            if (context.mounted) {
+            if (messenger.mounted) {
               await ref.read(homeVmProvider).loadNotes();
             }
           },
         ),
       ),
+      snackBarAnimationStyle: snackBarAnimationStyle,
     );
   }
 
@@ -1153,8 +1382,13 @@ class _NotesPane extends ConsumerWidget {
     WidgetRef ref,
   ) async {
     final repo = ref.read(noteRepoProvider);
-    if (!await ref.read(lockServiceProvider).authorizeNote(context: context,
-        noteId: note.id!, operation: NoteOperation.share)) {
+    if (!await ref
+        .read(lockServiceProvider)
+        .authorizeNote(
+          context: context,
+          noteId: note.id!,
+          operation: NoteOperation.share,
+        )) {
       return;
     }
     note = (await repo.getNote(note.id!, operation: NoteOperation.share))!;
@@ -1165,9 +1399,10 @@ class _NotesPane extends ConsumerWidget {
 
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: AppRadii.sheetTopRadius,
       ),
       builder: (ctx) {
         return SafeArea(
@@ -1191,8 +1426,20 @@ class _NotesPane extends ConsumerWidget {
                     await _shareNoteAsZip(note, attachments, ref);
                   } catch (_) {
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('Sharing failed. Check that all attachments are available.')));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: const Text(
+                            'Sharing failed. Check that all attachments are available.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                          margin: AppShellInsets.floatingActionSnackBarMargin(
+                            context,
+                          ),
+                        ),
+                        snackBarAnimationStyle: AppMotion.reducedMotionOverride(
+                          context,
+                        ),
+                      );
                     }
                   }
                 },
@@ -1205,7 +1452,9 @@ class _NotesPane extends ConsumerWidget {
   }
 
   Future<File> _buildNotePdf(NoteEntity note, WidgetRef ref) async {
-    note = (await ref.read(noteRepoProvider).getNote(note.id!, operation: NoteOperation.share))!;
+    note = (await ref
+        .read(noteRepoProvider)
+        .getNote(note.id!, operation: NoteOperation.share))!;
     final pdf = pw.Document();
     final text = note.contentPlain.trim().isEmpty
         ? 'No content'
@@ -1247,8 +1496,14 @@ class _NotesPane extends ConsumerWidget {
     WidgetRef ref,
   ) async {
     final pdfFile = await _buildNotePdf(note, ref);
-    if (!ref.context.mounted || !await ref.read(lockServiceProvider).authorizeNote(
-        context: ref.context, noteId: note.id!, operation: NoteOperation.share)) {
+    if (!ref.context.mounted ||
+        !await ref
+            .read(lockServiceProvider)
+            .authorizeNote(
+              context: ref.context,
+              noteId: note.id!,
+              operation: NoteOperation.share,
+            )) {
       return;
     }
     // ignore: deprecated_member_use
@@ -1272,12 +1527,22 @@ class _NotesPane extends ConsumerWidget {
     );
     final zipPath =
         '${dir.path}/$nameSafe-${DateTime.now().millisecondsSinceEpoch}.zip';
-    final zipFile = await NoteShareArchive.create(pdf: pdfFile,
-      attachments: [for (final a in attachments) (path:a.localPath,name:a.name)],
-      destination:File(zipPath));
+    final zipFile = await NoteShareArchive.create(
+      pdf: pdfFile,
+      attachments: [
+        for (final a in attachments) (path: a.localPath, name: a.name),
+      ],
+      destination: File(zipPath),
+    );
 
-    if (!ref.context.mounted || !await ref.read(lockServiceProvider).authorizeNote(
-        context: ref.context, noteId: note.id!, operation: NoteOperation.share)) {
+    if (!ref.context.mounted ||
+        !await ref
+            .read(lockServiceProvider)
+            .authorizeNote(
+              context: ref.context,
+              noteId: note.id!,
+              operation: NoteOperation.share,
+            )) {
       await zipFile.delete();
       return;
     }
@@ -1297,15 +1562,34 @@ class _NotesPane extends ConsumerWidget {
   ) async {
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: AppRadii.sheetTopRadius,
       ),
       builder: (ctx) {
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Edit note'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  if (note.isLocked) {
+                    final ok = await ref
+                        .read(lockServiceProvider)
+                        .authorizeNote(
+                          context: context,
+                          noteId: note.id!,
+                          operation: NoteOperation.edit,
+                        );
+                    if (!ok || !context.mounted) return;
+                  }
+                  onOpenEditor(id: note.id, heroTag: heroTag);
+                },
+              ),
               ListTile(
                 leading: Icon(
                   note.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
@@ -1342,8 +1626,13 @@ class _NotesPane extends ConsumerWidget {
                   final confirmed = await _confirmDelete(context);
                   if (!context.mounted || !confirmed) return;
                   final repo = ref.read(noteRepoProvider);
-                  if (!await ref.read(lockServiceProvider).authorizeNote(context: context,
-                      noteId: note.id!, operation: NoteOperation.delete)) {
+                  if (!await ref
+                      .read(lockServiceProvider)
+                      .authorizeNote(
+                        context: context,
+                        noteId: note.id!,
+                        operation: NoteOperation.delete,
+                      )) {
                     return;
                   }
                   final attachments = await repo.listAttachments(note.id!);
@@ -1361,24 +1650,25 @@ class _NotesPane extends ConsumerWidget {
 
 // Rest of the widget classes remain the same...
 
-
 class _AllPane extends ConsumerStatefulWidget {
   const _AllPane({
-    required this.notesVm,
-    required this.greeting,
     required this.onOpenNote,
     required this.onOpenTaskEditor,
     required this.onShowTasks,
     required this.onShowNotes,
+    required this.onShowSchedule,
+    required this.onCreateNote,
+    required this.onCreateTask,
     required this.vaultSession,
   });
 
-  final HomeViewModel notesVm;
-  final String greeting;
-  final void Function({int? id, String? heroTag}) onOpenNote;
+  final ValueChanged<NoteEntity> onOpenNote;
   final Future<void> Function({Task? task}) onOpenTaskEditor;
   final VoidCallback onShowTasks;
   final VoidCallback onShowNotes;
+  final VoidCallback onShowSchedule;
+  final VoidCallback onCreateNote;
+  final Future<void> Function({Task? task}) onCreateTask;
   final VaultSession vaultSession;
 
   @override
@@ -1386,1330 +1676,244 @@ class _AllPane extends ConsumerStatefulWidget {
 }
 
 class _AllPaneState extends ConsumerState<_AllPane> {
-  double _collapseProgress = 0;
-
-  int _crossAxisCount(double width) {
-    if (width >= 1200) return 4;
-    if (width >= 900) return 3;
-    if (width >= 620) return 2;
-    return 1;
-  }
-
-  int _dueRank(DateTime? dueAt) {
-    if (dueAt == null) return 4;
-    final local = dueAt.toLocal();
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final target = DateTime(local.year, local.month, local.day);
-    final diff = target.difference(today).inDays;
-    if (diff < 0) return 0;
-    if (diff == 0) return 1;
-    if (diff == 1) return 2;
-    return 3;
-  }
-
-  List<Task> _focusNowTasks(List<Task> tasks, FocusSort sort) {
-    final now = DateTime.now();
-    final soon = now.add(const Duration(days: 3));
-    final filtered = tasks.where(
-      (t) =>
-          !t.isCompleted &&
-          (t.priority == kPriorityHigh ||
-              (t.dueAt != null && t.dueAt!.toLocal().isBefore(soon))),
-    );
-
-    final sorted = filtered.toList()
-      ..sort((a, b) {
-        switch (sort) {
-          case FocusSort.priority:
-            final dueCompare = _dueRank(a.dueAt).compareTo(_dueRank(b.dueAt));
-            if (dueCompare != 0) return dueCompare;
-            final priority = a.priority.compareTo(b.priority);
-            if (priority != 0) return priority;
-            return b.updatedAt.compareTo(a.updatedAt);
-          case FocusSort.due:
-            final dueCompare = _dueRank(a.dueAt).compareTo(_dueRank(b.dueAt));
-            if (dueCompare != 0) return dueCompare;
-            final aDue = a.dueAt?.toLocal();
-            final bDue = b.dueAt?.toLocal();
-            if (aDue != null && bDue != null) {
-              return aDue.compareTo(bDue);
-            }
-            return a.priority.compareTo(b.priority);
-          case FocusSort.updated:
-            return b.updatedAt.compareTo(a.updatedAt);
-        }
-      });
-
-    return sorted.take(6).toList();
-  }
-
-  int _attachmentTotal(HomeViewModel vm) {
-    var total = 0;
-    for (final n in vm.notes) {
-      total += vm.attachmentsFor(n.id).length;
-    }
-    return total;
-  }
-
-  String? _firstImagePath(List<AttachmentEntity> attachments) {
-    for (final a in attachments) {
-      final ext = a.extension.toLowerCase();
-      if (const {'png', 'jpg', 'jpeg', 'webp', 'gif'}.contains(ext)) {
-        return a.localPath;
-      }
-    }
-    return null;
-  }
-
-  DateTime _noteRecency(NoteEntity note) {
-    return note.updatedAt.isAfter(note.createdAt)
-        ? note.updatedAt
-        : note.createdAt;
-  }
-
-  List<NoteEntity> _recentNotes(List<NoteEntity> notes) {
-    final sorted = [...notes]
-      ..sort((a, b) => _noteRecency(b).compareTo(_noteRecency(a)));
-    return sorted.take(4).toList();
-  }
-
-  void _handleScroll(double offset) {
-    final next = (offset / 120).clamp(0.0, 1.0);
-    if ((next - _collapseProgress).abs() > 0.02) {
-      setState(() => _collapseProgress = next);
-    }
-  }
-
-  Future<void> _openVault(
-    BuildContext context,
-    List<NoteEntity> lockedNotes,
-  ) async {
-    if (lockedNotes.isEmpty) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No locked notes yet.')),
-      );
-      return;
-    }
-    final lockService = ref.read(lockServiceProvider);
+  Future<void> _openVault() async {
     final ok = await widget.vaultSession.ensureUnlocked(
       context,
-      lockService,
+      ref.read(lockServiceProvider),
       reason: 'Authenticate to view private notes',
     );
     if (!ok || !mounted) return;
-    final repo = ref.read(noteRepoProvider);
-    final authorizedNotes = <NoteEntity>[];
-    for (final summary in lockedNotes) {
-      final note = await repo.getNote(summary.id!);
-      if (note != null) authorizedNotes.add(note);
-    }
-    lockedNotes = authorizedNotes;
-    await widget.notesVm.loadNotes();
-    if (!context.mounted) return;
-    await showLockedNotesSheet(
-      context: context,
-      vaultSession: widget.vaultSession,
-      notes: lockedNotes,
-      attachmentsFor: widget.notesVm.attachmentsFor,
-      onOpenFullPage: () => _pushLockedPage(lockedNotes),
-    );
-  }
-
-  Future<void> _openAttachments(BuildContext context) async {
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => const AttachmentsScreen()));
-  }
-
-  void _pushLockedPage(List<NoteEntity> lockedNotes) {
-    Navigator.of(context).push(
+    final notesVm = ref.read(homeVmProvider);
+    await notesVm.loadNotes();
+    if (!mounted) return;
+    final lockedNotes = notesVm.notes.where((note) => note.isLocked).toList();
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => LockedNotesPage(
           notes: lockedNotes,
-          attachmentsFor: widget.notesVm.attachmentsFor,
+          attachmentsFor: notesVm.attachmentsFor,
           vaultSession: widget.vaultSession,
         ),
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final tasksVm = ref.watch(tasksVmProvider);
-    final notesVm = widget.notesVm;
-    final viewMode = notesVm.viewMode;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final gridCount = _crossAxisCount(constraints.maxWidth);
-        final allTasks = tasksVm.allTasks;
-        final focusTasks = _focusNowTasks(allTasks, tasksVm.focusSort);
-        final recentNotes = _recentNotes(notesVm.notes);
-        final lockedNotes = notesVm.notes.where((n) => n.isLocked).toList();
-        final attachmentsTotal = _attachmentTotal(notesVm);
-
-        return SmoothRefreshIndicator(
-          onRefresh: () async {
-            await Future.wait([
-              ref.read(homeVmProvider).loadNotes(),
-              ref.read(tasksVmProvider).load(),
-            ]);
-          },
-          child: NotificationListener<ScrollNotification>(
-            onNotification: (notification) {
-              if (notification is ScrollUpdateNotification) {
-                _handleScroll(notification.metrics.pixels);
-              }
-              return false;
-            },
-            child: CustomScrollView(
-              physics: const BouncingScrollPhysics(
-                parent: AlwaysScrollableScrollPhysics(),
-              ),
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                    child: _GreetingHeader(greeting: widget.greeting),
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                    child: TextButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const SearchScreen()),
-                      ),
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size.fromHeight(56),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        backgroundColor: colors.surfaceContainerLow,
-                        foregroundColor: colors.onSurfaceVariant,
-                        shape: StadiumBorder(
-                          side: BorderSide(
-                            color: colors.outlineVariant.withValues(alpha: 0.35),
-                            width: 1.0,
-                          ),
-                        ),
-                        textStyle: Theme.of(context).textTheme.bodyLarge,
-                        alignment: Alignment.centerLeft,
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.search),
-                          SizedBox(width: 12),
-                          Expanded(child: Text('Search notes and tasks')),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                // 3. RECENT NOTES SECTION (Notes-First Discovery)
-                SliverToBoxAdapter(
-                  child: _DashboardSectionHeader(
-                    title: 'Recent notes',
-                    subtitle: 'Latest captured thoughts',
-                    action: TextButton(
-                      onPressed: widget.onShowNotes,
-                      child: const Text('View all'),
-                    ),
-                  ),
-                ),
-                if (notesVm.isLoading && recentNotes.isEmpty)
-                  _ContentListBuilder.masonry(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                    crossAxisCount: gridCount,
-                    mainAxisSpacing: 16,
-                    crossAxisSpacing: 16,
-                    itemCount: 6,
-                    itemBuilder: (context, __) => MediaQuery.disableAnimationsOf(context)
-                        ? const _NoteSkeleton()
-                        : const _NoteSkeleton()
-                            .animate(onPlay: (c) => c.repeat())
-                            .shimmer(duration: 1200.ms),
-                  )
-                else if (recentNotes.isEmpty)
-                  SliverToBoxAdapter(
-                    child: const _RecentNotesDashboardEmpty(),
-                  )
-                else
-                  (viewMode == ViewMode.grid
-                      ? _ContentListBuilder.masonry(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                          crossAxisCount: gridCount,
-                          mainAxisSpacing: 16,
-                          crossAxisSpacing: 16,
-                          itemCount: recentNotes.length,
-                          itemBuilder: (context, index) {
-                            final note = recentNotes[index];
-                            final attachments = notesVm.attachmentsFor(note.id);
-                            final heroTag = note.id == null
-                                ? null
-                                : 'dash-note-${note.id}';
-                            final bgPath = _firstImagePath(attachments);
-                            return OpenContainer(
-                              transitionType: ContainerTransitionType.fadeThrough,
-                              transitionDuration: AppMotion.effective(
-                                context,
-                                AppMotion.medium,
-                              ),
-                              closedElevation: 0,
-                              openElevation: 0,
-                              closedColor: Colors.transparent,
-                              openColor: Theme.of(context).canvasColor,
-                              closedShape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                              openBuilder: (_, __) => NotePreviewScreen(
-                                noteId: note.id!,
-                                heroTag: heroTag,
-                              ),
-                              closedBuilder: (context, open) => NoteCard(
-                                note: note,
-                                category: note.category,
-                                updatedAt: note.updatedAt,
-                                attachments: attachments,
-                                heroTag: heroTag,
-                                backgroundImagePath: bgPath,
-                                onTap: () async {
-                                  if (note.isLocked) {
-                                    final ok = await ref
-                                        .read(lockServiceProvider)
-                                        .authorizeNote(
-                                          context: context,
-                                          noteId: note.id!,
-                                        );
-                                    if (!ok) return;
-                                  }
-                                  open();
-                                },
-                                onLongPress: () => widget.onOpenNote(
-                                  id: note.id,
-                                  heroTag: heroTag,
-                                ),
-                              ),
-                            );
-                          },
-                        )
-                      : _ContentListBuilder.list(
-                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-                          itemCount: recentNotes.length,
-                          itemBuilder: (context, index) {
-                            final note = recentNotes[index];
-                            final attachments = notesVm.attachmentsFor(note.id);
-                            final heroTag = note.id == null
-                                ? null
-                                : 'dash-note-${note.id}';
-                            final bgPath = _firstImagePath(attachments);
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 6,
-                              ),
-                              child: OpenContainer(
-                                transitionType:
-                                    ContainerTransitionType.fadeThrough,
-                                transitionDuration: AppMotion.effective(
-                                  context,
-                                  AppMotion.medium,
-                                ),
-                                closedElevation: 0,
-                                openElevation: 0,
-                                closedColor: Colors.transparent,
-                                openColor: Theme.of(context).canvasColor,
-                                closedShape: const RoundedRectangleBorder(
-                                  borderRadius: AppRadii.lgRadius,
-                                ),
-                                openBuilder: (_, __) => NotePreviewScreen(
-                                  noteId: note.id!,
-                                  heroTag: heroTag,
-                                ),
-                                closedBuilder: (context, open) => NoteCard(
-                                  note: note,
-                                  category: note.category,
-                                  updatedAt: note.updatedAt,
-                                  attachments: attachments,
-                                  heroTag: heroTag,
-                                  backgroundImagePath: bgPath,
-                                  isList: true,
-                                  onTap: () async {
-                                    if (note.isLocked) {
-                                      final ok = await ref
-                                          .read(lockServiceProvider)
-                                          .authorizeNote(
-                                            context: context,
-                                            noteId: note.id!,
-                                          );
-                                      if (!ok) return;
-                                    }
-                                    open();
-                                  },
-                                  onLongPress: () => widget.onOpenNote(
-                                    id: note.id,
-                                    heroTag: heroTag,
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        )),
-                // 4. FOCUS NOW SECTION (Actionable Tasks)
-                SliverToBoxAdapter(
-                  child: _DashboardSectionHeader(
-                    title: 'Focus now',
-                    subtitle: 'Priority and upcoming tasks',
-                    action: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: 'Mark all done',
-                          iconSize: 20,
-                          visualDensity: VisualDensity.compact,
-                          onPressed: focusTasks.isEmpty
-                              ? null
-                              : () async {
-                                  try {
-                                    await ref
-                                        .read(tasksVmProvider)
-                                        .markTasksComplete(focusTasks);
-                                  } catch (_) {
-                                    if (!context.mounted) return;
-                                    ScaffoldMessenger.of(
-                                      context,
-                                    ).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Could not complete all focus tasks.',
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                },
-                          icon: const Icon(Icons.done_all),
-                        ),
-                        PopupMenuButton<FocusSort>(
-                          tooltip: 'Sort focus tasks',
-                          iconSize: 20,
-                          onSelected: ref.read(tasksVmProvider).setFocusSort,
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(
-                              value: FocusSort.priority,
-                              child: Text('Priority first'),
-                            ),
-                            PopupMenuItem(
-                              value: FocusSort.due,
-                              child: Text('Due date'),
-                            ),
-                            PopupMenuItem(
-                              value: FocusSort.updated,
-                              child: Text('Recently updated'),
-                            ),
-                          ],
-                          icon: const Icon(Icons.sort),
-                        ),
-                        TextButton(
-                          onPressed: widget.onShowTasks,
-                          child: const Text('Open tasks'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (tasksVm.isLoading)
-                  const _FocusListSkeleton()
-                else if (focusTasks.isEmpty)
-                  SliverToBoxAdapter(
-                    child: _FocusEmpty(
-                      onAddTask: () => widget.onOpenTaskEditor(),
-                    ),
-                  )
-                else
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: 230,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                        scrollDirection: Axis.horizontal,
-                        physics: const BouncingScrollPhysics(),
-                        itemBuilder: (context, index) {
-                          final task = focusTasks[index];
-                          return SizedBox(
-                            width: 320,
-                            child: _FocusCard(
-                              task: task,
-                              onOpen: () => widget.onOpenTaskEditor(task: task),
-                              onToggle: () async {
-                                HapticFeedback.lightImpact();
-                                final ok = await ref
-                                    .read(tasksVmProvider)
-                                    .toggleCompleteSafe(task);
-                                if (!ok && context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Could not update task. Please try again.',
-                                      ),
-                                    ),
-                                  );
-                                }
-                              },
-                            ),
-                          );
-                        },
-                        separatorBuilder: (_, __) => const SizedBox(width: 12),
-                        itemCount: focusTasks.length,
-                      ),
-                    ),
-                  ),
-                // 5. QUICK ACCESS SECTION (Consolidated Utilities)
-                const SliverToBoxAdapter(
-                  child: _DashboardSectionHeader(
-                    title: 'Quick access',
-                    subtitle: 'Files and private vault',
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: LayoutBuilder(
-                      builder: (context, c) {
-                        final fileCard = _QuickAccessCard(
-                          title: 'File Manager',
-                          subtitle: attachmentsTotal == 1
-                              ? '1 attached file'
-                              : '$attachmentsTotal attached files',
-                          icon: Icons.folder_open_outlined,
-                          onTap: () => _openAttachments(context),
-                        );
-                        final vaultCard = AnimatedBuilder(
-                          animation: widget.vaultSession,
-                          builder: (context, _) => _QuickAccessCard(
-                            title: 'Private Vault',
-                            subtitle: lockedNotes.isEmpty
-                                ? 'No locked notes'
-                                : '${lockedNotes.length} locked ${lockedNotes.length == 1 ? 'note' : 'notes'}',
-                            icon: lockedNotes.isEmpty
-                                ? Icons.lock_outline_rounded
-                                : (widget.vaultSession.unlocked
-                                    ? Icons.lock_open_rounded
-                                    : Icons.lock_outline_rounded),
-                            onTap: () => _openVault(context, lockedNotes),
-                          ),
-                        );
-
-                        if (c.maxWidth >= 540) {
-                          return Row(
-                            children: [
-                              Expanded(child: fileCard),
-                              const SizedBox(width: 12),
-                              Expanded(child: vaultCard),
-                            ],
-                          );
-                        }
-                        return Column(
-                          children: [
-                            fileCard,
-                            const SizedBox(height: 8),
-                            vaultCard,
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                SliverToBoxAdapter(
-                    child: SizedBox(height: _fabClearance(context)),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+  void _openAttachments() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const AttachmentsScreen()));
   }
-}
-
-class _DashboardSectionHeader extends StatelessWidget {
-  const _DashboardSectionHeader({
-    required this.title,
-    this.subtitle,
-    this.action,
-  });
-
-  final String title;
-  final String? subtitle;
-  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle!,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (action != null) action!,
-        ],
-      ),
-    );
-  }
-}
-
-class _RecentNotesDashboardEmpty extends StatelessWidget {
-  const _RecentNotesDashboardEmpty();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: colors.surfaceContainer,
-          borderRadius: AppRadii.lgRadius,
-          border: Border.all(
-            color: colors.outlineVariant.withValues(alpha: 0.35),
-            width: 1.0,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.auto_stories_outlined,
-                size: 20,
-                color: colors.primary,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'No notes yet',
-                    style: textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Tap "New note" to begin writing.',
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _QuickAccessCard extends StatelessWidget {
-  const _QuickAccessCard({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.onTap,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadii.lgRadius,
-        splashColor: colors.primary.withValues(alpha: 0.1),
-        highlightColor: colors.primary.withValues(alpha: 0.05),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: colors.surfaceContainerHighest,
-            borderRadius: AppRadii.lgRadius,
-            border: Border.all(
-              color: colors.outlineVariant.withValues(alpha: 0.35),
-              width: 1.0,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: colors.onSurface.withValues(alpha: 0.04),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(9),
-                decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  icon,
-                  color: colors.primary,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      style: textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: colors.onSurface,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.chevron_right,
-                size: 18,
-                color: colors.onSurfaceVariant.withValues(alpha: 0.6),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-
-class _FocusCard extends StatelessWidget {
-  const _FocusCard({
-    required this.task,
-    required this.onToggle,
-    required this.onOpen,
-  });
-
-  final Task task;
-  final Future<void> Function() onToggle;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final theme = Theme.of(context).textTheme;
-    final due = task.dueAt?.toLocal();
-    final dueLabel = due == null ? 'No date' : _friendlyDate(context, due);
-    final priorityColor = _priorityColor(task.priority, colors);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: AppRadii.lgRadius,
-        onTap: onOpen,
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [colors.surfaceContainerHighest, colors.surface],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: AppRadii.lgRadius,
-            border: Border.all(
-              color: colors.outlineVariant.withValues(alpha: 0.35),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: colors.onSurface.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: priorityColor.withValues(alpha: 0.14),
-                      borderRadius: AppRadii.mdRadius,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.flash_on, size: 14, color: priorityColor),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Priority',
-                          style: theme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: priorityColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: task.isCompleted ? 'Mark active' : 'Mark done',
-                    onPressed: () async => await onToggle(),
-                    icon: Icon(
-                      task.isCompleted
-                          ? Icons.check_circle
-                          : Icons.check_circle_outline,
-                      color: task.isCompleted
-                          ? colors.primary
-                          : colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                task.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              if (task.description?.isNotEmpty == true) ...[
-                const SizedBox(height: 6),
-                Text(
-                  task.description!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Icon(
-                    Icons.schedule,
-                    size: 16,
-                    color: colors.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    dueLabel,
-                    style: theme.labelMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                  const Spacer(),
-                  priorityPill(task.priority, colors),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FocusEmpty extends StatelessWidget {
-  const _FocusEmpty({required this.onAddTask});
-
-  final VoidCallback onAddTask;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final theme = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerHighest,
-          borderRadius: AppRadii.lgRadius,
-          border: Border.all(
-            color: colors.outlineVariant.withValues(alpha: 0.35),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.bolt, color: colors.primary),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'No focus tasks',
-                    style: theme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Add a high-priority task.',
-                    style: theme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Flexible(
-              child: FilledButton.icon(
-                onPressed: onAddTask,
-                icon: const Icon(Icons.add),
-                label: const Text('New task'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FocusListSkeleton extends StatelessWidget {
-  const _FocusListSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return _ContentListBuilder.list(
-      padding: const EdgeInsets.fromLTRB(12, 2, 12, 16),
-      itemCount: 3,
-      itemBuilder: (context, _) {
-        final skeleton = Container(
-        height: 82,
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    height: 12,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: colors.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    height: 10,
-                    width: 120,
-                    decoration: BoxDecoration(
-                      color: colors.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            Container(
-              width: 60,
-              height: 24,
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerLow,
-                borderRadius: AppRadii.mdRadius,
-              ),
-            ),
-          ],
-        ),
-        );
-        if (MediaQuery.disableAnimationsOf(context)) return skeleton;
-        return skeleton
-            .animate(onPlay: (controller) => controller.repeat())
-            .shimmer(duration: 1200.ms);
+    return HomeDashboard(
+      onOpenNote: widget.onOpenNote,
+      onOpenTaskEditor: widget.onOpenTaskEditor,
+      onShowNotes: widget.onShowNotes,
+      onShowTasks: widget.onShowTasks,
+      onShowSchedule: widget.onShowSchedule,
+      onCreateNote: widget.onCreateNote,
+      onCreateTask: () => widget.onCreateTask(),
+      onOpenAttachments: _openAttachments,
+      onOpenVault: _openVault,
+      onRefresh: () async {
+        ref.invalidate(homeTodaySchedulesProvider);
+        await Future.wait([
+          ref.read(homeVmProvider).loadNotes(),
+          ref.read(tasksVmProvider).load(),
+        ]);
       },
     );
   }
 }
 
 class _TasksPane extends ConsumerStatefulWidget {
-  const _TasksPane({required this.onOpenTaskEditor, required this.onOpenNote});
+  const _TasksPane({
+    required this.onOpenTaskEditor,
+    required this.onOpenNote,
+    required this.onSearch,
+  });
 
   final Future<void> Function({Task? task}) onOpenTaskEditor;
   final void Function({int? id, String? heroTag}) onOpenNote;
+  final VoidCallback onSearch;
 
   @override
   ConsumerState<_TasksPane> createState() => _TasksPaneState();
 }
 
 class _TasksPaneState extends ConsumerState<_TasksPane> {
-  final Set<int> _expandedTaskIds = {};
-
   @override
   Widget build(BuildContext context) {
     final vm = ref.watch(tasksVmProvider);
     final allTasks = vm.allTasks;
-    final allCount = allTasks.length;
-    final pendingCount = allTasks.where((t) => !t.isCompleted).length;
-    final doneCount = allTasks.where((t) => t.isCompleted).length;
-    final priorityCount =
-        allTasks.where((t) => t.priority == kPriorityHigh).length;
     final visibleTasks = vm.tasks;
-    final groups = _buildTaskGroups(visibleTasks);
+    final pendingTasks = visibleTasks.where((t) => !t.isCompleted).toList();
+    final completedTasks = visibleTasks.where((t) => t.isCompleted).toList();
 
-    return SmoothRefreshIndicator(
-      onRefresh: () => ref.read(tasksVmProvider).load(),
-      child: CustomScrollView(
-        physics: const BouncingScrollPhysics(
-          parent: AlwaysScrollableScrollPhysics(),
-        ),
-        slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-              child: Text(
-                'Tasks',
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w800),
-              ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final gutter = constraints.maxWidth > 820
+            ? (constraints.maxWidth - 820) / 2
+            : 16.0;
+
+        return SmoothRefreshIndicator(
+          onRefresh: () => ref.read(tasksVmProvider).load(),
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
             ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: TextButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const SearchScreen(),
+            slivers: [
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(gutter, 16, gutter, 8),
+                sliver: SliverToBoxAdapter(
+                  child: TasksWorkspaceHeader(totalCount: allTasks.length),
+                ),
+              ),
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 12),
+                sliver: SliverToBoxAdapter(
+                  child: TaskFilterBar(
+                    activeFilter: vm.filter,
+                    onFilterSelected: (filter) =>
+                        ref.read(tasksVmProvider).setFilter(filter),
                   ),
                 ),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size.fromHeight(56),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  backgroundColor:
-                      Theme.of(context).colorScheme.surfaceContainerLow,
-                  foregroundColor:
-                      Theme.of(context).colorScheme.onSurfaceVariant,
-                  shape: StadiumBorder(
-                    side: BorderSide(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .outlineVariant
-                          .withValues(alpha: 0.35),
-                      width: 1.0,
+              ),
+              if (vm.isLoading)
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 16),
+                  sliver: SliverList.builder(
+                    itemCount: 6,
+                    itemBuilder: (_, __) => const _TaskSkeleton(),
+                  ),
+                )
+              else if (visibleTasks.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: allTasks.isEmpty
+                      ? TasksEmptyState(
+                          onAddTask: () => widget.onOpenTaskEditor(),
+                        )
+                      : TasksFilteredEmptyState(
+                          filter: vm.filter,
+                          onClearFilter: () => ref
+                              .read(tasksVmProvider)
+                              .setFilter(TaskFilter.all),
+                        ),
+                )
+              else ...[
+                if (pendingTasks.isNotEmpty) ...[
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 4),
+                    sliver: SliverToBoxAdapter(
+                      child: TaskSectionHeader(
+                        title: 'Pending',
+                        count: pendingTasks.length,
+                      ),
                     ),
                   ),
-                  textStyle: Theme.of(context).textTheme.bodyLarge,
-                  alignment: Alignment.centerLeft,
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.search),
-                    SizedBox(width: 12),
-                    Expanded(child: Text('Search tasks')),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Row(
-                children: [
-                  _filterChip(
-                    context,
-                    'All',
-                    allCount,
-                    vm.filter == TaskFilter.all,
-                    () => ref.read(tasksVmProvider).setFilter(TaskFilter.all),
-                  ),
-                  const SizedBox(width: 8),
-                  _filterChip(
-                    context,
-                    'Pending',
-                    pendingCount,
-                    vm.filter == TaskFilter.active,
-                    () =>
-                        ref.read(tasksVmProvider).setFilter(TaskFilter.active),
-                  ),
-                  const SizedBox(width: 8),
-                  _filterChip(
-                    context,
-                    'Done',
-                    doneCount,
-                    vm.filter == TaskFilter.done,
-                    () => ref.read(tasksVmProvider).setFilter(TaskFilter.done),
-                  ),
-                  const SizedBox(width: 8),
-                  _filterChip(
-                    context,
-                    'Priority',
-                    priorityCount,
-                    vm.filter == TaskFilter.priority,
-                    () => ref
-                        .read(tasksVmProvider)
-                        .setFilter(TaskFilter.priority),
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 8),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final task = pendingTasks[index];
+                        return TaskCardItem(
+                          key: ValueKey('task-${task.id}'),
+                          task: task,
+                          subtasks: vm.subtasksFor(task.id),
+                          onToggle: () => _handleToggle(task),
+                          onTap: () => widget.onOpenTaskEditor(task: task),
+                          onEdit: () => widget.onOpenTaskEditor(task: task),
+                          onDelete: () => _handleDelete(task),
+                          onOpenLinkedNote: task.noteId == null
+                              ? null
+                              : () => widget.onOpenNote(id: task.noteId),
+                        );
+                      }, childCount: pendingTasks.length),
+                    ),
                   ),
                 ],
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(child: const SizedBox(height: 8)),
-          if (vm.isLoading)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              sliver: SliverList.builder(
-                itemCount: 6,
-                itemBuilder: (_, __) => const _TaskSkeleton(),
-              ),
-            )
-          else if (visibleTasks.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: vm.allTasks.isEmpty
-                  ? const _EmptyTasks()
-                  : _FilteredEmptyTasks(
-                      filter: vm.filter,
-                      search: vm.search,
-                      onClear: () {
-                        ref.read(tasksVmProvider).setFilter(TaskFilter.all);
-                        ref.read(tasksVmProvider).setSearch('');
-                      },
-                    ),
-            )
-          else
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final group = groups[index];
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: StickyHeader(
-                        header: _TaskSectionHeader(
-                          label: group.label,
-                          color: group.color,
-                          count: group.tasks.length,
-                        ),
-                        content: Column(
-                          children: [
-                            for (final task in group.tasks)
-                              _TaskRow(
-                                key: ValueKey('task-${task.id}'),
-                                task: task,
-                                subtasks: vm.subtasksFor(task.id),
-                                isExpanded: _expandedTaskIds.contains(task.id),
-                                onToggleExpanded: () =>
-                                    _toggleExpanded(task.id),
-                                onToggle: () async {
-                                  HapticFeedback.lightImpact();
-                                  final wasCompleted = task.isCompleted;
-                                  await ref
-                                      .read(tasksVmProvider)
-                                      .toggleComplete(task);
-                                  if (!context.mounted) return;
-                                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(wasCompleted
-                                          ? 'Task marked pending'
-                                          : 'Task completed'),
-                                      behavior: SnackBarBehavior.floating,
-                                      duration: const Duration(seconds: 3),
-                                      action: SnackBarAction(
-                                        label: 'Undo',
-                                        onPressed: () {
-                                          ref
-                                              .read(tasksVmProvider)
-                                              .toggleComplete(task);
-                                        },
-                                      ),
-                                    ),
-                                  );
-                                },
-                                onDelete: () async {
-                                  final confirmed =
-                                      await _confirmDelete(context);
-                                  if (!confirmed) {
-                                    return;
-                                  }
-                                  HapticFeedback.heavyImpact();
-                                  await ref
-                                      .read(tasksVmProvider)
-                                      .delete(task);
-                                },
-                                onEdit: () =>
-                                    widget.onOpenTaskEditor(task: task),
-                                onOpenLinkedNote: task.noteId == null
-                                    ? null
-                                    : () => widget.onOpenNote(id: task.noteId),
-                              ),
-                          ],
-                        ),
+                if (completedTasks.isNotEmpty) ...[
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 4),
+                    sliver: SliverToBoxAdapter(
+                      child: TaskSectionHeader(
+                        title: 'Completed',
+                        count: completedTasks.length,
                       ),
-                    );
-                  },
-                  childCount: groups.length,
-                ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 8),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final task = completedTasks[index];
+                        return TaskCardItem(
+                          key: ValueKey('task-${task.id}'),
+                          task: task,
+                          subtasks: vm.subtasksFor(task.id),
+                          onToggle: () => _handleToggle(task),
+                          onTap: () => widget.onOpenTaskEditor(task: task),
+                          onEdit: () => widget.onOpenTaskEditor(task: task),
+                          onDelete: () => _handleDelete(task),
+                          onOpenLinkedNote: task.noteId == null
+                              ? null
+                              : () => widget.onOpenNote(id: task.noteId),
+                        );
+                      }, childCount: completedTasks.length),
+                    ),
+                  ),
+                ],
+              ],
+              SliverToBoxAdapter(
+                child: SizedBox(height: _fabClearance(context)),
               ),
-            ),
-          SliverToBoxAdapter(
-            child: SizedBox(height: _fabClearance(context)),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
-  void _toggleExpanded(int taskId) {
-    setState(() {
-      if (_expandedTaskIds.contains(taskId)) {
-        _expandedTaskIds.remove(taskId);
-      } else {
-        _expandedTaskIds.add(taskId);
-      }
-    });
+  Future<void> _handleToggle(Task task) async {
+    HapticFeedback.lightImpact();
+    final wasCompleted = task.isCompleted;
+    await ref.read(tasksVmProvider).toggleComplete(task);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(wasCompleted ? 'Task marked pending' : 'Task completed'),
+        behavior: SnackBarBehavior.floating,
+        margin: AppShellInsets.floatingActionSnackBarMargin(context),
+        duration: const Duration(seconds: 3),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () {
+            ref.read(tasksVmProvider).setComplete(task.id, wasCompleted);
+          },
+        ),
+      ),
+      snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+    );
   }
 
-  List<_TaskGroup> _buildTaskGroups(List<Task> tasks) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final overdue = <Task>[];
-    final todayTasks = <Task>[];
-    final upcoming = <Task>[];
-    final completed = <Task>[];
-
-    for (final task in tasks) {
-      if (task.isCompleted) {
-        completed.add(task);
-        continue;
-      }
-      final due = task.dueAt?.toLocal();
-      if (due == null) {
-        upcoming.add(task);
-        continue;
-      }
-      final dueDate = DateTime(due.year, due.month, due.day);
-      if (dueDate.isBefore(today)) {
-        overdue.add(task);
-      } else if (dueDate == today) {
-        todayTasks.add(task);
-      } else {
-        upcoming.add(task);
-      }
-    }
-
-    final colors = Theme.of(context).colorScheme;
-    final groups = [
-      _TaskGroup(label: 'Overdue', color: colors.error, tasks: overdue),
-      _TaskGroup(label: 'Today', color: colors.primary, tasks: todayTasks),
-      _TaskGroup(label: 'Upcoming', color: colors.onSurfaceVariant, tasks: upcoming),
-      if (completed.isNotEmpty)
-        _TaskGroup(label: 'Completed', color: colors.outline, tasks: completed),
-    ];
-    return groups.where((g) => g.tasks.isNotEmpty).toList();
+  Future<void> _handleDelete(Task task) async {
+    final confirmed = await _confirmDelete(context);
+    if (!confirmed) return;
+    HapticFeedback.heavyImpact();
+    await ref.read(tasksVmProvider).delete(task);
   }
 
   Future<bool> _confirmDelete(BuildContext context) async {
     return await showDialog<bool>(
           context: context,
+          animationStyle: AppMotion.reducedMotionOverride(context),
           builder: (ctx) => AlertDialog(
-            shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
+            shape: const RoundedRectangleBorder(
+              borderRadius: AppRadii.dialogRadius,
+            ),
             title: const Text('Delete task?'),
             content: const Text('This will remove the task permanently.'),
             actions: [
@@ -2725,21 +1929,6 @@ class _TasksPaneState extends ConsumerState<_TasksPane> {
           ),
         ) ??
         false;
-  }
-
-  Widget _filterChip(
-    BuildContext context,
-    String label,
-    int count,
-    bool selected,
-    VoidCallback onTap,
-  ) {
-    return FilterChip(
-      shape: const RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
-      label: Text('$label ($count)'),
-      selected: selected,
-      onSelected: (_) => onTap(),
-    );
   }
 }
 
@@ -2809,412 +1998,6 @@ class _TaskSkeleton extends StatelessWidget {
   }
 }
 
-class _TaskGroup {
-  const _TaskGroup({
-    required this.label,
-    required this.color,
-    required this.tasks,
-  });
-
-  final String label;
-  final Color color;
-  final List<Task> tasks;
-}
-
-class _TaskSectionHeader extends StatelessWidget {
-  const _TaskSectionHeader({
-    required this.label,
-    required this.color,
-    this.count,
-  });
-
-  final String label;
-  final Color color;
-  final int? count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            count != null ? '$label ($count)' : label,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RoundCheckbox extends StatelessWidget {
-  const _RoundCheckbox({
-    required this.value,
-    required this.onChanged,
-  });
-
-  final bool value;
-  final VoidCallback onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final borderColor = value ? colors.primary : colors.outline;
-    final fillColor = value ? colors.primary : Colors.transparent;
-    return InkWell(
-      onTap: onChanged,
-      borderRadius: BorderRadius.circular(16),
-      child: AnimatedContainer(
-        duration: AppMotion.effective(context, AppMotion.fast),
-        width: 26,
-        height: 26,
-        decoration: BoxDecoration(
-          color: fillColor,
-          shape: BoxShape.circle,
-          border: Border.all(color: borderColor, width: 2),
-        ),
-        child: value
-            ? Icon(Icons.check, size: 16, color: colors.onPrimary)
-            : null,
-      ),
-    );
-  }
-}
-
-class _TaskRow extends StatelessWidget {
-  const _TaskRow({
-    super.key,
-    required this.task,
-    required this.subtasks,
-    required this.onToggle,
-    required this.onDelete,
-    required this.onEdit,
-    required this.onToggleExpanded,
-    required this.isExpanded,
-    this.onOpenLinkedNote,
-  });
-
-  final Task task;
-  final List<TaskSubtask> subtasks;
-  final Future<void> Function() onToggle;
-  final Future<void> Function() onDelete;
-  final VoidCallback onEdit;
-  final VoidCallback onToggleExpanded;
-  final bool isExpanded;
-  final VoidCallback? onOpenLinkedNote;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final due = task.dueAt?.toLocal();
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final isOverdue = due != null &&
-        !task.isCompleted &&
-        DateTime(due.year, due.month, due.day).isBefore(today);
-    final dueLabel = task.dueAt == null
-        ? null
-        : _friendlyDate(context, task.dueAt!.toLocal());
-    final extraSubtasks = subtasks.length > 2 ? subtasks.length - 2 : 0;
-    final background = task.priority == kPriorityHigh && !task.isCompleted
-        ? colors.error.withValues(alpha: 0.05)
-        : colors.surfaceContainerLowest;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Slidable(
-        key: key,
-        startActionPane: ActionPane(
-          motion: const DrawerMotion(),
-          extentRatio: 0.25,
-          children: [
-            SlidableAction(
-              onPressed: (_) => onEdit(),
-              backgroundColor: colors.primaryContainer,
-              foregroundColor: colors.onPrimaryContainer,
-              icon: Icons.edit_outlined,
-              label: 'Edit',
-            ),
-          ],
-        ),
-        endActionPane: ActionPane(
-          motion: const DrawerMotion(),
-          extentRatio: 0.25,
-          children: [
-            SlidableAction(
-              onPressed: (_) => onDelete(),
-              backgroundColor: colors.errorContainer,
-              foregroundColor: colors.onErrorContainer,
-              icon: Icons.delete_outline,
-              label: 'Delete',
-            ),
-          ],
-        ),
-        child: Material(
-          color: background,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppRadii.lgRadius,
-            side: BorderSide(
-              color: colors.outlineVariant.withValues(alpha: 0.35),
-              width: 1.0,
-            ),
-          ),
-          child: InkWell(
-            borderRadius: AppRadii.lgRadius,
-            onTap: onToggleExpanded,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _RoundCheckbox(
-                    value: task.isCompleted,
-                    onChanged: () => onToggle(),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          task.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: task.isCompleted
-                                    ? colors.onSurface.withValues(alpha: 0.45)
-                                    : colors.onSurface,
-                                decoration: task.isCompleted
-                                    ? TextDecoration.lineThrough
-                                    : null,
-                              ),
-                        ),
-                        const SizedBox(height: 4),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            if (task.priority == kPriorityHigh)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: colors.errorContainer,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  'High',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelSmall
-                                      ?.copyWith(
-                                        color: colors.onErrorContainer,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 10,
-                                      ),
-                                ),
-                              ),
-                            if (dueLabel != null)
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.schedule,
-                                    size: 13,
-                                    color: isOverdue
-                                        ? colors.error
-                                        : colors.onSurfaceVariant,
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    dueLabel,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelMedium
-                                        ?.copyWith(
-                                          color: isOverdue
-                                              ? colors.error
-                                              : colors.onSurfaceVariant,
-                                          fontWeight: isOverdue
-                                              ? FontWeight.w600
-                                              : FontWeight.w500,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            if (subtasks.isNotEmpty)
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.checklist,
-                                    size: 13,
-                                    color: colors.onSurfaceVariant,
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    '${subtasks.where((s) => s.isCompleted).length}/${subtasks.length}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelMedium
-                                        ?.copyWith(
-                                          color: colors.onSurfaceVariant,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            if (onOpenLinkedNote != null)
-                              InkWell(
-                                onTap: onOpenLinkedNote,
-                                borderRadius: BorderRadius.circular(4),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 2, vertical: 1),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.link,
-                                          size: 14, color: colors.primary),
-                                      const SizedBox(width: 2),
-                                      Text(
-                                        'Note',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelSmall
-                                            ?.copyWith(
-                                              color: colors.primary,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        if (isExpanded && task.description?.isNotEmpty == true) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            task.description!,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                        if (isExpanded && subtasks.isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          ...subtasks.take(2).map(
-                                (s) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 2),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        s.isCompleted
-                                            ? Icons.check_circle
-                                            : Icons.circle_outlined,
-                                        size: 14,
-                                        color: colors.onSurfaceVariant,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          s.title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelMedium,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                          if (extraSubtasks > 0) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              '+$extraSubtasks more',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelSmall
-                                  ?.copyWith(color: colors.onSurfaceVariant),
-                            ),
-                          ],
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (onOpenLinkedNote != null) ...[
-                    const SizedBox(width: 8),
-                    InkResponse(
-                      onTap: onOpenLinkedNote,
-                      radius: 16,
-                      child: Icon(Icons.link,
-                          size: 16, color: colors.primary),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GreetingHeader extends StatelessWidget {
-  const _GreetingHeader({required this.greeting});
-
-  final String greeting;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest,
-        borderRadius: AppRadii.lgRadius,
-        border: Border.all(
-          color: colors.outlineVariant.withValues(alpha: 0.35),
-          width: 1.0,
-        ),
-      ),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            greeting,
-            style: textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Your quiet space for notes, tasks, and daily focus.',
-            style: textTheme.bodyMedium?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 enum _ContentListType { list, masonry }
 
 class _ContentListBuilder extends StatelessWidget {
@@ -3266,7 +2049,6 @@ class _ContentListBuilder extends StatelessWidget {
 
     return SliverPadding(padding: padding, sliver: sliver);
   }
-
 }
 
 class _NoteSkeleton extends StatelessWidget {
@@ -3395,248 +2177,88 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-class _EmptyTasks extends StatelessWidget {
-  const _EmptyTasks();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    Widget content = Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: colors.primary.withValues(alpha: 0.18),
-                    width: 1.5,
-                  ),
-                ),
-                child: Icon(
-                  Icons.task_alt_rounded,
-                  size: 40,
-                  color: colors.primary,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Semantics(
-                header: true,
-                child: Text(
-                  'No tasks yet',
-                  textAlign: TextAlign.center,
-                  style: textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: colors.onSurface,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Use New task to organize your day and track priorities.',
-                textAlign: TextAlign.center,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  height: 1.45,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    return content;
-  }
-}
-
-class _FilteredEmptyTasks extends StatelessWidget {
-  const _FilteredEmptyTasks({
-    required this.filter,
-    required this.search,
-    required this.onClear,
-  });
-
-  final TaskFilter filter;
-  final String search;
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    String title;
-    String message;
-    IconData icon;
-
-    if (search.trim().isNotEmpty) {
-      icon = Icons.search_off_rounded;
-      title = 'No matching tasks';
-      message = 'No tasks found for "$search". Try checking for typos or clear your search.';
-    } else {
-      switch (filter) {
-        case TaskFilter.active:
-          icon = Icons.task_alt_rounded;
-          title = 'All caught up!';
-          message = 'You have no pending tasks. Enjoy your day or create a new one.';
-          break;
-        case TaskFilter.done:
-          icon = Icons.done_all_rounded;
-          title = 'No completed tasks';
-          message = 'Tasks you finish will be archived here for your records.';
-          break;
-        case TaskFilter.priority:
-          icon = Icons.star_border_rounded;
-          title = 'No priority tasks';
-          message = 'Mark high-priority tasks to keep your top goals in focus.';
-          break;
-        case TaskFilter.all:
-          icon = Icons.task_alt_rounded;
-          title = 'No tasks found';
-          message = 'No tasks match the current criteria.';
-          break;
-      }
-    }
-
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerHighest,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, size: 32, color: colors.onSurfaceVariant),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: colors.onSurface,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextButton.icon(
-                onPressed: onClear,
-                icon: const Icon(Icons.refresh, size: 16),
-                label: const Text('View all tasks'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _AppDrawer extends StatelessWidget {
-  const _AppDrawer({
-    required this.destinations,
-    required this.onSelect,
-    required this.selectedIndex,
-  });
+  const _AppDrawer({required this.selectedTab, required this.onSelect});
 
-  final List<_NavDestination> destinations;
+  final AppTab selectedTab;
   final void Function(String route) onSelect;
-  final int selectedIndex;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    final workspaceDestinations = destinations.take(4).toList();
-    final personalDestinations = destinations.skip(4).toList();
+    Widget heading(String label) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+      child: Text(
+        label,
+        style: textTheme.labelSmall?.copyWith(
+          color: colors.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.7,
+        ),
+      ),
+    );
 
     return Drawer(
       backgroundColor: colors.surface,
       surfaceTintColor: Colors.transparent,
       child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           children: [
             const _DrawerBranding(),
-            Divider(
-              height: 1,
-              thickness: 1,
-              color: colors.outlineVariant.withValues(alpha: 0.35),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                    child: Text(
-                      'Workspace',
-                      style: textTheme.labelSmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                  for (final d in workspaceDestinations)
-                    _buildDrawerTile(
-                      context,
-                      d,
-                      destinations.indexOf(d) == selectedIndex,
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    child: Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: colors.outlineVariant.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                    child: Text(
-                      'Personal & Preferences',
-                      style: textTheme.labelSmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                  for (final d in personalDestinations)
-                    _buildDrawerTile(
-                      context,
-                      d,
-                      destinations.indexOf(d) == selectedIndex,
-                    ),
-                ],
+            heading('WORKSPACE'),
+            for (final tab in AppTab.values)
+              _buildDrawerTile(
+                context,
+                icon: tab.icon,
+                selectedIcon: tab.icon,
+                label: tab.label,
+                route: tab.route,
+                isSelected: tab == selectedTab,
               ),
+            heading('LIBRARY & PRIVACY'),
+            _buildDrawerTile(
+              context,
+              icon: Icons.lock_outline,
+              selectedIcon: Icons.lock_outline,
+              label: 'Private Notes',
+              route: '/private',
+              isSelected: false,
+            ),
+            _buildDrawerTile(
+              context,
+              icon: Icons.folder_outlined,
+              selectedIcon: Icons.folder_outlined,
+              label: 'File Manager',
+              route: '/attachments',
+              isSelected: false,
+            ),
+            _buildDrawerTile(
+              context,
+              icon: Icons.backup_outlined,
+              selectedIcon: Icons.backup_outlined,
+              label: 'Backup & Recovery',
+              route: '/backup',
+              isSelected: false,
+            ),
+            heading('PREFERENCES'),
+            _buildDrawerTile(
+              context,
+              icon: Icons.settings_outlined,
+              selectedIcon: Icons.settings_outlined,
+              label: 'Settings',
+              route: '/settings',
+              isSelected: false,
+            ),
+            _buildDrawerTile(
+              context,
+              icon: Icons.info_outline,
+              selectedIcon: Icons.info_outline,
+              label: 'About NoteHaven',
+              route: '/about',
+              isSelected: false,
             ),
           ],
         ),
@@ -3645,49 +2267,78 @@ class _AppDrawer extends StatelessWidget {
   }
 
   Widget _buildDrawerTile(
-    BuildContext context,
-    _NavDestination d,
-    bool isSelected,
-  ) {
+    BuildContext context, {
+    required IconData icon,
+    required IconData selectedIcon,
+    required String label,
+    required String route,
+    required bool isSelected,
+  }) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final iconData = isSelected ? (d.selectedIcon ?? d.icon) : d.icon;
+    final iconData = isSelected ? selectedIcon : icon;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Tooltip(
-        message: d.label,
-        child: Material(
-          color: Colors.transparent,
-          child: ListTile(
-            shape: RoundedRectangleBorder(
-              borderRadius: AppRadii.fullRadius,
-            ),
-            selected: isSelected,
-            selectedTileColor: colors.primaryContainer.withValues(alpha: 0.35),
-            selectedColor: colors.primary,
-            textColor: colors.onSurfaceVariant,
-            iconColor: colors.onSurfaceVariant,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
-            minVerticalPadding: 12,
-            leading: Icon(
-              iconData,
-              color: isSelected ? colors.primary : colors.onSurfaceVariant,
-              size: 24,
-            ),
-            title: Text(
-              d.label,
-              style: textTheme.labelLarge?.copyWith(
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? colors.onSurface : colors.onSurfaceVariant,
+      child: Stack(
+        alignment: AlignmentDirectional.centerStart,
+        children: [
+          Tooltip(
+            message: label,
+            child: Material(
+              color: Colors.transparent,
+              child: ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: AppRadii.fullRadius,
+                ),
+                selected: isSelected,
+                selectedTileColor: colors.primaryContainer.withValues(
+                  alpha: 0.35,
+                ),
+                selectedColor: colors.primary,
+                textColor: colors.onSurfaceVariant,
+                iconColor: colors.onSurfaceVariant,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 0,
+                ),
+                minVerticalPadding: 12,
+                leading: Icon(
+                  iconData,
+                  color: isSelected ? colors.primary : colors.onSurfaceVariant,
+                  size: 24,
+                ),
+                title: Text(
+                  label,
+                  style: textTheme.labelLarge?.copyWith(
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected
+                        ? colors.onSurface
+                        : colors.onSurfaceVariant,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  onSelect(route);
+                },
               ),
             ),
-            onTap: () {
-              Navigator.pop(context);
-              onSelect(d.route);
-            },
           ),
-        ),
+          if (isSelected)
+            PositionedDirectional(
+              start: 0,
+              child: IgnorePointer(
+                child: Container(
+                  width: 3,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: colors.primary,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -3735,11 +2386,12 @@ class _DrawerBranding extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Offline personal sanctuary',
-                  maxLines: 1,
+                  'A quiet place for your thoughts.',
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
+                    letterSpacing: 0.4,
                   ),
                 ),
               ],
@@ -3749,20 +2401,6 @@ class _DrawerBranding extends StatelessWidget {
       ),
     );
   }
-}
-
-class _NavDestination {
-  const _NavDestination({
-    required this.icon,
-    this.selectedIcon,
-    required this.label,
-    required this.route,
-  });
-
-  final IconData icon;
-  final IconData? selectedIcon;
-  final String label;
-  final String route;
 }
 
 Widget priorityPill(int priority, ColorScheme colors) {
@@ -3805,28 +2443,4 @@ Color _priorityColor(int priority, ColorScheme colors) {
     default:
       return colors.tertiary;
   }
-}
-
-String _friendlyDate(BuildContext context, DateTime date) {
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  final target = DateTime(date.year, date.month, date.day);
-  final diff = target.difference(today).inDays;
-  final time = TimeOfDay.fromDateTime(date).format(context);
-  if (diff == 0) return 'Today, $time';
-  if (diff == 1) return 'Tomorrow, $time';
-  if (diff == -1) return 'Yesterday, $time';
-  if (diff.abs() <= 7) {
-    final weekday = [
-      'Mon',
-      'Tue',
-      'Wed',
-      'Thu',
-      'Fri',
-      'Sat',
-      'Sun',
-    ][target.weekday - 1];
-    return '$weekday, $time';
-  }
-  return '${target.year}/${target.month}/${target.day}, $time';
 }

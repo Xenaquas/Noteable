@@ -154,6 +154,7 @@ class AppTheme {
         indicatorColor: base.colorScheme.primary,
         dividerColor: Colors.transparent,
       ),
+      pageTransitionsTheme: _quietJournalPageTransitionsTheme,
       dividerTheme: base.dividerTheme.copyWith(
         color: base.colorScheme.outlineVariant.withValues(alpha: 0.35),
         thickness: 1,
@@ -199,7 +200,7 @@ class AppTheme {
       return baseScheme;
     }
 
-    // 3. NoteHaven Quiet Journal seed fallback palette
+    // 3. NoteHaven Obsidian Mint seed fallback palette
     final seed = ColorScheme.fromSeed(
       seedColor: pineTealSeed,
       brightness: brightness,
@@ -207,39 +208,47 @@ class AppTheme {
 
     if (brightness == Brightness.light) {
       return seed.copyWith(
-        surface: const Color(0xFFF7F6F2),
+        surface: const Color(0xFFF7FAF9),
         surfaceContainerLowest: const Color(0xFFFFFFFF),
-        surfaceContainerLow: const Color(0xFFF5F2EB),
-        surfaceContainer: const Color(0xFFEFECE5),
-        surfaceContainerHigh: const Color(0xFFE9E6DF),
-        surfaceContainerHighest: const Color(0xFFE3DFD8),
-        onSurface: const Color(0xFF202A28),
-        onSurfaceVariant: const Color(0xFF524C46),
-        outline: const Color(0xFF857F78),
-        outlineVariant: const Color(0xFFD8D2C9),
+        surfaceContainerLow: const Color(0xFFF0F5F4),
+        surfaceContainer: const Color(0xFFEAF1EF),
+        surfaceContainerHigh: const Color(0xFFE4ECEA),
+        surfaceContainerHighest: const Color(0xFFDEE6E4),
+        onSurface: const Color(0xFF171D1C),
+        onSurfaceVariant: const Color(0xFF3F4947),
+        outline: const Color(0xFF6F7977),
+        outlineVariant: const Color(0xFFBEC9C6),
         primary: pineTealSeed,
         onPrimary: const Color(0xFFFFFFFF),
-        primaryContainer: const Color(0xFFD5E8E4),
+        primaryContainer: const Color(0xFF95D4CE),
         onPrimaryContainer: const Color(0xFF04201F),
+        secondary: const Color(0xFF3E6561),
+        onSecondary: const Color(0xFFFFFFFF),
+        secondaryContainer: const Color(0xFFCDE8E4),
+        onSecondaryContainer: const Color(0xFF0A2624),
         error: const Color(0xFFBA1A1A),
         onError: const Color(0xFFFFFFFF),
       );
     } else {
       return seed.copyWith(
-        surface: const Color(0xFF191C1B),
-        surfaceContainerLowest: const Color(0xFF141716),
-        surfaceContainerLow: const Color(0xFF1F2221),
-        surfaceContainer: const Color(0xFF252827),
-        surfaceContainerHigh: const Color(0xFF2B2E2D),
-        surfaceContainerHighest: const Color(0xFF363938),
-        onSurface: const Color(0xFFE8E4DE),
-        onSurfaceVariant: const Color(0xFFA8A39C),
-        outline: const Color(0xFF857F78),
-        outlineVariant: const Color(0xFF484540),
+        surface: const Color(0xFF0F1413),
+        surfaceContainerLowest: const Color(0xFF0A0E0D),
+        surfaceContainerLow: const Color(0xFF151B1A),
+        surfaceContainer: const Color(0xFF1B2120),
+        surfaceContainerHigh: const Color(0xFF252C2A),
+        surfaceContainerHighest: const Color(0xFF303735),
+        onSurface: const Color(0xFFE2ECEA),
+        onSurfaceVariant: const Color(0xFFA3B1AE),
+        outline: const Color(0xFF6F7C79),
+        outlineVariant: const Color(0xFF3B4543),
         primary: const Color(0xFF95D4CE),
         onPrimary: const Color(0xFF003737),
-        primaryContainer: const Color(0xFF164E4E),
-        onPrimaryContainer: const Color(0xFFB0EFE9),
+        primaryContainer: pineTealSeed,
+        onPrimaryContainer: const Color(0xFFE0F4F2),
+        secondary: const Color(0xFFAAD2CE),
+        onSecondary: const Color(0xFF0B3532),
+        secondaryContainer: const Color(0xFF1F4B47),
+        onSecondaryContainer: const Color(0xFFCDE8E4),
         error: const Color(0xFFFFB4AB),
         onError: const Color(0xFF690005),
       );
@@ -292,5 +301,67 @@ class AppTheme {
     return first > second
         ? (first + 0.05) / (second + 0.05)
         : (second + 0.05) / (first + 0.05);
+  }
+}
+
+final PageTransitionsTheme _quietJournalPageTransitionsTheme =
+    _createReducedMotionPageTransitionsTheme(ThemeData().pageTransitionsTheme);
+
+PageTransitionsTheme _createReducedMotionPageTransitionsTheme(
+  PageTransitionsTheme defaults,
+) {
+  return PageTransitionsTheme(
+    builders: {
+      for (final platform in TargetPlatform.values)
+        platform: _ReducedMotionPageTransitionsBuilder(
+          defaults.builders[platform] ?? const ZoomPageTransitionsBuilder(),
+        ),
+    },
+  );
+}
+
+class _ReducedMotionPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _ReducedMotionPageTransitionsBuilder(this.delegate);
+
+  final PageTransitionsBuilder delegate;
+
+  @override
+  Duration get transitionDuration => delegate.transitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration => delegate.reverseTransitionDuration;
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition {
+    final transition = delegate.delegatedTransition;
+    if (transition == null) return null;
+    return (context, animation, secondaryAnimation, allowSnapshotting, child) {
+      if (MediaQuery.disableAnimationsOf(context)) return child;
+      return transition(
+        context,
+        animation,
+        secondaryAnimation,
+        allowSnapshotting,
+        child,
+      );
+    };
+  }
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return delegate.buildTransitions(
+      route,
+      context,
+      animation,
+      secondaryAnimation,
+      child,
+    );
   }
 }

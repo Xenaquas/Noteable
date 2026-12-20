@@ -55,18 +55,18 @@ Future<void> showLockedNotesSheet({
   if (notes.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('No locked notes yet.')),
+      snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
     );
     return;
   }
 
   await showModalBottomSheet<void>(
     context: context,
+    sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
     useSafeArea: true,
     isScrollControlled: true,
     showDragHandle: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: AppRadii.sheetTopRadius,
-    ),
+    shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
     builder: (ctx) {
       final controller = DraggableScrollableController();
       void maybeOpenFullPage() {
@@ -98,8 +98,11 @@ Future<void> showLockedNotesSheet({
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    IconButton(onPressed: vaultSession.relock,
-                      tooltip: 'Relock private notes', icon: const Icon(Icons.lock)),
+                    IconButton(
+                      onPressed: vaultSession.relock,
+                      tooltip: 'Relock private notes',
+                      icon: const Icon(Icons.lock),
+                    ),
                     Text(
                       'Locked notes',
                       style: theme.titleLarge?.copyWith(
@@ -147,8 +150,10 @@ Future<void> showLockedNotesSheet({
                     itemBuilder: (context, index) {
                       final note = notes[index];
                       final attachments = attachmentsFor(note.id);
-                      final updatedLabel =
-                          _dateLabel(context, note.updatedAt.toLocal());
+                      final updatedLabel = _dateLabel(
+                        context,
+                        note.updatedAt.toLocal(),
+                      );
                       return _LockedNoteTile(
                         note: note,
                         attachments: attachments.length,
@@ -216,7 +221,9 @@ class LockedNotesQuickCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
-                  unlocked ? Icons.lock_open_rounded : Icons.lock_outline_rounded,
+                  unlocked
+                      ? Icons.lock_open_rounded
+                      : Icons.lock_outline_rounded,
                   color: colors.primary,
                   size: 18,
                 ),
@@ -234,8 +241,10 @@ class LockedNotesQuickCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      lockedCount == 0
-                          ? 'Tap to add privacy'
+                      !unlocked
+                          ? 'Authenticate to open'
+                          : lockedCount == 0
+                          ? 'No locked notes'
                           : '$lockedCount secured',
                       style: theme.labelSmall?.copyWith(
                         color: colors.onSurfaceVariant,
@@ -244,10 +253,7 @@ class LockedNotesQuickCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                Icons.chevron_right,
-                color: colors.onSurfaceVariant,
-              ),
+              Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
             ],
           ),
         ),
@@ -301,18 +307,14 @@ class _LockedNoteTile extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               updatedLabel,
-              style: theme.labelSmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+              style: theme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
             ),
             const SizedBox(width: 10),
             Icon(Icons.attachment, size: 14, color: colors.onSurfaceVariant),
             const SizedBox(width: 4),
             Text(
               '$attachments',
-              style: theme.labelSmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+              style: theme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
             ),
           ],
         ),

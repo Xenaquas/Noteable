@@ -14,6 +14,8 @@ import '../../../core/services/backup_service.dart';
 import '../../../domain/entities/note_entity.dart';
 import '../../view_models/app_settings_vm.dart';
 import 'notification_center_screen.dart';
+import '../about/about_screen.dart';
+import '../about/privacy_security_screen.dart';
 import '../../../core/constants/app_tokens.dart';
 
 const _supportedLocales = [
@@ -34,21 +36,46 @@ const Map<String, String> _localeLabels = {
   'hi': 'Hindi',
 };
 
+const _accentChoices = <String, Color>{
+  'Pine teal': Color(0xFF276863),
+  'Blue': Color(0xFF405F91),
+  'Plum': Color(0xFF76547E),
+  'Terracotta': Color(0xFF99513A),
+};
+
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.showBackup = false});
+
+  final bool showBackup;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  String _versionString = '1.0.0+1';
+  String _versionString = 'Unavailable';
   bool _backupBusy = false;
+  final _settingsScroll = ScrollController();
+  final _backupSection = GlobalKey();
 
   @override
   void initState() {
     super.initState();
     _loadAppInfo();
+    if (widget.showBackup) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final sectionContext = _backupSection.currentContext;
+        if (mounted && sectionContext != null) {
+          Scrollable.ensureVisible(sectionContext, duration: Duration.zero);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _settingsScroll.dispose();
+    super.dispose();
   }
 
   Future<void> _loadAppInfo() async {
@@ -60,13 +87,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         });
       }
     } catch (_) {
-      // Retain fallback version string in testing/unsupported environments
+      // The package version is unavailable on this platform.
     }
   }
 
   void _showNotificationChannelsSheet(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: AppRadii.sheetTopRadius,
@@ -136,6 +164,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }) {
     showDialog<void>(
       context: context,
+      animationStyle: AppMotion.reducedMotionOverride(context),
       builder: (ctx) => AlertDialog(
         shape: const RoundedRectangleBorder(
           borderRadius: AppRadii.dialogRadius,
@@ -156,9 +185,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final settings = ref.watch(appSettingsProvider);
     final vm = ref.read(appSettingsProvider.notifier);
+    final width = MediaQuery.sizeOf(context).width;
+    final horizontalInset = width > 832 ? (width - 800) / 2 : 16.0;
     final headline = Theme.of(context).textTheme.headlineSmall?.copyWith(
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.1,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.4,
     );
 
     return Scaffold(
@@ -166,206 +197,275 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         title: Text('Settings', style: headline),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
+          tooltip: 'Back',
           onPressed: () => Navigator.of(context).maybePop(),
         ),
       ),
       body: CustomScrollView(
+        controller: _settingsScroll,
         slivers: [
           SliverPadding(
             padding: EdgeInsets.fromLTRB(
-              16,
+              horizontalInset,
               12,
-              16,
+              horizontalInset,
               MediaQuery.paddingOf(context).bottom + 24,
             ),
-            sliver: SliverList.list(
-              children: [
-                const _SectionHeader(label: 'Appearance & Typography'),
-                _GroupCard(
-                  children: [
-                    _ActionTile(
-                      icon: settings.themeMode == ThemeMode.dark
-                          ? Icons.dark_mode_outlined
-                          : settings.themeMode == ThemeMode.light
-                          ? Icons.light_mode_outlined
-                          : Icons.brightness_auto_outlined,
-                      title: 'Theme',
-                      subtitle: _themeSubtitle(settings.themeMode),
-                      trailing: Text(
-                        _themeLabel(settings.themeMode),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: Theme.of(context).colorScheme.primary,
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _SectionHeader(label: 'Appearance'),
+                  _GroupCard(
+                    children: [
+                      _ActionTile(
+                        icon: settings.themeMode == ThemeMode.dark
+                            ? Icons.dark_mode_outlined
+                            : settings.themeMode == ThemeMode.light
+                            ? Icons.light_mode_outlined
+                            : Icons.brightness_auto_outlined,
+                        title: 'Theme',
+                        subtitle: _themeSubtitle(settings.themeMode),
+                        trailing: Text(
+                          _themeLabel(settings.themeMode),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
                         ),
+                        onTap: () => _showThemeSheet(context, vm, settings),
                       ),
-                      onTap: () => _showThemeSheet(context, vm, settings),
-                    ),
-                    _ActionTile(
-                      icon: Icons.font_download_outlined,
-                      title: 'Font Family',
-                      subtitle: 'Editor and interface typeface',
-                      trailing: Text(settings.fontFamily),
-                      onTap: () => _showFontFamilySheet(context, vm, settings),
-                    ),
-                    _ActionTile(
-                      icon: Icons.text_fields,
-                      title: 'Font Size',
-                      subtitle: 'Editor and reading text scale',
-                      trailing: Text(
-                        '${(settings.fontSizeScale * 100).round()}%',
-                      ),
-                      onTap: () => _showFontSizeSheet(context, vm, settings),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const _SectionHeader(label: 'Writing & Display'),
-                _GroupCard(
-                  children: [
-                    _SwitchTile(
-                      icon: Icons.lightbulb_outline,
-                      title: 'Keep Screen On',
-                      subtitle:
-                          'Prevents display from sleeping while reading or writing',
-                      value: settings.keepScreenOn,
-                      onChanged: (v) => vm.setKeepScreenOn(v),
-                    ),
-                    _ActionTile(
-                      icon: Icons.language,
-                      title: 'Language',
-                      subtitle: 'Application interface language',
-                      trailing: Text(
-                        _localeLabels[settings.locale.languageCode] ?? 'System',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      onTap: () => _showLanguageSheet(context, vm, settings),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const _SectionHeader(label: 'Notifications & Alerts'),
-                _GroupCard(
-                  children: [
-                    _ActionTile(
-                      icon: Icons.notifications_outlined,
-                      title: 'Notification Center',
-                      subtitle: 'Reminders, alerts, and badges',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const NotificationCenterScreen(),
-                        ),
-                      ),
-                    ),
-                    _ActionTile(
-                      icon: Icons.notifications_active_outlined,
-                      title: 'Notification Channels',
-                      subtitle: 'Critical alarms vs silent reminders',
-                      onTap: () => _showNotificationChannelsSheet(context),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const _SectionHeader(label: 'Privacy & Security'),
-                _GroupCard(
-                  children: [
-                    _SwitchTile(
-                      icon: Icons.lock_outline,
-                      title: 'App Lock (PIN / device)',
-                      subtitle:
-                          'Protect private notes and vault with biometric or PIN',
-                      value: settings.isBiometricEnabled,
-                      onChanged: (enabled) async {
-                        final lock = ref.read(lockServiceProvider);
-                        final ok = enabled
-                            ? await lock.configureAppProtection(context)
-                            : await lock.authenticate(
-                                context: context,
-                                reason: 'Disable app lock',
-                              );
-                        if (ok) await vm.setBiometricEnabled(enabled);
-                      },
-                    ),
-                    _ActionTile(
-                      icon: Icons.timer_outlined,
-                      title: 'Auto-lock Timer',
-                      subtitle: settings.isBiometricEnabled
-                          ? 'Locks session after period of inactivity'
-                          : 'Requires App Lock to be enabled',
-                      trailing: Text(
-                        settings.isBiometricEnabled
-                            ? (settings.autoLockMinutes == 0
-                                  ? 'Off'
-                                  : '${settings.autoLockMinutes} min')
-                            : 'Disabled',
-                        style: TextStyle(
-                          color: settings.isBiometricEnabled
-                              ? null
-                              : Theme.of(context).colorScheme.outline,
-                        ),
-                      ),
-                      onTap: settings.isBiometricEnabled
-                          ? () => _showAutoLockSheet(context, vm, settings)
-                          : () => _showSnack(
-                              'Enable App Lock to activate the auto-lock timer.',
+                      _ActionTile(
+                        icon: Icons.palette_outlined,
+                        title: 'Accent color',
+                        subtitle:
+                            'A saved accent takes precedence over system colors',
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 14,
+                              height: 14,
+                              margin: const EdgeInsets.only(right: 6),
+                              decoration: BoxDecoration(
+                                color:
+                                    settings.highlightColor ??
+                                    Theme.of(context).colorScheme.primary,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant
+                                      .withValues(alpha: 0.6),
+                                  width: 0.8,
+                                ),
+                              ),
                             ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const _SectionHeader(label: 'Backup & Recovery'),
-                _GroupCard(
-                  children: [
-                    _ActionTile(
-                      icon: Icons.file_upload_outlined,
-                      title: 'Encrypted Workspace Backup',
-                      subtitle: 'Notes, media, tasks, schedules and settings',
-                      onTap: _backupBusy ? null : () => _handleExportAll(),
-                    ),
-                    _ActionTile(
-                      icon: Icons.note_alt_outlined,
-                      title: 'Export Single Note',
-                      subtitle: 'Export individual note archive',
-                      onTap: _backupBusy
-                          ? null
-                          : () => _handleExportSingleNote(),
-                    ),
-                    _ActionTile(
-                      icon: Icons.file_download_outlined,
-                      title: 'Restore from File',
-                      subtitle: 'Restore workspace or single note snapshot',
-                      onTap: _backupBusy ? null : () => _handleRestore(),
-                    ),
-                    const _ActionTile(
-                      icon: Icons.shield_outlined,
-                      title: 'Local Storage',
-                      subtitle:
-                          'All data is stored strictly on device. Backups are created on demand.',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const _SectionHeader(label: 'About'),
-                _GroupCard(
-                  children: [
-                    _ActionTile(
-                      icon: Icons.info_outline,
-                      title: 'App Version',
-                      trailing: Text(_versionString),
-                    ),
-                    const _ActionTile(
-                      icon: Icons.favorite_outline,
-                      title: 'NoteHaven',
-                      subtitle: 'Offline-first quiet journal, notes & tasks',
-                    ),
-                    _ActionTile(
-                      icon: Icons.article_outlined,
-                      title: 'Licenses',
-                      onTap: () => showLicensePage(context: context),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-              ],
+                            Flexible(
+                              child: Text(
+                                _accentLabel(settings.highlightColor),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                        onTap: () => _showAccentDialog(context, vm, settings),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const _SectionHeader(label: 'Writing & Readability'),
+                  _GroupCard(
+                    children: [
+                      _ActionTile(
+                        icon: Icons.text_fields,
+                        title: 'Font Size',
+                        subtitle: 'Editor and reading text scale',
+                        trailing: Text(
+                          '${(settings.fontSizeScale * 100).round()}%',
+                        ),
+                        onTap: () => _showFontSizeSheet(context, vm, settings),
+                      ),
+                      _ActionTile(
+                        icon: Icons.font_download_outlined,
+                        title: 'Font Family',
+                        subtitle: 'Editor and interface typeface',
+                        trailing: Text(settings.fontFamily),
+                        onTap: () =>
+                            _showFontFamilySheet(context, vm, settings),
+                      ),
+                      _SwitchTile(
+                        icon: Icons.lightbulb_outline,
+                        title: 'Keep Screen On',
+                        subtitle:
+                            'Keeps the display awake while NoteHaven is open',
+                        value: settings.keepScreenOn,
+                        onChanged: (v) => vm.setKeepScreenOn(v),
+                      ),
+                      _ActionTile(
+                        icon: Icons.language,
+                        title: 'Language',
+                        subtitle: 'Application interface language',
+                        trailing: Text(
+                          _localeLabels[settings.locale.languageCode] ??
+                              'System',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        onTap: () => _showLanguageSheet(context, vm, settings),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const _SectionHeader(label: 'Privacy & Security'),
+                  _GroupCard(
+                    children: [
+                      _SwitchTile(
+                        icon: Icons.lock_outline,
+                        title: 'App Lock (PIN / device)',
+                        subtitle:
+                            'Protect private notes and vault with biometric or PIN',
+                        value: settings.isBiometricEnabled,
+                        onChanged: (enabled) async {
+                          final capture = ref.read(captureProtectionProvider);
+                          await capture.acquireScope('pin_auth');
+                          try {
+                            if (!context.mounted) return;
+                            final lock = ref.read(lockServiceProvider);
+                            final ok = enabled
+                                ? await lock.configureAppProtection(context)
+                                : await lock.authenticate(
+                                    context: context,
+                                    reason: 'Disable app lock',
+                                  );
+                            if (ok) await vm.setBiometricEnabled(enabled);
+                          } finally {
+                            capture.releaseScope('pin_auth');
+                          }
+                        },
+                      ),
+                      _ActionTile(
+                        icon: Icons.timer_outlined,
+                        title: 'Auto-lock Timer',
+                        subtitle: settings.isBiometricEnabled
+                            ? 'Locks after the selected time; background locks immediately'
+                            : 'Requires App Lock to be enabled',
+                        trailing: Text(
+                          settings.isBiometricEnabled
+                              ? (settings.autoLockMinutes == 0
+                                    ? 'Off'
+                                    : '${settings.autoLockMinutes} min')
+                              : 'Disabled',
+                          style: TextStyle(
+                            color: settings.isBiometricEnabled
+                                ? null
+                                : Theme.of(context).colorScheme.outline,
+                          ),
+                        ),
+                        onTap: settings.isBiometricEnabled
+                            ? () => _showAutoLockSheet(context, vm, settings)
+                            : () => _showSnack(
+                                'Enable App Lock to activate the auto-lock timer.',
+                              ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const _SectionHeader(label: 'Reminders & Notifications'),
+                  _GroupCard(
+                    children: [
+                      _ActionTile(
+                        icon: Icons.notifications_outlined,
+                        title: 'Notification Center',
+                        subtitle: 'Reminders, alerts, and badges',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const NotificationCenterScreen(),
+                          ),
+                        ),
+                      ),
+                      _ActionTile(
+                        icon: Icons.notifications_active_outlined,
+                        title: 'Notification Channels',
+                        subtitle: 'Critical alarms and silent reminders',
+                        onTap: () => _showNotificationChannelsSheet(context),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _SectionHeader(key: _backupSection, label: 'Backup & Data'),
+                  _GroupCard(
+                    children: [
+                      _ActionTile(
+                        icon: Icons.file_upload_outlined,
+                        title: 'Encrypted Workspace Backup',
+                        subtitle: 'Notes, media, tasks, schedules and settings',
+                        onTap: _backupBusy ? null : () => _handleExportAll(),
+                      ),
+                      _ActionTile(
+                        icon: Icons.note_alt_outlined,
+                        title: 'Export Single Note',
+                        subtitle: 'Export individual note archive',
+                        onTap: _backupBusy
+                            ? null
+                            : () => _handleExportSingleNote(),
+                      ),
+                      _ActionTile(
+                        icon: Icons.file_download_outlined,
+                        title: 'Restore from File',
+                        subtitle: 'Restore workspace or single note snapshot',
+                        onTap: _backupBusy ? null : () => _handleRestore(),
+                      ),
+                      const _ActionTile(
+                        icon: Icons.shield_outlined,
+                        title: 'Local Storage',
+                        subtitle:
+                            'Workspace data is stored on this device. Exported backups are protected by your backup passphrase.',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const _SectionHeader(label: 'About'),
+                  _GroupCard(
+                    children: [
+                      _ActionTile(
+                        icon: Icons.info_outline,
+                        title: 'App Version',
+                        trailing: Text(_versionString),
+                      ),
+                      _ActionTile(
+                        icon: Icons.favorite_outline,
+                        title: 'NoteHaven',
+                        subtitle: 'Offline-first quiet journal, notes & tasks',
+                        trailing: const Icon(Icons.chevron_right, size: 20),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AboutScreen(),
+                          ),
+                        ),
+                      ),
+                      _ActionTile(
+                        icon: Icons.privacy_tip_outlined,
+                        title: 'Privacy',
+                        subtitle:
+                            'App Lock controls access; it does not encrypt data stored on this device.',
+                        trailing: const Icon(Icons.chevron_right, size: 20),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const PrivacySecurityScreen(),
+                          ),
+                        ),
+                      ),
+                      _ActionTile(
+                        icon: Icons.article_outlined,
+                        title: 'Licenses',
+                        onTap: () => showLicensePage(context: context),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                ],
+              ),
             ),
           ),
         ],
@@ -381,6 +481,53 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         return 'Dark';
       case ThemeMode.system:
         return 'System';
+    }
+  }
+
+  String _accentLabel(Color? color) {
+    if (color == null) return 'System or brand';
+    for (final choice in _accentChoices.entries) {
+      if (choice.value.toARGB32() == color.toARGB32()) return choice.key;
+    }
+    return 'Custom';
+  }
+
+  Future<void> _showAccentDialog(
+    BuildContext context,
+    AppSettingsViewModel vm,
+    AppSettingsState settings,
+  ) async {
+    final selected = await showDialog<String>(
+      context: context,
+      animationStyle: AppMotion.reducedMotionOverride(context),
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Accent color'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'default'),
+            child: Text(
+              settings.highlightColor == null
+                  ? 'System or brand (selected)'
+                  : 'System or brand',
+            ),
+          ),
+          for (final choice in _accentChoices.entries)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, choice.key),
+              child: Text(
+                _accentLabel(settings.highlightColor) == choice.key
+                    ? '${choice.key} (selected)'
+                    : choice.key,
+              ),
+            ),
+        ],
+      ),
+    );
+    if (selected == null) return;
+    if (selected == 'default') {
+      await vm.clearHighlightColor();
+    } else {
+      await vm.setHighlightColor(_accentChoices[selected]!);
     }
   }
 
@@ -415,6 +562,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       return;
     }
     setState(() => _backupBusy = true);
+    final capture = ref.read(captureProtectionProvider);
     try {
       final selected = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -424,6 +572,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _showSnack('Restore canceled.');
         return;
       }
+      await capture.acquireScope('sensitive_recovery');
       final path = selected.files.single.path;
       if (path == null) {
         _showSnack('This provider did not supply a readable backup file.');
@@ -475,6 +624,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       }
       final mode = await showDialog<RestoreMode>(
         context: context,
+        animationStyle: AppMotion.reducedMotionOverride(context),
         builder: (ctx) => AlertDialog(
           shape: const RoundedRectangleBorder(
             borderRadius: AppRadii.dialogRadius,
@@ -528,6 +678,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       }
       await showDialog<void>(
         context: context,
+        animationStyle: AppMotion.reducedMotionOverride(context),
         builder: (ctx) => AlertDialog(
           shape: const RoundedRectangleBorder(
             borderRadius: AppRadii.dialogRadius,
@@ -577,6 +728,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         'Restore could not complete. No successful import was confirmed.',
       );
     } finally {
+      capture.releaseScope('sensitive_recovery');
       if (mounted) {
         setState(() => _backupBusy = false);
       }
@@ -691,6 +843,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final navigator = Navigator.of(context, rootNavigator: true);
     final route = DialogRoute<String>(
       context: context,
+      animationStyle: AppMotion.reducedMotionOverride(context),
       builder: (ctx) => AlertDialog(
         shape: const RoundedRectangleBorder(
           borderRadius: AppRadii.dialogRadius,
@@ -775,6 +928,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final navigator = Navigator.of(context, rootNavigator: true);
     final route = DialogRoute<void>(
       context: context,
+      animationStyle: AppMotion.reducedMotionOverride(context),
       barrierDismissible: false,
       builder: (ctx) => PopScope(
         canPop: false,
@@ -833,6 +987,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<NoteEntity?> _pickNote(List<NoteEntity> notes) async {
     return showModalBottomSheet<NoteEntity>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: AppRadii.sheetTopRadius,
@@ -910,6 +1065,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   ) async {
     final selected = await showModalBottomSheet<Locale>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       shape: const RoundedRectangleBorder(
         borderRadius: AppRadii.sheetTopRadius,
       ),
@@ -931,6 +1087,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   ) async {
     final selected = await showModalBottomSheet<ThemeMode>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
@@ -964,6 +1121,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ];
     final selected = await showModalBottomSheet<String>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       shape: const RoundedRectangleBorder(
         borderRadius: AppRadii.sheetTopRadius,
       ),
@@ -984,6 +1142,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   ) async {
     final double? picked = await showModalBottomSheet<double>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: AppRadii.sheetTopRadius,
@@ -1057,6 +1216,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final options = [0, 1, 3, 5, 10];
     final selected = await showModalBottomSheet<int>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       shape: const RoundedRectangleBorder(
         borderRadius: AppRadii.sheetTopRadius,
       ),
@@ -1072,14 +1232,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   void _showSnack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+      snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+    );
   }
 }
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.label});
+  const _SectionHeader({super.key, required this.label});
 
   final String label;
 
@@ -1109,9 +1270,12 @@ class _GroupCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Container(
       decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest,
-        borderRadius: AppRadii.lgRadius,
-        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
+        color: colors.surfaceContainerLowest,
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
+        border: Border.all(
+          color: colors.outlineVariant.withValues(alpha: 0.45),
+          width: 1.0,
+        ),
       ),
       child: Column(
         children: [
@@ -1120,8 +1284,10 @@ class _GroupCard extends StatelessWidget {
             if (i != children.length - 1)
               Divider(
                 height: 1,
-                thickness: 0.5,
-                color: colors.outlineVariant.withValues(alpha: 0.5),
+                thickness: 0.6,
+                indent: 64,
+                endIndent: 16,
+                color: colors.outlineVariant.withValues(alpha: 0.3),
               ),
           ],
         ],
@@ -1149,15 +1315,19 @@ class _ActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return InkWell(
-      borderRadius: AppRadii.lgRadius,
+      borderRadius: const BorderRadius.all(Radius.circular(16)),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: colors.primary.withValues(alpha: 0.12),
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: colors.primary.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
+              ),
               child: Icon(icon, color: colors.primary, size: 20),
             ),
             const SizedBox(width: 12),
@@ -1170,7 +1340,8 @@ class _ActionTile extends StatelessWidget {
                     title,
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w600,
-                      letterSpacing: -0.1,
+                      letterSpacing: -0.2,
+                      color: colors.onSurface,
                     ),
                   ),
                   if (subtitle != null) ...[
@@ -1189,7 +1360,7 @@ class _ActionTile extends StatelessWidget {
             if (trailing != null) ...[
               const SizedBox(width: 12),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 130),
+                constraints: const BoxConstraints(maxWidth: 160),
                 child: DefaultTextStyle(
                   style:
                       Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -1207,9 +1378,9 @@ class _ActionTile extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(left: 6),
                 child: Icon(
-                  Icons.chevron_right,
+                  Icons.chevron_right_rounded,
                   size: 20,
-                  color: colors.onSurfaceVariant.withValues(alpha: 0.5),
+                  color: colors.onSurfaceVariant.withValues(alpha: 0.45),
                 ),
               ),
           ],
@@ -1237,43 +1408,56 @@ class _SwitchTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: colors.secondaryContainer,
-            child: Icon(icon, color: colors.onSecondaryContainer, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.1,
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
+    return InkWell(
+      borderRadius: const BorderRadius.all(Radius.circular(16)),
+      onTap: () => onChanged(!value),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: colors.primary.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: colors.primary, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(
-                    subtitle!,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                      height: 1.3,
+                    title,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.2,
+                      color: colors.onSurface,
                     ),
                   ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          Switch(value: value, onChanged: onChanged),
-        ],
+            Semantics(
+              label: title,
+              toggled: value,
+              child: Switch.adaptive(value: value, onChanged: onChanged),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1375,7 +1559,7 @@ class _ThemeModeSheetState extends State<_ThemeModeSheet> {
                   subtitle: Text(
                     _useDynamicColor
                         ? 'Match Android wallpaper colors when available'
-                        : 'Use your saved accent or NoteHaven Pine Teal fallback',
+                        : 'Use your saved accent or NoteHaven Obsidian Mint',
                   ),
                   value: _useDynamicColor,
                   onChanged: _setDynamicColor,
@@ -1408,7 +1592,7 @@ class _ThemeModeSheetState extends State<_ThemeModeSheet> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Saved accent first, then Material You when enabled, then Pine Teal fallback.',
+                          'Saved accent first, then Material You when enabled, then Obsidian Mint fallback.',
                           style: textTheme.labelSmall?.copyWith(
                             color: colors.onSurfaceVariant,
                             fontWeight: FontWeight.w500,

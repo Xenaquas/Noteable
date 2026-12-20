@@ -6,28 +6,28 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('AppTheme — Quiet Journal Design Tokens & Fallbacks', () {
-    test('Light theme defaults to Quiet Journal warm alabaster and pine teal', () {
+    test('Light theme defaults to Obsidian Mint surface and Pine primary', () {
       final theme = AppTheme.light();
 
       // Surface tokens
-      expect(theme.colorScheme.surface, const Color(0xFFF7F6F2));
-      expect(theme.colorScheme.surfaceContainerLow, const Color(0xFFF5F2EB));
-      expect(theme.colorScheme.surfaceContainer, const Color(0xFFEFECE5));
-      expect(theme.colorScheme.surfaceContainerHigh, const Color(0xFFE9E6DF));
-      expect(theme.colorScheme.surfaceContainerHighest, const Color(0xFFE3DFD8));
+      expect(theme.colorScheme.surface, const Color(0xFFF7FAF9));
+      expect(theme.colorScheme.surfaceContainerLow, const Color(0xFFF0F5F4));
+      expect(theme.colorScheme.surfaceContainer, const Color(0xFFEAF1EF));
+      expect(theme.colorScheme.surfaceContainerHigh, const Color(0xFFE4ECEA));
+      expect(theme.colorScheme.surfaceContainerHighest, const Color(0xFFDEE6E4));
 
       // Text tokens
-      expect(theme.colorScheme.onSurface, const Color(0xFF202A28));
-      expect(theme.colorScheme.onSurfaceVariant, const Color(0xFF524C46));
+      expect(theme.colorScheme.onSurface, const Color(0xFF171D1C));
+      expect(theme.colorScheme.onSurfaceVariant, const Color(0xFF3F4947));
 
       // Brand accent tokens
       expect(theme.colorScheme.primary, const Color(0xFF276863));
       expect(theme.colorScheme.onPrimary, const Color(0xFFFFFFFF));
-      expect(theme.colorScheme.primaryContainer, const Color(0xFFD5E8E4));
+      expect(theme.colorScheme.primaryContainer, const Color(0xFF95D4CE));
       expect(theme.colorScheme.onPrimaryContainer, const Color(0xFF04201F));
 
       // Outline tokens
-      expect(theme.colorScheme.outlineVariant, const Color(0xFFD8D2C9));
+      expect(theme.colorScheme.outlineVariant, const Color(0xFFBEC9C6));
 
       // Unified component shapes
       expect(
@@ -48,36 +48,36 @@ void main() {
       // QuietJournalTokens extension registered
       final tokens = theme.extension<QuietJournalTokens>();
       expect(tokens, isNotNull);
-      expect(tokens!.warmPaperSurface, const Color(0xFFF7F6F2));
+      expect(tokens!.warmPaperSurface, const Color(0xFFF7FAF9));
       expect(tokens.cardRadiusList, AppRadii.lg);
       expect(tokens.cardRadiusGrid, AppRadii.xl);
       expect(tokens.bottomSheetRadius, AppRadii.sheet);
     });
 
-    test('Dark theme defaults to Quiet Journal carbon obsidian and sage accent', () {
+    test('Dark theme defaults to Obsidian surface, Mint primary, and Pine container', () {
       final theme = AppTheme.dark();
 
       // Surface tokens
-      expect(theme.colorScheme.surface, const Color(0xFF191C1B));
-      expect(theme.colorScheme.surfaceContainerLow, const Color(0xFF1F2221));
-      expect(theme.colorScheme.surfaceContainer, const Color(0xFF252827));
-      expect(theme.colorScheme.surfaceContainerHigh, const Color(0xFF2B2E2D));
-      expect(theme.colorScheme.surfaceContainerHighest, const Color(0xFF363938));
+      expect(theme.colorScheme.surface, const Color(0xFF0F1413));
+      expect(theme.colorScheme.surfaceContainerLow, const Color(0xFF151B1A));
+      expect(theme.colorScheme.surfaceContainer, const Color(0xFF1B2120));
+      expect(theme.colorScheme.surfaceContainerHigh, const Color(0xFF252C2A));
+      expect(theme.colorScheme.surfaceContainerHighest, const Color(0xFF303735));
 
       // Text tokens
-      expect(theme.colorScheme.onSurface, const Color(0xFFE8E4DE));
-      expect(theme.colorScheme.onSurfaceVariant, const Color(0xFFA8A39C));
+      expect(theme.colorScheme.onSurface, const Color(0xFFE2ECEA));
+      expect(theme.colorScheme.onSurfaceVariant, const Color(0xFFA3B1AE));
 
       // Brand accent tokens
       expect(theme.colorScheme.primary, const Color(0xFF95D4CE));
       expect(theme.colorScheme.onPrimary, const Color(0xFF003737));
-      expect(theme.colorScheme.primaryContainer, const Color(0xFF164E4E));
-      expect(theme.colorScheme.onPrimaryContainer, const Color(0xFFB0EFE9));
+      expect(theme.colorScheme.primaryContainer, const Color(0xFF276863));
+      expect(theme.colorScheme.onPrimaryContainer, const Color(0xFFE0F4F2));
 
       // Extension registered
       final tokens = theme.extension<QuietJournalTokens>();
       expect(tokens, isNotNull);
-      expect(tokens!.warmPaperSurface, const Color(0xFF191C1B));
+      expect(tokens!.warmPaperSurface, const Color(0xFF0F1413));
     });
 
     test('Dynamic Color (Material You) palette is preserved when provided', () {
@@ -103,6 +103,8 @@ void main() {
         expect(_contrast(scheme.onSurfaceVariant, scheme.surface), greaterThanOrEqualTo(4.5));
         expect(_contrast(scheme.onPrimary, scheme.primary), greaterThanOrEqualTo(4.5));
         expect(_contrast(scheme.onPrimaryContainer, scheme.primaryContainer), greaterThanOrEqualTo(4.5));
+        expect(_contrast(scheme.onSecondary, scheme.secondary), greaterThanOrEqualTo(4.5));
+        expect(_contrast(scheme.onSecondaryContainer, scheme.secondaryContainer), greaterThanOrEqualTo(4.5));
         expect(_contrast(scheme.onError, scheme.error), greaterThanOrEqualTo(4.5));
       }
     });

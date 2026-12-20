@@ -180,17 +180,15 @@ void main() {
     expect(find.byIcon(Icons.schedule_rounded), findsOneWidget);
     expect(find.textContaining('Edited'), findsOneWidget);
 
-    // Top action bar
+    // Top action bar (sparse Keep-inspired bar)
     expect(find.byTooltip('Back'), findsOneWidget);
     expect(find.byTooltip('Pin note'), findsOneWidget);
     expect(find.byTooltip('Lock'), findsOneWidget);
+    expect(find.byTooltip('Convert to task'), findsOneWidget);
     expect(find.byTooltip('Note options'), findsOneWidget);
-    expect(find.byTooltip('Save'), findsOneWidget);
 
-    // Bottom toolbar
+    // Bottom toolbar (single main bar)
     expect(find.byTooltip('Insert'), findsOneWidget);
-    expect(find.byTooltip('Bold'), findsOneWidget);
-    expect(find.byTooltip('Italic'), findsOneWidget);
     expect(find.byTooltip('Format'), findsOneWidget);
 
     await captureImage(tester, 'after-populated-393-light.png');
@@ -222,8 +220,11 @@ void main() {
     // Dirty state shows Unsaved
     expect(find.text('Unsaved'), findsOneWidget);
 
-    // Trigger save button
-    await tester.tap(find.byTooltip('Save'));
+    // Trigger save via Note options sheet
+    await tester.tap(find.byTooltip('Note options'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Save'));
     await tester.pump();
 
     // Verify Saving... indicator or Saved confirmation

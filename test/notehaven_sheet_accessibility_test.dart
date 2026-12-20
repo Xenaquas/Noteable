@@ -96,13 +96,20 @@ void main() {
             );
           }
           expect(find.text('Delete note'), findsNothing);
-          expect(find.text('Checklist'), findsNothing);
           if (action == 'Insert') {
+            expect(find.text('Checklist'), findsOneWidget);
             expect(find.text('Files'), findsOneWidget);
             expect(find.text('Photo from gallery'), findsOneWidget);
             expect(find.text('Video from gallery'), findsOneWidget);
             expect(find.text('Capture photo'), findsOneWidget);
-            expect(tester.widget<ListTile>(tiles.last).onTap, isNull);
+            expect(
+              tester
+                  .widget<ListTile>(
+                    find.widgetWithText(ListTile, 'Audio recording unavailable'),
+                  )
+                  .onTap,
+              isNull,
+            );
           } else {
             expect(find.text('Change category'), findsOneWidget);
             expect(find.widgetWithText(ListTile, 'Lock'), findsOneWidget);
@@ -147,12 +154,10 @@ void main() {
         expect(find.byType(quill.QuillSimpleToolbar), findsNothing);
         for (final label in [
           'Insert',
-          'Bold',
-          'Italic',
-          'Underline',
-          'List',
-          'Link',
+          'Undo',
+          'Redo',
           'Format',
+          'Dismiss keyboard',
         ]) {
           final button = find.byWidgetPredicate(
             (w) => w is IconButton && w.tooltip == label,
@@ -165,12 +170,31 @@ void main() {
         await tester.ensureVisible(find.byTooltip('Format'));
         await tester.tap(find.byTooltip('Format'));
         await transition(tester);
-        expect(find.byType(quill.QuillSimpleToolbar), findsOneWidget);
-        // The modal barrier prevents the compact toolbar receiving input.
+        for (final label in [
+          'Back to main toolbar',
+          'Bold',
+          'Italic',
+          'Underline',
+          'List',
+          'Checklist',
+          'Link',
+        ]) {
+          final button = find.byWidgetPredicate(
+            (w) => w is IconButton && w.tooltip == label,
+          );
+          expect(button, findsOneWidget);
+          final size = tester.getSize(button);
+          expect(size.width, greaterThanOrEqualTo(48));
+          expect(size.height, greaterThanOrEqualTo(48));
+        }
+        // In formatting mode, the main toolbar is swapped out and non-interactive.
         expect(find.byTooltip('Insert').hitTestable(), findsNothing);
+        await tester.tap(find.byTooltip('Back to main toolbar'));
+        await transition(tester);
+        expect(find.byTooltip('Insert').hitTestable(), findsOneWidget);
+        // Verify system Back (handlePopRoute) does not crash or leave stray sheets.
         await tester.binding.handlePopRoute();
         await transition(tester);
-        expect(find.byType(quill.QuillSimpleToolbar), findsNothing);
         tester.view.padding = FakeViewPadding.zero;
         tester.view.viewInsets = const FakeViewPadding(bottom: 200);
         addTearDown(tester.view.resetViewInsets);

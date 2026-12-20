@@ -7,6 +7,7 @@ import '../../data/repositories/note_repository.dart' as data;
 import '../../data/repositories/task_repository.dart';
 import '../../data/repositories/schedule_repository.dart';
 import '../../data/repositories/reminder_repository.dart';
+import '../../core/services/capture_protection_service.dart';
 import '../../core/services/lock_service.dart';
 import '../../core/services/note_authorization.dart';
 import '../../core/services/notification_sync_service.dart';
@@ -29,6 +30,10 @@ final noteRepoProvider = Provider<NoteRepository>((ref) {
       authorization: ref.read(noteAuthorizationProvider));
 });
 
+final captureProtectionProvider = Provider<CaptureProtectionService>((ref) {
+  return CaptureProtectionService();
+});
+
 final noteAuthorizationProvider = Provider<NoteAuthorization>((ref) {
   final authorization = NoteAuthorization();
   ref.onDispose(authorization.dispose);
@@ -40,7 +45,10 @@ final taskRepoProvider = Provider<TaskRepository>((ref) {
 });
 
 final scheduleRepoProvider = Provider<ScheduleRepository>((ref) {
-  return ScheduleRepository(ref.read(driftDbProvider));
+  return ScheduleRepository(
+    ref.read(driftDbProvider),
+    notificationSyncService: ref.read(notificationSyncServiceProvider),
+  );
 });
 
 final reminderRepoProvider = Provider<ReminderRepository>((ref) {

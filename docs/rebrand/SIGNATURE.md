@@ -331,7 +331,7 @@ Typography is anchored on native Android **Roboto** with dynamic fallback to Goo
   - **Linked Note Indicator:** Discrete note pill (`Icons.description_outlined`, `'Note'`) displayed when the task is associated with a note.
 - **Reversible Task Completion (Undo SnackBar):**
   - Toggling a task immediately completes/re-activates it and surfaces a floating `SnackBar` with an `'Undo'` action.
-  - Tapping `'Undo'` calls `tasksVm.toggleComplete(task)` to revert the task state immediately and idempotently.
+  - Tapping `'Undo'` writes the captured pre-toggle state with `tasksVm.setComplete(task.id, wasCompleted)`. It must not toggle from a stale `Task` snapshot, since that can leave the task completed.
 - **Distinct Empty State Hierarchy (U14):**
   - **True Empty (`_EmptyTasks`):** Shown when the user has zero tasks in the system. Features Quiet Journal circular checklist badge, warm headline (*"No tasks yet"*), editorial guidance, and a prominent `'Create your first task'` CTA.
   - **Filtered Empty (`_FilteredEmptyTasks`):** Shown when a filter returns zero matches (e.g. all pending tasks completed, or no priority tasks). Displays an encouraging status (*"All caught up!"*, *"No completed tasks"*, etc.) with a helpful `'View all tasks'` button. Strictly omits "Create your first task" to prevent misleading user expectations.
@@ -381,12 +381,20 @@ This section is the current contract for the source candidate completed in Phase
 ### 11.3 Motion and Shared UI Invariants
 
 - `AppMotion.effective(context, duration)` is the shared duration gate; the production app theme transition uses zero duration when reduced motion is enabled. Repeating skeleton shimmer stays static in reduced-motion mode.
+- Material page routes, dialogs, sheets, snackbars, date/time pickers, and the PIN dialog receive an `AnimationStyle.noAnimation` override when Flutter reports reduced motion. Their normal Material behavior remains in place otherwise. The selected overrides are covered by `phase5_reduced_motion_test.dart`.
+- Emil Kowalski is the primary motion lens (purposeful restraint); Jakub Krehel is secondary (consistent production behavior); Jhey Tompkins is selective for action affordances. No new decorative loops or entrance choreography are part of the signature.
+- The Schedule visibility chips wrap to the available width so Focus and Hide completed remain visible without a horizontal swipe at compact sizes. The 320dp/2× text viewport is covered by a focused regression.
 - Keep the four workspace tabs and Drawer. Do not add NavigationRail.
 - Keep the shared contextual creation control and existing creation handlers; preserve notes, tasks, events, vault, routes, reminders, and persisted behavior.
+- Do not add a second task-creation CTA inside the All dashboard Focus empty state; task creation remains discoverable through the shared menu and the `Open tasks` navigation action.
 - Current U1–U17 disposition and residual risks are in `QA_MATRIX.md` Section 4. Current EGM review and drift evidence are in [`evidence/phase5/goldfish_review_report.md`](evidence/phase5/goldfish_review_report.md) and [`2026-11-05_DRIFT_REPORT.md`](2026-11-05_DRIFT_REPORT.md).
+
+### 11.5 Motion audit — 2026-11-06
+
+The full per-lens audit is [digital-memory-2026-11-06.html](../../motion-audits/digital-memory-2026-11-06.html). It records zero Critical or Important motion findings and one remaining device-verification opportunity: exercise Android's system Reduce Motion setting. ARTEMIS execution and a physical-device journey were unavailable, so the host tests do not replace that check.
 
 ### 11.4 Evidence Boundary
 
-The supplied Phase 5 files were transcripts rather than the original Claude/Gemini audit documents or eight phone screenshots. Available Android captures are emulator-only and are marked pre-final or historical in `evidence/phase5/README.md`. They are not final-build visual acceptance evidence.
+The supplied Phase 5 files were transcripts rather than the original Claude/Gemini audit documents or eight phone screenshots. Final-source Android captures are emulator-only and use synthetic QA content; the README identifies their device and limits. They do not establish physical-device, ARTEMIS, private-content authorization, or release acceptance.
 
 *End of NoteHaven Design Signature.*

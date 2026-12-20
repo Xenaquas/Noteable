@@ -15,18 +15,27 @@ import 'package:flutter_sound/flutter_sound.dart' as fs;
 import 'package:image_picker/image_picker.dart';
 import 'package:open_file/open_file.dart';
 import 'package:path_provider/path_provider.dart';
+// ignore: depend_on_referenced_packages
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import 'package:video_player/video_player.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 
+import '../../../data/local/databases/app_drift_database.dart';
 import '../../../domain/entities/attachment_entity.dart';
 import '../../../domain/entities/note_entity.dart';
 import '../../../core/constants/app_tokens.dart';
+import '../../../core/services/capture_protection_service.dart';
 import '../../../core/services/note_authorization.dart';
 import '../../view_models/di.dart';
 import '../../view_models/app_settings_vm.dart';
+import '../../view_models/tasks_vm.dart';
 import '../../widgets/canvas_scaffold.dart';
+import '../../widgets/motion_aware_pickers.dart';
 import '../../widgets/shimmer_skeleton.dart';
+import '../tasks/task_editor_screen.dart';
 
 class NoteEditorScreen extends ConsumerStatefulWidget {
   final int? noteId;
@@ -52,6 +61,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   bool _isLocked = false;
   bool _isPinned = false;
   bool _sheetOpen = false;
+  bool _convertingToTask = false;
   bool _isLoadingAttachments = false;
   bool _attachmentsReady = true;
   bool _saveFailed = false;
@@ -73,15 +83,21 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   final Map<String, String> _thumbnailCache = {};
 
   NoteEntity? _loadedNote;
+  late final CaptureProtectionService _captureProtection;
+
+  String get _captureScope => 'private_note_editor_${widget.noteId ?? hashCode}';
 
   @override
   void initState() {
     super.initState();
+    _captureProtection = ref.read(captureProtectionProvider);
     _quillController = quill.QuillController(
       document: quill.Document(),
       selection: const TextSelection.collapsed(offset: 0),
     );
-    _documentChanges = _quillController.document.changes.listen((_) => _handleEdited());
+    _documentChanges = _quillController.document.changes.listen(
+      (_) => _handleEdited(),
+    );
     _titleController.addListener(_handleTitleChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _load();
@@ -90,6 +106,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   @override
   void dispose() {
+    _captureProtection.releaseScope(_captureScope);
+    _thumbnailCache.clear();
     unawaited(_documentChanges?.cancel());
     _titleController.dispose();
     _editorFocusNode.dispose();
@@ -122,13 +140,21 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       return;
     }
 
-    final authorized = await ref.read(lockServiceProvider).authorizeNote(
-      context: context, noteId: widget.noteId!, operation: NoteOperation.edit);
+    final authorized = await ref
+        .read(lockServiceProvider)
+        .authorizeNote(
+          context: context,
+          noteId: widget.noteId!,
+          operation: NoteOperation.edit,
+        );
     if (!authorized) {
       if (mounted) Navigator.of(context).pop();
       return;
     }
-    final note = await repo.getNote(widget.noteId!, operation: NoteOperation.edit);
+    final note = await repo.getNote(
+      widget.noteId!,
+      operation: NoteOperation.edit,
+    );
     if (!mounted) return;
 
     if (note == null) {
@@ -136,6 +162,11 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       setState(() => _isLoading = false);
       _hydrating = false;
       return;
+    }
+
+    if (note.isLocked) {
+      await _captureProtection.acquireScope(_captureScope);
+      if (!mounted) return;
     }
 
     _loadedNote = note;
@@ -244,7 +275,11 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       label = _missingMedia ? 'Saved; attachment unavailable' : 'Saved';
       bg = colors.secondaryContainer.withValues(alpha: 0.6);
       fg = colors.onSecondaryContainer;
-      iconWidget = Icon(Icons.check_circle_outline_rounded, size: 14, color: fg);
+      iconWidget = Icon(
+        Icons.check_circle_outline_rounded,
+        size: 14,
+        color: fg,
+      );
     }
 
     if (label == null || bg == null || fg == null || iconWidget == null) {
@@ -263,10 +298,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           decoration: BoxDecoration(
             color: bg,
             borderRadius: AppRadii.xlRadius,
-            border: Border.all(
-              color: fg.withValues(alpha: 0.15),
-              width: 1,
-            ),
+            border: Border.all(color: fg.withValues(alpha: 0.15), width: 1),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -363,7 +395,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }) async {
     setState(() {
       _attachments.add(draft);
-      _dirty = true; _editRevision++;
+      _dirty = true;
+      _editRevision++;
     });
     if (draft.isVideo) {
       _warmThumbnail(draft);
@@ -493,6 +526,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Microphone unavailable')),
+          snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
         );
       }
       return;
@@ -506,6 +540,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       isDismissible: false,
       enableDrag: false,
       shape: const RoundedRectangleBorder(
@@ -527,9 +562,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
               setSheetState(() => _isRecording = true);
               ticker = Timer.periodic(
                 const Duration(seconds: 1),
-                (_) => setSheetState(
-                  () => elapsed += const Duration(seconds: 1),
-                ),
+                (_) =>
+                    setSheetState(() => elapsed += const Duration(seconds: 1)),
               );
             }
 
@@ -558,17 +592,16 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                   const SizedBox(height: 16),
                   Text(
                     _isRecording ? 'Recording...' : 'Preparing recorder',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Text(
                     _formatDuration(elapsed),
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 18),
                   ElevatedButton.icon(
@@ -635,24 +668,21 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final bgColor = !enabled
         ? theme.colorScheme.surfaceContainer
         : selected
-            ? theme.colorScheme.primaryContainer
-            : theme.colorScheme.surfaceContainerHigh;
+        ? theme.colorScheme.primaryContainer
+        : theme.colorScheme.surfaceContainerHigh;
 
     final iconColor = !enabled
         ? theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.38)
         : selected
-            ? theme.colorScheme.onPrimaryContainer
-            : theme.colorScheme.primary;
+        ? theme.colorScheme.onPrimaryContainer
+        : theme.colorScheme.primary;
 
     return AnimatedContainer(
       duration: duration,
       curve: Curves.easeOutCubic,
       width: 40,
       height: 40,
-      decoration: BoxDecoration(
-        color: bgColor,
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: bgColor, shape: BoxShape.circle),
       alignment: Alignment.center,
       child: AnimatedSwitcher(
         duration: duration,
@@ -672,6 +702,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final theme = Theme.of(context);
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       showDragHandle: true,
       useSafeArea: true,
       isScrollControlled: true,
@@ -725,13 +756,18 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
                 child: ListTile(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
                   leading: _sheetIcon(
                     context: ctx,
                     icon: Icons.insert_drive_file_outlined,
@@ -758,17 +794,19 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
                 child: ListTile(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                  leading: _sheetIcon(
-                    context: ctx,
-                    icon: Icons.photo_outlined,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
                   ),
+                  leading: _sheetIcon(context: ctx, icon: Icons.photo_outlined),
                   title: Text(
                     'Photo from gallery',
                     style: sheetTheme.textTheme.bodyLarge?.copyWith(
@@ -791,13 +829,18 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
                 child: ListTile(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
                   leading: _sheetIcon(
                     context: ctx,
                     icon: Icons.videocam_outlined,
@@ -824,13 +867,18 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
                 child: ListTile(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
                   leading: _sheetIcon(
                     context: ctx,
                     icon: Icons.camera_alt_outlined,
@@ -853,17 +901,23 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     size: 20,
                     color: sheetTheme.colorScheme.outlineVariant,
                   ),
-                  onTap: () => dispatchAction(() => _pickImage(fromCamera: true)),
+                  onTap: () =>
+                      dispatchAction(() => _pickImage(fromCamera: true)),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
                 child: ListTile(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
                   leading: _sheetIcon(
                     context: ctx,
                     icon: Icons.mic_none_outlined,
@@ -873,19 +927,97 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     'Audio recording unavailable',
                     style: sheetTheme.textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w500,
-                      color: sheetTheme.colorScheme.onSurfaceVariant
-                          .withValues(alpha: 0.5),
+                      color: sheetTheme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.5,
+                      ),
                     ),
                   ),
                   subtitle: Text(
                     'Unavailable in this preview',
                     style: sheetTheme.textTheme.bodySmall?.copyWith(
-                      color: sheetTheme.colorScheme.onSurfaceVariant
-                          .withValues(alpha: 0.5),
+                      color: sheetTheme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.5,
+                      ),
                     ),
                   ),
                   enabled: false,
                   onTap: null,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
+                  leading: _sheetIcon(
+                    context: ctx,
+                    icon: Icons.check_box_outlined,
+                  ),
+                  title: Text(
+                    'Checklist',
+                    style: sheetTheme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: sheetTheme.colorScheme.onSurface,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Insert an interactive checklist item',
+                    style: sheetTheme.textTheme.bodySmall?.copyWith(
+                      color: sheetTheme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: sheetTheme.colorScheme.outlineVariant,
+                  ),
+                  onTap: () => dispatchAction(_toggleChecklist),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
+                  leading: _sheetIcon(
+                    context: ctx,
+                    icon: Icons.link_rounded,
+                  ),
+                  title: Text(
+                    'Link',
+                    style: sheetTheme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: sheetTheme.colorScheme.onSurface,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Attach a URL to selected text',
+                    style: sheetTheme.textTheme.bodySmall?.copyWith(
+                      color: sheetTheme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: sheetTheme.colorScheme.outlineVariant,
+                  ),
+                  onTap: () => dispatchAction(_addLink),
                 ),
               ),
             ],
@@ -895,7 +1027,6 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     );
     _sheetOpen = false;
   }
-
 
   Future<void> _toggleLock() async {
     if (_isLocking || _isSaving || _isLoading) return;
@@ -995,8 +1126,16 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
       final savedId = await repo.saveNoteWithAttachments(
         draft,
-        attachments.asMap().entries.map((entry) => entry.value.toEntity(
-          noteId: draft.id ?? 0, sortIndex: entry.key)).toList(),
+        attachments
+            .asMap()
+            .entries
+            .map(
+              (entry) => entry.value.toEntity(
+                noteId: draft.id ?? 0,
+                sortIndex: entry.key,
+              ),
+            )
+            .toList(),
       );
       if (mounted) _loadedNote = draft.copyWith(id: savedId);
       final persisted = await repo.listAttachments(savedId);
@@ -1007,9 +1146,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       if (!mounted) return;
       // Update only paths from the committed snapshot; preserve newer edits.
       for (var i = 0; i < attachments.length && i < persisted.length; i++) {
-        final current = _attachments.indexWhere((a) => a.key == attachments[i].key);
+        final current = _attachments.indexWhere(
+          (a) => a.key == attachments[i].key,
+        );
         if (current >= 0) {
-          _attachments[current] = _attachments[current].copyWith(localPath: persisted[i].localPath);
+          _attachments[current] = _attachments[current].copyWith(
+            localPath: persisted[i].localPath,
+          );
         }
       }
 
@@ -1024,14 +1167,6 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       });
       if (!fromAuto && !_dirty) {
         HapticFeedback.lightImpact();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(missingMedia ? 'Note saved. An existing attachment is unavailable; its reference was retained.' : 'Saved'),
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(milliseconds: 1200),
-            margin: const EdgeInsets.all(12),
-          ),
-        );
         if (Navigator.of(context).canPop()) {
           Navigator.of(context).pop(true);
         }
@@ -1083,8 +1218,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                           color: selected
                               ? colors.onPrimaryContainer
                               : colors.onSurfaceVariant,
-                          fontWeight:
-                              selected ? FontWeight.w600 : FontWeight.w500,
+                          fontWeight: selected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
                         ),
                         selectedColor: colors.primaryContainer,
                         backgroundColor: colors.surfaceContainerLow,
@@ -1160,7 +1296,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelSmall?.copyWith(
-                            color: colors.onSurfaceVariant.withValues(alpha: 0.7),
+                            color: colors.onSurfaceVariant.withValues(
+                              alpha: 0.7,
+                            ),
                             fontWeight: FontWeight.w400,
                           ),
                         ),
@@ -1208,7 +1346,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                       icon: const Icon(Icons.attach_file, size: 18),
                       label: const Text('Add'),
                       style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
+                        minimumSize: const Size(48, 48),
                       ),
                     ),
                   ],
@@ -1218,7 +1356,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             if (_isLoadingAttachments)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 8),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: gutter,
+                    vertical: 8,
+                  ),
                   child: const Row(
                     children: [
                       SizedBox(
@@ -1250,52 +1391,51 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                       setState(() {
                         final item = _attachments.removeAt(oldIndex);
                         _attachments.insert(newIndex, item);
-                        _dirty = true; _editRevision++;
+                        _dirty = true;
+                        _editRevision++;
                       });
                       HapticFeedback.selectionClick();
                       _queueAutoSave();
                     },
                     itemBuilder: (context, index) {
-                            final a = _attachments[index];
-                            return Dismissible(
-                              key: ValueKey('att-${a.key}'),
-                              direction: DismissDirection.endToStart,
-                              background: Container(
-                                margin: const EdgeInsets.symmetric(vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .errorContainer,
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 18),
-                                alignment: Alignment.centerRight,
-                                child: Icon(
-                                  Icons.delete_outline,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onErrorContainer,
-                                ),
-                              ),
-                              onDismissed: (_) {
-                                setState(() {
-                                  _attachments.removeAt(index);
-                                  _dirty = true; _editRevision++;
-                                });
-                                HapticFeedback.mediumImpact();
-                                _queueAutoSave();
-                              },
-                              child: _AttachmentTile(
-                                key: ValueKey(a.key),
-                                draft: a,
-                                index: index,
-                                onPreview: () => _openAttachmentDraft(a),
-                                onLongPress: () => _showAttachmentContext(a, index),
-                              ),
-                            );
-                          },
+                      final a = _attachments[index];
+                      return Dismissible(
+                        key: ValueKey('att-${a.key}'),
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.errorContainer,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                          alignment: Alignment.centerRight,
+                          child: Icon(
+                            Icons.delete_outline,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onErrorContainer,
+                          ),
                         ),
+                        onDismissed: (_) {
+                          setState(() {
+                            _attachments.removeAt(index);
+                            _dirty = true;
+                            _editRevision++;
+                          });
+                          HapticFeedback.mediumImpact();
+                          _queueAutoSave();
+                        },
+                        child: _AttachmentTile(
+                          key: ValueKey(a.key),
+                          draft: a,
+                          index: index,
+                          onPreview: () => _openAttachmentDraft(a),
+                          onLongPress: () => _showAttachmentContext(a, index),
+                        ),
+                      );
+                    },
+                  ),
                 ),
               )
             else
@@ -1310,6 +1450,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           tooltip: 'Back',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: _handleBackButton,
         ),
         title: _buildSaveStatus(colors, theme.textTheme),
@@ -1317,7 +1458,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           IconButton(
             tooltip: _isPinned ? 'Unpin note' : 'Pin note',
             icon: Icon(_isPinned ? Icons.push_pin : Icons.push_pin_outlined),
-            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: _isLoading || _isLocked
                 ? null
                 : () {
@@ -1328,20 +1470,27 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           IconButton(
             tooltip: _isLocked ? 'Unlock' : 'Lock',
             icon: Icon(_isLocked ? Icons.lock : Icons.lock_open),
-            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: _toggleLock,
+          ),
+          IconButton(
+            tooltip: _isLocked
+                ? 'Locked notes cannot be converted to tasks'
+                : 'Convert to task',
+            icon: const Icon(Icons.add_task_outlined),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            onPressed: (_isLoading || _isLocked || _convertingToTask)
+                ? null
+                : _convertToTask,
           ),
           IconButton(
             tooltip: 'Note options',
             icon: const Icon(Icons.more_vert),
-            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: _isLoading ? null : _showNoteOptions,
-          ),
-          IconButton(
-            tooltip: 'Save',
-            icon: const Icon(Icons.check),
-            visualDensity: VisualDensity.compact,
-            onPressed: _isSaving ? null : () => _save(fromAuto: false),
           ),
           const SizedBox(width: 4),
         ],
@@ -1351,9 +1500,12 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           ? null
           : _BottomToolbar(
               controller: _quillController,
-              onMore: _showMoreToolbar,
               onInsert: _showAttachmentSourceSheet,
               onLink: _addLink,
+              onToggleChecklist: _toggleChecklist,
+              onDismissKeyboard: () {
+                FocusManager.instance.primaryFocus?.unfocus();
+              },
             ),
     );
 
@@ -1372,12 +1524,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     );
   }
 
-  Future<void> _showAttachmentContext(
-    _AttachmentDraft draft,
-    int index,
-  ) async {
+  Future<void> _showAttachmentContext(_AttachmentDraft draft, int index) async {
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: AppRadii.sheetTopRadius,
@@ -1403,7 +1553,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 if (next != null && next.trim().isNotEmpty) {
                   setState(() {
                     _attachments[index] = draft.copyWith(name: next.trim());
-                    _dirty = true; _editRevision++;
+                    _dirty = true;
+                    _editRevision++;
                   });
                   _queueAutoSave();
                 }
@@ -1416,7 +1567,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 Navigator.pop(ctx);
                 setState(() {
                   _attachments.removeAt(index);
-                  _dirty = true; _editRevision++;
+                  _dirty = true;
+                  _editRevision++;
                 });
                 _queueAutoSave();
               },
@@ -1431,6 +1583,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final controller = TextEditingController(text: current);
     return showDialog<String>(
       context: context,
+      animationStyle: AppMotion.reducedMotionOverride(context),
       builder: (ctx) => AlertDialog(
         title: const Text('Rename attachment'),
         content: TextField(
@@ -1452,8 +1605,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }
 
   Future<void> _openAttachmentDraft(_AttachmentDraft draft) async {
-    if (_loadedNote?.id != null && !await ref.read(lockServiceProvider).authorizeNote(
-      context: context, noteId: _loadedNote!.id!, operation: NoteOperation.attachment)) {
+    if (_loadedNote?.id != null &&
+        !await ref
+            .read(lockServiceProvider)
+            .authorizeNote(
+              context: context,
+              noteId: _loadedNote!.id!,
+              operation: NoteOperation.attachment,
+            )) {
       return;
     }
     if (!mounted) return;
@@ -1476,19 +1635,22 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     } else if (ext == 'pdf') {
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => _PdfAttachmentViewer(path: draft.localPath, title: draft.name),
+          builder: (_) =>
+              _PdfAttachmentViewer(path: draft.localPath, title: draft.name),
         ),
       );
     } else if (draft.isVideo) {
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => _VideoPlayerScreen(path: draft.localPath, title: draft.name),
+          builder: (_) =>
+              _VideoPlayerScreen(path: draft.localPath, title: draft.name),
         ),
       );
     } else if (draft.isAudio) {
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => _AudioPlayerScreen(path: draft.localPath, title: draft.name),
+          builder: (_) =>
+              _AudioPlayerScreen(path: draft.localPath, title: draft.name),
         ),
       );
     } else {
@@ -1516,6 +1678,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       final decision =
           await showDialog<bool>(
             context: context,
+            animationStyle: AppMotion.reducedMotionOverride(context),
             builder: (ctx) => AlertDialog(
               title: const Text('Discard changes?'),
               content: const Text(
@@ -1548,10 +1711,22 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   Future<void> _addLink() async {
     final selection = _quillController.selection;
-    if (selection.isCollapsed) return;
+    if (selection.isCollapsed) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Select text first to add a link'),
+            behavior: SnackBarBehavior.floating,
+          ),
+          snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+        );
+      }
+      return;
+    }
 
     final url = await showDialog<String>(
       context: context,
+      animationStyle: AppMotion.reducedMotionOverride(context),
       builder: (context) {
         final controller = TextEditingController();
         return AlertDialog(
@@ -1586,6 +1761,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final theme = Theme.of(context);
     final action = await showModalBottomSheet<String>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
@@ -1613,8 +1789,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 2,
+                ),
                 title: Text(
                   'Note options',
                   style: sheetTheme.textTheme.titleMedium?.copyWith(
@@ -1633,26 +1811,31 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 trailing: IconButton(
                   icon: const Icon(Icons.close, size: 20),
                   tooltip: 'Close note options',
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
                   onPressed: () {
                     if (actionDispatched) return;
                     actionDispatched = true;
                     Navigator.pop(ctx);
                   },
-                  visualDensity: VisualDensity.compact,
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
                 child: ListTile(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                  leading: _sheetIcon(
-                    context: ctx,
-                    icon: Icons.check_rounded,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
                   ),
+                  leading: _sheetIcon(context: ctx, icon: Icons.check_rounded),
                   title: Text(
                     'Save',
                     style: sheetTheme.textTheme.bodyLarge?.copyWith(
@@ -1671,13 +1854,18 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
               ),
               if (!_isLocked)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 2,
+                  ),
                   child: ListTile(
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 2,
+                    ),
                     leading: _sheetIcon(
                       context: ctx,
                       icon: Icons.category_outlined,
@@ -1705,13 +1893,18 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                   ),
                 ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
                 child: ListTile(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
                   leading: _sheetIcon(
                     context: ctx,
                     icon: _isLocked
@@ -1736,6 +1929,149 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                   onTap: () => popAction('lock'),
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
+                  leading: _sheetIcon(
+                    context: ctx,
+                    icon: Icons.ios_share_outlined,
+                  ),
+                  title: Text(
+                    'Share',
+                    style: sheetTheme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: sheetTheme.colorScheme.onSurface,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Share note as text or PDF',
+                    style: sheetTheme.textTheme.bodySmall?.copyWith(
+                      color: sheetTheme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  onTap: () => popAction('share'),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
+                  leading: _sheetIcon(
+                    context: ctx,
+                    icon: Icons.picture_as_pdf_outlined,
+                  ),
+                  title: Text(
+                    'Export PDF',
+                    style: sheetTheme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: sheetTheme.colorScheme.onSurface,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Print or save note as PDF',
+                    style: sheetTheme.textTheme.bodySmall?.copyWith(
+                      color: sheetTheme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  onTap: () => popAction('export_pdf'),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
+                  leading: _sheetIcon(
+                    context: ctx,
+                    icon: Icons.notifications_outlined,
+                  ),
+                  title: Text(
+                    'Reminder',
+                    style: sheetTheme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: sheetTheme.colorScheme.onSurface,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Schedule a notification for this note',
+                    style: sheetTheme.textTheme.bodySmall?.copyWith(
+                      color: sheetTheme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  onTap: () => popAction('reminder'),
+                ),
+              ),
+              if (_loadedNote?.id != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 2,
+                  ),
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 2,
+                    ),
+                    leading: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: sheetTheme.colorScheme.errorContainer
+                            .withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.delete_outline,
+                        color: sheetTheme.colorScheme.onErrorContainer,
+                        size: 20,
+                      ),
+                    ),
+                    title: Text(
+                      'Delete',
+                      style: sheetTheme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: sheetTheme.colorScheme.error,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Permanently remove this note',
+                      style: sheetTheme.textTheme.bodySmall?.copyWith(
+                        color: sheetTheme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    onTap: () => popAction('delete'),
+                  ),
+                ),
             ],
           ),
         );
@@ -1745,10 +2081,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     if (!mounted) return;
     if (action == 'save') await _save(fromAuto: false);
     if (action == 'lock') await _toggleLock();
+    if (action == 'share') await _shareNote();
+    if (action == 'export_pdf') await _exportPdf();
+    if (action == 'reminder') await _setReminder();
+    if (action == 'delete') await _deleteNote();
     if (action == 'category') {
       if (!mounted) return;
       final category = await showModalBottomSheet<String>(
         context: context,
+        sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
         useSafeArea: true,
         showDragHandle: true,
         backgroundColor: theme.colorScheme.surfaceContainerLow,
@@ -1793,65 +2134,73 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                       IconButton(
                         icon: const Icon(Icons.close, size: 20),
                         tooltip: 'Close category selection',
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
                         onPressed: () {
                           if (actionDispatched) return;
                           actionDispatched = true;
                           Navigator.pop(ctx);
                         },
-                        visualDensity: VisualDensity.compact,
                       ),
                     ],
                   ),
                 ),
-                for (final c in _categories) () {
-                  final isSelected = c == _selectedCategory;
-                  return Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                    child: ListTile(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      selectedTileColor: subTheme.colorScheme.primaryContainer
-                          .withValues(alpha: 0.3),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
+                for (final c in _categories)
+                  () {
+                    final isSelected = c == _selectedCategory;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
                         vertical: 2,
                       ),
-                      leading: _sheetIcon(
-                        context: ctx,
-                        icon: Icons.folder_outlined,
-                        selected: isSelected,
-                      ),
-                      title: Text(
-                        c,
-                        style: subTheme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: isSelected
-                              ? FontWeight.w600
-                              : FontWeight.normal,
-                          color: subTheme.colorScheme.onSurface,
+                      child: ListTile(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
                         ),
+                        selectedTileColor: subTheme.colorScheme.primaryContainer
+                            .withValues(alpha: 0.3),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 2,
+                        ),
+                        leading: _sheetIcon(
+                          context: ctx,
+                          icon: Icons.folder_outlined,
+                          selected: isSelected,
+                        ),
+                        title: Text(
+                          c,
+                          style: subTheme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: isSelected
+                                ? FontWeight.w600
+                                : FontWeight.normal,
+                            color: subTheme.colorScheme.onSurface,
+                          ),
+                        ),
+                        trailing: AnimatedSwitcher(
+                          duration: duration,
+                          child: isSelected
+                              ? Icon(
+                                  Icons.check_circle_rounded,
+                                  key: const ValueKey(
+                                    'category_selected_check',
+                                  ),
+                                  color: subTheme.colorScheme.primary,
+                                  size: 22,
+                                )
+                              : const SizedBox(
+                                  key: ValueKey('category_unselected_check'),
+                                  width: 22,
+                                  height: 22,
+                                ),
+                        ),
+                        selected: isSelected,
+                        onTap: () => selectCategory(c),
                       ),
-                      trailing: AnimatedSwitcher(
-                        duration: duration,
-                        child: isSelected
-                            ? Icon(
-                                Icons.check_circle_rounded,
-                                key: const ValueKey('category_selected_check'),
-                                color: subTheme.colorScheme.primary,
-                                size: 22,
-                              )
-                            : const SizedBox(
-                                key: ValueKey('category_unselected_check'),
-                                width: 22,
-                                height: 22,
-                              ),
-                      ),
-                      selected: isSelected,
-                      onTap: () => selectCategory(c),
-                    ),
-                  );
-                }(),
+                    );
+                  }(),
               ],
             ),
           );
@@ -1864,54 +2213,410 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     }
   }
 
-  Future<void> _showMoreToolbar() async {
-    if (_sheetOpen) return;
-    _sheetOpen = true;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: AppRadii.sheetTopRadius,
-      ),
-      builder: (context) {
-        return DraggableScrollableSheet(
-          expand: false,
-          maxChildSize: 0.9,
-          initialChildSize: 0.55,
-          builder: (_, controller) {
-            return SingleChildScrollView(
-              controller: controller,
-              child: Column(
-                children: [
-                  quill.QuillSimpleToolbar(
-                    config: const quill.QuillSimpleToolbarConfig(
-                      showAlignmentButtons: true,
-                      showBackgroundColorButton: true,
-                      showColorButton: true,
-                      showCodeBlock: true,
-                      showDirection: false,
-                      showFontFamily: false,
-                      showFontSize: true,
-                      showInlineCode: true,
-                      showIndent: true,
-                      showListNumbers: true,
-                      showListBullets: true,
-                      showQuote: true,
-                      multiRowsDisplay: true,
-                    ),
-                    controller: _quillController,
-                  ),
+  void _toggleChecklist() {
+    if (_isLocked) return;
+    final attrs = _quillController.getSelectionStyle().attributes;
+    final currentList = attrs[quill.Attribute.list.key]?.value;
+    final isChecklist =
+        currentList == quill.Attribute.unchecked.value ||
+        currentList == quill.Attribute.checked.value;
+    if (isChecklist) {
+      _quillController.formatSelection(
+        quill.Attribute.clone(quill.Attribute.unchecked, null),
+      );
+    } else {
+      _quillController.formatSelection(quill.Attribute.unchecked);
+    }
+  }
 
-                ],
-              ),
-            );
-          },
+  Future<void> _convertToTask() async {
+    if (_convertingToTask || _isLoading) return;
+    if (_isLocked || (_loadedNote?.isLocked ?? false)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Locked notes cannot be converted to unprotected tasks.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+          snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
         );
+      }
+      return;
+    }
+
+    setState(() => _convertingToTask = true);
+    try {
+      final existingId = _loadedNote?.id ?? widget.noteId;
+      if (existingId != null) {
+        final authorized = await ref
+            .read(lockServiceProvider)
+            .authorizeNote(
+              context: context,
+              noteId: existingId,
+              operation: NoteOperation.edit,
+            );
+        if (!authorized || !mounted) return;
+      }
+
+      _autoSaveTimer?.cancel();
+      if (_saveInFlight != null) {
+        await _saveInFlight;
+        if (!mounted) return;
+      }
+
+      if (_dirty || _loadedNote?.id == null) {
+        if (_shouldSkipAutoSave() && _loadedNote?.id == null) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Add a title or note content before converting to a task.',
+                ),
+                behavior: SnackBarBehavior.floating,
+              ),
+              snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+            );
+          }
+          return;
+        }
+        await _save(fromAuto: true);
+        if (!mounted) return;
+      }
+
+      final persistedNoteId = _loadedNote?.id;
+      if (_saveFailed || persistedNoteId == null || persistedNoteId <= 0) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Could not save note before converting. Please try again.',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+            snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+          );
+        }
+        return;
+      }
+
+      // Re-verify lock state after save.
+      if (_isLocked || (_loadedNote?.isLocked ?? false)) return;
+
+      final plainText = _quillController.document.toPlainText().trim();
+      final titleText = _titleController.text.trim();
+      final taskTitle = titleText.isNotEmpty
+          ? titleText
+          : (plainText.isNotEmpty
+              ? plainText.split('\n').first.trim()
+              : 'Untitled note task');
+      final taskDescription =
+          plainText.isNotEmpty && plainText != taskTitle ? plainText : null;
+
+      final taskId = await ref
+          .read(tasksVmProvider)
+          .saveTask(
+            title: taskTitle,
+            description: taskDescription,
+            noteId: persistedNoteId,
+          );
+      final createdTask = await ref.read(taskRepoProvider).getTask(taskId);
+      if (createdTask == null) {
+        throw StateError('Created task could not be loaded.');
+      }
+
+      if (!mounted) return;
+      HapticFeedback.lightImpact();
+      final navigator = Navigator.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Converted to task'),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: 'Edit',
+            onPressed: () {
+              navigator.push(
+                MaterialPageRoute(
+                  builder: (_) => TaskEditorScreen(task: createdTask),
+                ),
+              );
+            },
+          ),
+        ),
+        snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Could not convert note to task. Please try again.',
+          ),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(label: 'Retry', onPressed: _convertToTask),
+        ),
+        snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _convertingToTask = false);
+      }
+    }
+  }
+
+  Future<bool> _ensureSavedForAction(NoteOperation operation) async {
+    final existingId = _loadedNote?.id ?? widget.noteId;
+    if (existingId != null) {
+      final authorized = await ref
+          .read(lockServiceProvider)
+          .authorizeNote(
+            context: context,
+            noteId: existingId,
+            operation: operation,
+          );
+      if (!authorized || !mounted) return false;
+    }
+    _autoSaveTimer?.cancel();
+    if (_saveInFlight != null) await _saveInFlight;
+    if (!mounted) return false;
+    if (_dirty || _loadedNote?.id == null) {
+      if (_shouldSkipAutoSave() && _loadedNote?.id == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Add a title or content first.'),
+              behavior: SnackBarBehavior.floating,
+            ),
+            snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+          );
+        }
+        return false;
+      }
+      await _save(fromAuto: true);
+    }
+    return mounted && !_saveFailed && _loadedNote?.id != null;
+  }
+
+  Future<File?> _buildNotePdf() async {
+    final note = _loadedNote;
+    if (note == null || note.id == null) return null;
+    if (!await ref
+        .read(lockServiceProvider)
+        .authorizeNote(
+          context: context,
+          noteId: note.id!,
+          operation: NoteOperation.share,
+        )) {
+      return null;
+    }
+    final pdf = pw.Document();
+    final title = _titleController.text.trim().isEmpty
+        ? 'Untitled note'
+        : _titleController.text.trim();
+    final body = _quillController.document.toPlainText().trim();
+    pdf.addPage(
+      pw.Page(
+        build: (_) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              title,
+              style: pw.TextStyle(
+                fontSize: 22,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            pw.SizedBox(height: 8),
+            pw.Text(body.isEmpty ? 'No content' : body),
+          ],
+        ),
+      ),
+    );
+    final dir = await getTemporaryDirectory();
+    final safeName = title.replaceAll(RegExp(r'[^a-zA-Z0-9-_ ]'), '_');
+    final file = File('${dir.path}/$safeName.pdf');
+    await file.writeAsBytes(await pdf.save());
+    return file;
+  }
+
+  Future<void> _shareNote() async {
+    if (!await _ensureSavedForAction(NoteOperation.share)) return;
+    final pdfFile = await _buildNotePdf();
+    if (pdfFile == null || !mounted) return;
+    await SharePlus.instance.share(ShareParams(files: [XFile(pdfFile.path)]));
+  }
+
+  Future<void> _exportPdf() async {
+    if (!await _ensureSavedForAction(NoteOperation.export)) return;
+    final note = _loadedNote;
+    if (note == null || note.id == null) return;
+    await Printing.layoutPdf(
+      onLayout: (_) async {
+        if (!await ref
+            .read(lockServiceProvider)
+            .authorizeNote(
+              context: context,
+              noteId: note.id!,
+              operation: NoteOperation.export,
+            )) {
+          throw NoteAccessDenied();
+        }
+        final doc = pw.Document();
+        final title = _titleController.text.trim().isEmpty
+            ? 'Untitled note'
+            : _titleController.text.trim();
+        final body = _quillController.document.toPlainText().trim();
+        doc.addPage(
+          pw.Page(
+            build: (_) => pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  title,
+                  style: pw.TextStyle(
+                    fontSize: 22,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+                pw.SizedBox(height: 12),
+                pw.Text(body.isEmpty ? 'No content' : body),
+              ],
+            ),
+          ),
+        );
+        return doc.save();
       },
     );
-    _sheetOpen = false;
+  }
+
+  Future<void> _setReminder() async {
+    if (!await _ensureSavedForAction(NoteOperation.edit)) return;
+    final noteId = _loadedNote?.id;
+    if (noteId == null || !mounted) return;
+
+    final now = DateTime.now();
+    final date = await showMotionAwareDatePicker(
+      context: context,
+      initialDate: now,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 3650)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showMotionAwareTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(now),
+    );
+    if (time == null || !mounted) return;
+
+    final fireAt = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    if (fireAt.isBefore(DateTime.now())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Reminder time must be in the future.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+        snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+      );
+      return;
+    }
+
+    final reminders = await ref
+        .read(reminderRepoProvider)
+        .forOwner(ownerType: 'note', ownerId: noteId);
+    for (final r in reminders) {
+      final idInt = int.tryParse(r.notificationId ?? '') ?? r.id;
+      await ref.read(notificationSyncServiceProvider).cancelReminder(idInt);
+      await ref.read(reminderRepoProvider).delete(r.id);
+    }
+
+    final reminderId = await ref
+        .read(reminderRepoProvider)
+        .insert(ownerType: 'note', ownerId: noteId, fireAtUtc: fireAt.toUtc());
+    final sync = ref.read(notificationSyncServiceProvider);
+    try {
+      await sync.scheduleReminder(
+        Reminder(
+          id: reminderId,
+          ownerType: 'note',
+          ownerId: noteId,
+          fireAt: fireAt.toUtc(),
+          status: kReminderScheduled,
+          notificationId: null,
+          createdAt: DateTime.now().toUtc(),
+          updatedAt: DateTime.now().toUtc(),
+        ),
+        title: 'Note reminder',
+        body: 'A note reminder is due. Open the app to view it.',
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Reminder saved; notification synchronization needs retry in Notification Center.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+          snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    final label =
+        '${fireAt.month}/${fireAt.day} ${TimeOfDay.fromDateTime(fireAt).format(context)}';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(sync.issue.value ?? 'Reminder saved for $label.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+      snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+    );
+  }
+
+  Future<void> _deleteNote() async {
+    final noteId = _loadedNote?.id;
+    if (noteId == null) return;
+    final confirmed =
+        await showDialog<bool>(
+          context: context,
+          animationStyle: AppMotion.reducedMotionOverride(context),
+          builder: (ctx) => AlertDialog(
+            title: const Text('Delete note?'),
+            content: const Text(
+              'This note and its attachments will be permanently deleted.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Delete'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed || !mounted) return;
+    final authorized = await ref
+        .read(lockServiceProvider)
+        .authorizeNote(
+          context: context,
+          noteId: noteId,
+          operation: NoteOperation.delete,
+        );
+    if (!authorized || !mounted) return;
+    await ref.read(noteRepoProvider).deleteNote(noteId);
+    if (mounted) Navigator.of(context).pop(true);
   }
 }
 
@@ -1991,16 +2696,16 @@ class _EditorCard extends StatelessWidget {
                       Text(
                         'Locked note',
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         'Tap lock icon above to view or edit',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -2158,10 +2863,9 @@ class _AudioPlayerScreenState extends State<_AudioPlayerScreen> {
           children: [
             Text(
               'Audio preview',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 24),
             Center(
@@ -2186,11 +2890,10 @@ class _AudioPlayerScreenState extends State<_AudioPlayerScreen> {
               onChanged: _loading || _duration.inMilliseconds == 0
                   ? null
                   : (v) => _player.seek(
-                        Duration(
-                          milliseconds:
-                              (_duration.inMilliseconds * v).round(),
-                        ),
+                      Duration(
+                        milliseconds: (_duration.inMilliseconds * v).round(),
                       ),
+                    ),
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2231,11 +2934,14 @@ class _AttachmentTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isImage = _AttachmentTile._isImageExt(draft.extension);
-    final hasThumb = draft.thumbnailPath != null &&
+    final hasThumb =
+        draft.thumbnailPath != null &&
         draft.thumbnailPath!.isNotEmpty &&
         File(draft.thumbnailPath!).existsSync();
     final icon = _iconForExt(draft.extension);
-    final sizeLabel = draft.sizeBytes != null ? _AttachmentDraft.formatSize(draft.sizeBytes!) : null;
+    final sizeLabel = draft.sizeBytes != null
+        ? _AttachmentDraft.formatSize(draft.sizeBytes!)
+        : null;
 
     Widget preview;
     if (hasThumb) {
@@ -2300,8 +3006,9 @@ class _AttachmentTile extends StatelessWidget {
                       draft.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w700),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Wrap(
@@ -2334,7 +3041,9 @@ class _AttachmentTile extends StatelessWidget {
                             ClipRRect(
                               borderRadius: BorderRadius.circular(10),
                               child: LinearProgressIndicator(
-                                value: draft.progress <= 0 ? null : draft.progress,
+                                value: draft.progress <= 0
+                                    ? null
+                                    : draft.progress,
                                 minHeight: 6,
                                 backgroundColor: colors.surfaceContainerHighest,
                                 valueColor: AlwaysStoppedAnimation<Color>(
@@ -2356,8 +3065,9 @@ class _AttachmentTile extends StatelessWidget {
                       ),
                     Text(
                       draft.extension.toUpperCase(),
-                      style: theme.textTheme.labelSmall
-                          ?.copyWith(color: colors.onSurfaceVariant),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -2401,24 +3111,186 @@ class _AttachmentTile extends StatelessWidget {
   }
 }
 
-class _BottomToolbar extends StatelessWidget {
+class _BottomToolbar extends StatefulWidget {
   const _BottomToolbar({
     required this.controller,
-    required this.onMore,
     required this.onInsert,
     required this.onLink,
+    required this.onToggleChecklist,
+    required this.onDismissKeyboard,
   });
 
   final quill.QuillController controller;
-  final VoidCallback onMore;
   final VoidCallback onInsert;
   final VoidCallback onLink;
+  final VoidCallback onToggleChecklist;
+  final VoidCallback onDismissKeyboard;
+
+  @override
+  State<_BottomToolbar> createState() => _BottomToolbarState();
+}
+
+class _BottomToolbarState extends State<_BottomToolbar> {
+  bool _formattingMode = false;
+
+  void _setFormattingMode(bool formatting) {
+    if (_formattingMode == formatting) return;
+    setState(() => _formattingMode = formatting);
+  }
+
+  Widget _wrapMode({required Key key, required bool active, required Widget child}) {
+    return KeyedSubtree(
+      key: key,
+      child: ExcludeFocus(
+        excluding: !active,
+        child: IgnorePointer(
+          ignoring: !active,
+          child: ExcludeSemantics(
+            excluding: !active,
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final color = colors.onSurfaceVariant;
+    final activeKey = ValueKey(_formattingMode ? 'format' : 'main');
+
+    final mainBar = _wrapMode(
+      key: const ValueKey('main'),
+      active: !_formattingMode,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _ToolbarButton(
+              icon: Icons.add,
+              tooltip: 'Insert',
+              color: colors.primary,
+              onTap: widget.onInsert,
+            ),
+            const SizedBox(width: 2),
+            _ToolbarButton(
+              icon: Icons.undo,
+              tooltip: 'Undo',
+              color: color,
+              onTap: () {
+                if (widget.controller.hasUndo) {
+                  widget.controller.undo();
+                }
+              },
+            ),
+            _ToolbarButton(
+              icon: Icons.redo,
+              tooltip: 'Redo',
+              color: color,
+              onTap: () {
+                if (widget.controller.hasRedo) {
+                  widget.controller.redo();
+                }
+              },
+            ),
+            IconButton(
+              tooltip: 'Format',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: () => _setFormattingMode(true),
+              icon: Text(
+                'Aa',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ),
+            _ToolbarButton(
+              icon: Icons.keyboard_hide_outlined,
+              tooltip: 'Dismiss keyboard',
+              color: color,
+              onTap: widget.onDismissKeyboard,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final formatBar = _wrapMode(
+      key: const ValueKey('format'),
+      active: _formattingMode,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _ToolbarButton(
+              icon: Icons.arrow_back,
+              tooltip: 'Back to main toolbar',
+              color: colors.primary,
+              onTap: () => _setFormattingMode(false),
+            ),
+            _ToolbarButton(
+              icon: Icons.format_bold,
+              tooltip: 'Bold',
+              color: color,
+              onTap: () =>
+                  widget.controller.formatSelection(quill.Attribute.bold),
+            ),
+            _ToolbarButton(
+              icon: Icons.format_italic,
+              tooltip: 'Italic',
+              color: color,
+              onTap: () =>
+                  widget.controller.formatSelection(quill.Attribute.italic),
+            ),
+            _ToolbarButton(
+              icon: Icons.format_underline,
+              tooltip: 'Underline',
+              color: color,
+              onTap: () =>
+                  widget.controller.formatSelection(quill.Attribute.underline),
+            ),
+            _ToolbarButton(
+              icon: Icons.format_list_bulleted,
+              tooltip: 'List',
+              color: color,
+              onTap: () {
+                final attributes =
+                    widget.controller.getSelectionStyle().attributes;
+                if (attributes.containsKey(quill.Attribute.ul.key) &&
+                    attributes[quill.Attribute.ul.key]?.value ==
+                        quill.Attribute.ul.value) {
+                  widget.controller.formatSelection(
+                    quill.Attribute.clone(quill.Attribute.ul, null),
+                  );
+                } else {
+                  widget.controller.formatSelection(quill.Attribute.ul);
+                }
+              },
+            ),
+            _ToolbarButton(
+              icon: Icons.check_box_outlined,
+              tooltip: 'Checklist',
+              color: color,
+              onTap: widget.onToggleChecklist,
+            ),
+            _ToolbarButton(
+              icon: Icons.link,
+              tooltip: 'Link',
+              color: color,
+              onTap: widget.onLink,
+            ),
+          ],
+        ),
+      ),
+    );
+
     return SafeArea(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -2431,88 +3303,28 @@ class _BottomToolbar extends StatelessWidget {
             ),
           ),
         ),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _ToolbarButton(
-                icon: Icons.add,
-                tooltip: 'Insert',
-                color: colors.primary,
-                onTap: onInsert,
-              ),
-              const SizedBox(width: 2),
-              _ToolbarButton(
-                icon: Icons.undo,
-                tooltip: 'Undo',
-                color: color,
-                onTap: () {
-                  if (controller.hasUndo) {
-                    controller.undo();
-                  }
-                },
-              ),
-              _ToolbarButton(
-                icon: Icons.redo,
-                tooltip: 'Redo',
-                color: color,
-                onTap: () {
-                  if (controller.hasRedo) {
-                    controller.redo();
-                  }
-                },
-              ),
-              _ToolbarButton(
-                icon: Icons.format_bold,
-                tooltip: 'Bold',
-                color: color,
-                onTap: () => controller.formatSelection(quill.Attribute.bold),
-              ),
-              _ToolbarButton(
-                icon: Icons.format_italic,
-                tooltip: 'Italic',
-                color: color,
-                onTap: () => controller.formatSelection(quill.Attribute.italic),
-              ),
-              _ToolbarButton(
-                icon: Icons.format_underline,
-                tooltip: 'Underline',
-                color: color,
-                onTap: () =>
-                    controller.formatSelection(quill.Attribute.underline),
-              ),
-              _ToolbarButton(
-                icon: Icons.format_list_bulleted,
-                tooltip: 'List',
-                color: color,
-                onTap: () {
-                  final attributes =
-                      controller.getSelectionStyle().attributes;
-                  if (attributes.containsKey(quill.Attribute.ul.key)) {
-                    controller.formatSelection(
-                      quill.Attribute.clone(quill.Attribute.ul, null),
-                    );
-                  } else {
-                    controller.formatSelection(quill.Attribute.ul);
-                  }
-                },
-              ),
-              _ToolbarButton(
-                icon: Icons.link,
-                tooltip: 'Link',
-                color: color,
-                onTap: onLink,
-              ),
-              _ToolbarButton(
-                icon: Icons.more_horiz,
-                tooltip: 'Format',
-                color: color,
-                onTap: onMore,
-              ),
-            ],
-          ),
+        child: AnimatedSwitcher(
+          duration: AppMotion.effective(context, AppMotion.fast),
+          layoutBuilder: (currentChild, previousChildren) {
+            return Stack(
+              alignment: Alignment.centerLeft,
+              children: <Widget>[
+                for (final prev in previousChildren)
+                  ExcludeFocus(
+                    excluding: prev.key != activeKey,
+                    child: IgnorePointer(
+                      ignoring: prev.key != activeKey,
+                      child: ExcludeSemantics(
+                        excluding: prev.key != activeKey,
+                        child: prev,
+                      ),
+                    ),
+                  ),
+                if (currentChild != null) currentChild,
+              ],
+            );
+          },
+          child: _formattingMode ? formatBar : mainBar,
         ),
       ),
     );
@@ -2537,6 +3349,7 @@ class _ToolbarButton extends StatelessWidget {
     return IconButton(
       icon: Icon(icon, color: color),
       tooltip: tooltip,
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
       onPressed: onTap,
     );
   }
@@ -2591,23 +3404,24 @@ class _AttachmentDraft {
     this.thumbnailPath,
     String? keyOverride,
   }) : key =
-            keyOverride ?? '${DateTime.now().microsecondsSinceEpoch}_${name.hashCode}';
+           keyOverride ??
+           '${DateTime.now().microsecondsSinceEpoch}_${name.hashCode}';
 
   static _AttachmentDraft fromEntity(AttachmentEntity e) => _AttachmentDraft(
-        id: e.id,
-        localPath: e.localPath,
-        name: e.name,
-        extension: e.extension.toLowerCase(),
-        type: e.type,
-        sizeBytes: (() {
-          try {
-            return File(e.localPath).lengthSync();
-          } catch (_) {
-            return null;
-          }
-        })(),
-        progress: 1,
-      );
+    id: e.id,
+    localPath: e.localPath,
+    name: e.name,
+    extension: e.extension.toLowerCase(),
+    type: e.type,
+    sizeBytes: (() {
+      try {
+        return File(e.localPath).lengthSync();
+      } catch (_) {
+        return null;
+      }
+    })(),
+    progress: 1,
+  );
 
   _AttachmentDraft copyWith({
     String? localPath,
@@ -2616,19 +3430,18 @@ class _AttachmentDraft {
     bool? uploading,
     String? thumbnailPath,
     int? sizeBytes,
-  }) =>
-      _AttachmentDraft(
-        id: id,
-        localPath: localPath ?? this.localPath,
-        name: name ?? this.name,
-        extension: extension,
-        type: type,
-        sizeBytes: sizeBytes ?? this.sizeBytes,
-        progress: progress ?? this.progress,
-        uploading: uploading ?? this.uploading,
-        thumbnailPath: thumbnailPath ?? this.thumbnailPath,
-        keyOverride: key,
-      );
+  }) => _AttachmentDraft(
+    id: id,
+    localPath: localPath ?? this.localPath,
+    name: name ?? this.name,
+    extension: extension,
+    type: type,
+    sizeBytes: sizeBytes ?? this.sizeBytes,
+    progress: progress ?? this.progress,
+    uploading: uploading ?? this.uploading,
+    thumbnailPath: thumbnailPath ?? this.thumbnailPath,
+    keyOverride: key,
+  );
 
   AttachmentEntity toEntity({required int noteId, required int sortIndex}) =>
       AttachmentEntity(

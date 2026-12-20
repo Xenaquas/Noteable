@@ -6,7 +6,7 @@
 **Phase:** UI Modernization Phases 1–5<br>
 **Date:** November 2026<br>
 **Historical QA Register Baseline:** `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`<br>
-**Phase 5 Audited Source Baseline:** `7a59226cc9f6d6cb193fad77554389a419f2c157`<br>
+**Phase 4 Baseline:** `7a59226cc9f6d6cb193fad77554389a419f2c157` · **Phase 5 candidate audited:** `74007ed36be180b70a4edfcce6d9634367b4f7ce` (pre-Undo correction)<br>
 **Target Specification:** [SIGNATURE.md](SIGNATURE.md) ("The Quiet Journal")<br>
 **Project:** `A:\Android Flutter\digital_memory`<br>
 
@@ -90,37 +90,38 @@ Historical Phase 1–4 register from the prior milestone. The Phase 5 workspace 
 
 ## 4. Phase 5 Current U1–U17 Disposition and Evidence
 
-`PASS` below means the source behavior and listed host evidence pass. It does not imply final APK installation, ARTEMIS, or physical-device acceptance.
+`PASS` below means the source behavior and listed host evidence pass. Where final emulator evidence is listed, it applies only to the specific smoke flow captured; it does not imply ARTEMIS or physical-device acceptance.
 
 | ID | Original finding | Decision / assigned phase | Current changed source | Verification | Current status | Remaining risk |
 | :---: | :--- | :--- | :--- | :--- | :---: | :--- |
-| U1 | Duplicate or competing creation controls | ACCEPT · P2/P3/P4/P5 cleanup | `home_screen.dart`, `schedule_tab.dart`, `tasks_screen.dart` | Empty-state, navigation, and full host suites | PASS | No final ARTEMIS journey. |
+| U1 | Duplicate or competing creation controls | ACCEPT · P2/P3/P4/P5 cleanup | `home_screen.dart`, `schedule_tab.dart`, `tasks_screen.dart` | Empty-state/navigation suites; final All capture; regression verifies Task remains available through shared menu | PASS (scoped) | No ARTEMIS journey; other visual states retain emulator-only limits. |
 | U2 | Cold-start exact-alarm warning; explain delivery limitation in context | ACCEPT · P2/P5 correction | `tasks_vm.dart`, `task_editor_screen.dart` (with prior notification service behavior) | `phase4_task_editor_test.dart` conditional reminder notice; source review | PASS | No cold-start log or Android reminder journey. |
 | U3 | Persistent-looking TabBar rectangle | ACCEPT · P2 | `home_screen.dart` | Navigation widget suite; historical emulator shell capture | PASS | Original screenshots unavailable for comparison. |
 | U4 | Low-contrast Focus chips and past/outside dates | ACCEPT · P4/P5 verification | `schedule_tab.dart`, `app_theme.dart` | `phase5_schedule_test.dart` S11/S13 date semantics and dynamic light/dark contrast; S14 selected Focus-chip AA contrast | PASS | Host widget contrast verified; no final-device color measurement. |
 | U5 | Unstable header/search and misplaced view controls | ACCEPT · P2 | `home_screen.dart`, `schedule_tab.dart` | Navigation/search widget tests and full suite | PASS | No final Android keyboard/focus journey. |
-| U6 | FAB covers content and empty-state copy | ACCEPT · P2/P5 cleanup | `home_screen.dart`, `schedule_tab.dart`, `tasks_screen.dart` | Responsive route, empty-state, and full host suites | PASS | Large-font/keyboard/landscape device clearance not retested on final APK. |
+| U6 | FAB covers content and empty-state copy | ACCEPT · P2/P5 cleanup | `home_screen.dart`, `schedule_tab.dart`, `tasks_screen.dart` | Responsive/empty-state suites; final Schedule empty-state capture; `final-android/all-bottom-clearance.png` at maximum scroll shows Quick Access and the Vault trailing action clear of the FAB | PASS (scoped) | Large-font, keyboard and landscape clearance remain host/source-only; no physical device. |
 | U7 | Utility-heavy All dashboard | ACCEPT · P3 | `home_screen.dart`, `dashboard_metrics.dart` | Dashboard and empty-state host tests | PASS | Original visuals unavailable. |
 | U8 | Create menu hard to discover/inconsistent | MODIFY · P2 | `home_screen.dart` | Creation menu tests; historical Back/outside hierarchy capture | PASS | No ARTEMIS traces. |
-| U9 | Schedule hierarchy, controls, and repeated summary clutter | MODIFY · P4/P5 cleanup | `schedule_tab.dart`, `home_screen.dart` | Schedule suite S01–S14; source review | PASS | No final Schedule screenshot from reviewed APK. |
-| U10 | Drawer spacing, selected state, route discoverability | MODIFY · P2 | `home_screen.dart` | Drawer host route test; historical Drawer capture | PASS | No final installed route journey. |
-| U11 | Settings grouping, wrapping, timer, font, display, backup | ACCEPT · P5 | `settings_screen.dart`, `app_settings_vm.dart`, `settings_local_source.dart`, `note_editor_screen.dart` | Settings/theme tests and full suite | PASS (host/source) | Final-device visual check at large text/keyboard insets remains pending. |
-| U12 | Duplicate task CTA/filter and scan hierarchy | MODIFY · P4/P5 cleanup | `home_screen.dart`, `tasks_screen.dart`, `task_editor_screen.dart` | Task integrity/editor and empty-state suites | PASS | No final device reminder/subtask journey. |
+| U9 | Schedule hierarchy, controls, and repeated summary clutter | MODIFY · P4/P5 cleanup | `schedule_tab.dart`, `home_screen.dart` | Schedule suite now includes the 320dp/2× filter-wrap regression; final-build emulator capture after rebuild; synthetic event smoke from prior build | PASS (scoped) | Time-zone boundaries, reminders, all-day behavior and physical device not exercised. |
+| U10 | Drawer spacing, selected state, route discoverability | MODIFY · P2 | `home_screen.dart` | Drawer host route test; final emulator capture `final-android/drawer.png` shows synchronized Notes selection and verified destinations | PASS (scoped) | Not every destination was opened on the final build; no ARTEMIS journey. |
+| U11 | Settings grouping, wrapping, timer, font, display, backup | ACCEPT · P5 | `settings_screen.dart`, `app_settings_vm.dart`, `settings_local_source.dart`, `note_editor_screen.dart` | Settings/theme tests; final emulator System/Light/Dark, Material You and brand fallback checks; `final-android/settings-*.png` | PASS (scoped) | Large text, keyboard and landscape are host/source-only; six non-Roboto font faces remain deferred under U17. |
+| U12 | Duplicate task CTA/filter and scan hierarchy | MODIFY · P4/P5 cleanup | `home_screen.dart`, `tasks_screen.dart`, `task_editor_screen.dart`, `tasks_vm.dart` | Task integrity/editor and empty-state suites; final emulator task completion and Undo smoke; `final-android/tasks-after-undo.png` | PASS (scoped) | Reminder/subtask journey and physical device not exercised. |
 | U13 | Ambiguous calendar item terminology | MODIFY · P4 | `home_screen.dart`, `schedule_tab.dart` | Schedule creation tests and source review | PASS | No remaining known copy risk. |
 | U14 | Loud/duplicate empty-state CTA | ACCEPT · P3/P5 cleanup | `home_screen.dart`, `tasks_screen.dart`, `schedule_tab.dart` | Empty-state and navigation host tests | PASS | Android capture set does not cover every empty state. |
-| U15 | Theme ownership and Pine Teal/Material You preferences | ACCEPT · P1/P5 preference control | `app_theme.dart`, `app.dart`, `app_tokens.dart`, settings source/view model | Theme contrast, precedence, and persistence tests | PASS | Final device theme journey not run; original users' choices were not reset. |
-| U16 | Inconsistent motion / reduced-motion handling | ACCEPT · P1/P3/P5 audit | `app.dart`, `app_tokens.dart`, Home, Schedule, Tasks, editor and skeleton motion paths | Production `App` transition test, motion token tests, full suite | PASS | Android reduced-motion toggle not run. |
+| U15 | Theme ownership and Pine Teal/Material You preferences | ACCEPT · P1/P5 preference control | `app_theme.dart`, `app.dart`, `app_tokens.dart`, settings source/view model | Theme contrast, precedence, and persistence tests; final emulator System/Light/Dark, dynamic and brand fallback captures | PASS (scoped) | Existing-install preference migration and physical-device dynamic palette behavior not tested; saved preferences were not reset. |
+| U16 | Inconsistent motion / reduced-motion handling | ACCEPT · P1/P3/P5 audit | `app.dart`, `app_tokens.dart`, `app_theme.dart`, `lock_service.dart`, `motion_aware_pickers.dart`, shared overlay call sites, skeleton motion | Production route test, four `phase5_reduced_motion_test.dart` cases (page route, sheet/dialog routes, overlay style, date/time pickers), shared token tests, final full suite | PASS (host) | Android system Remove animations toggle and physical-device motion behavior not exercised; ARTEMIS execution unavailable. |
 | U17 | Settings font choice may not match rendered editor | ACCEPT · P1/P5 correction | `app_theme.dart`, `settings_screen.dart`, `note_editor_screen.dart` | Rendered Quill verifies Roboto and combined app/system scaling; selected family flows through shared theme | DEFERRED | Six Google Fonts-backed choices have no bundled assets and were not rendered on device; runtime network/cache and offline rendering remain unverified. |
 
 ### 4.1 Final host verification
 
 - `flutter pub get`: PASS; no dependency upgrades; 192 newer packages remain outside current constraints.
 - Focused Phase 5/theme/navigation/reminder suite: 63 pass; S14 contrast test: 1 pass separately.
-- Full `flutter test --no-pub --reporter compact`: 388 pass, 0 failures.
+- Full `flutter test --no-pub --reporter compact`: 389 pass, 0 failures, including the stale-snapshot Undo regression.
 - `flutter analyze --no-pub`: 0 issues.
-- `git diff --check` and staged diff check: PASS before commit.
-- Android arm64 debug APK built; see `HANDOFF.md` and `IMPLEMENTATION_LOG.md` for exact path and SHA-256. Not installed.
-- ARTEMIS and physical-device journeys were unavailable; Android QA remains PARTIAL.
+- `git diff --check`: PASS on the final source/docs tree before commit.
+- Installable arm64 and x86_64 debug split APKs built; the x86_64 APK was installed with `adb install -r` on the isolated Android 15/API 35 QA emulator. Exact paths and hashes are in `HANDOFF.md`.
+- Direct ADB/UIAutomator smoke checks covered shell tabs, drawer, contextual create menu, synthetic note save/reopen/attachment, task completion and Undo, Schedule modes/date/event flow, settings themes and palette fallback. Selected captures are in `evidence/phase5/final-android/`.
+- ARTEMIS CLI doctor confirmed device/MCP connectivity but task execution is blocked by the missing Multimodal LLM API key. No ARTEMIS journey or trace ID, physical device or complete security acceptance is claimed; Android QA remains PARTIAL.
 - `window_dump.xml` remains user-owned untracked data and is excluded from the local commit.
 
 *End of NoteHaven Rebrand Quality Assurance & Acceptance Matrix.*

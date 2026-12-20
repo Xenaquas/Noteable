@@ -11,6 +11,8 @@ import 'package:digital_memory/data/repositories/reminder_repository.dart';
 import 'package:digital_memory/data/repositories/schedule_repository.dart';
 import 'package:digital_memory/data/repositories/task_repository.dart';
 import 'package:digital_memory/presentation/view_models/di.dart';
+import 'package:digital_memory/presentation/view_models/search_vm.dart';
+import 'package:digital_memory/presentation/views/search/search_screen.dart';
 import 'package:digital_memory/presentation/widgets/privacy_host.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
@@ -132,26 +134,27 @@ class PrivacyFixture {
     TaskRepository? taskRepo,
     ScheduleRepository? scheduleRepo,
     ReminderRepository? reminderRepo,
-  }) =>
-      ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          noteAuthorizationProvider.overrideWithValue(authorization),
-          noteRepoProvider.overrideWithValue(repo),
-          lockServiceProvider.overrideWithValue(lock),
-          if (drift != null) driftDbProvider.overrideWithValue(drift),
-          if (taskRepo != null) taskRepoProvider.overrideWithValue(taskRepo),
-          if (scheduleRepo != null)
-            scheduleRepoProvider.overrideWithValue(scheduleRepo),
-          if (reminderRepo != null)
-            reminderRepoProvider.overrideWithValue(reminderRepo),
-        ],
-        child: MaterialApp(
-          localizationsDelegates: const [FlutterQuillLocalizations.delegate],
-          builder: shield ? (_, child) => PrivacyHost(child: child!) : null,
-          home: home,
-        ),
-      );
+    SearchViewModel? searchVm,
+  }) => ProviderScope(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      noteAuthorizationProvider.overrideWithValue(authorization),
+      noteRepoProvider.overrideWithValue(repo),
+      lockServiceProvider.overrideWithValue(lock),
+      if (drift != null) driftDbProvider.overrideWithValue(drift),
+      if (taskRepo != null) taskRepoProvider.overrideWithValue(taskRepo),
+      if (scheduleRepo != null)
+        scheduleRepoProvider.overrideWithValue(scheduleRepo),
+      if (reminderRepo != null)
+        reminderRepoProvider.overrideWithValue(reminderRepo),
+      if (searchVm != null) searchVmProvider.overrideWith((ref) => searchVm),
+    ],
+    child: MaterialApp(
+      localizationsDelegates: const [FlutterQuillLocalizations.delegate],
+      builder: shield ? (_, child) => PrivacyHost(child: child!) : null,
+      home: home,
+    ),
+  );
 
   Future<void> close() async {
     authorization.dispose();
@@ -162,7 +165,16 @@ class PrivacyFixture {
         !p.basename(directory.path).startsWith('noteable-privacy-test-')) {
       throw StateError('Unsafe test cleanup path');
     }
-    await directory.delete(recursive: true);
+    for (var i = 0; i < 5; i++) {
+      try {
+        if (await directory.exists()) {
+          await directory.delete(recursive: true);
+        }
+        break;
+      } catch (_) {
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+      }
+    }
   }
 }
 

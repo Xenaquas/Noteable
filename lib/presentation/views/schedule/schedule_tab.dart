@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../../../core/constants/app_tokens.dart';
@@ -11,7 +12,9 @@ import '../../../core/constants/app_tokens.dart';
 import '../../../data/local/databases/app_drift_database.dart';
 import '../../../domain/entities/note_entity.dart';
 import '../../view_models/di.dart';
+import '../../widgets/motion_aware_pickers.dart';
 import '../../view_models/tasks_vm.dart';
+import '../home/widgets/schedule_workspace_components.dart';
 import '../note_preview/note_preview_screen.dart';
 import '../tasks/task_editor_screen.dart';
 
@@ -20,6 +23,7 @@ class ScheduleTab extends ConsumerStatefulWidget {
     super.key,
     this.initialDay,
     this.showLocalCreationActions = true,
+    this.bottomContentInset = 0,
   });
 
   /// Local calendar day to display; defaults to today for normal navigation.
@@ -28,11 +32,16 @@ class ScheduleTab extends ConsumerStatefulWidget {
   /// The shared app shell provides its own contextual event action.
   final bool showLocalCreationActions;
 
+  /// Space reserved for a parent shell's floating create action.
+  final double bottomContentInset;
+
   @override
   ConsumerState<ScheduleTab> createState() => _ScheduleTabState();
 }
 
-enum _ScheduleViewMode { today, week }
+enum ScheduleViewMode { today, week, monthAgenda, scheduleList }
+
+typedef _ScheduleViewMode = ScheduleViewMode;
 
 class _ScheduleTabState extends ConsumerState<ScheduleTab> {
   static const int _startHour = 6;
@@ -46,6 +55,8 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
   Map<DateTime, List<Schedule>> _weekSchedules = {};
   Map<DateTime, List<_NoteReminder>> _weekNoteReminders = {};
   bool _loading = false;
+  bool _loadFailed = false;
+  int _loadGeneration = 0;
   _ScheduleViewMode _viewMode = _ScheduleViewMode.today;
   bool _showSchedules = true;
   bool _showTasks = true;
@@ -61,78 +72,135 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     _focusedDay = widget.initialDay ?? DateTime.now();
     _selectedDay = _dayKey(_focusedDay);
     _loadWeek(_focusedDay);
-    _workspaceChanges=ref.read(noteRepoProvider).changes.listen((_) {
-      if(mounted) { _loadWeek(_focusedDay); }
+    _workspaceChanges = ref.read(noteRepoProvider).changes.listen((_) {
+      if (mounted) {
+        _loadWeek(_focusedDay);
+      }
     });
   }
 
   @override
-  void dispose() { _workspaceChanges?.cancel();super.dispose(); }
+  void dispose() {
+    _workspaceChanges?.cancel();
+    super.dispose();
+  }
 
   Future<void> _loadWeek(DateTime day) async {
-    setState(() => _loading = true);
-    final start = _startOfWeek(day);
-    final end = start.add(const Duration(days: 7));
-    final scheduleRepo = ref.read(scheduleRepoProvider);
-    final reminderRepo = ref.read(reminderRepoProvider);
-    final noteRepo = ref.read(noteRepoProvider);
-    final results = await Future.wait([
-      scheduleRepo.betweenUtc(start.toUtc(), end.toUtc()),
-      reminderRepo.betweenUtc(
-        startUtc: start.toUtc(),
-        endUtc: end.toUtc(),
-        ownerType: 'note',
-      ),
-    ]);
-    final schedules = results[0] as List<Schedule>;
-    final reminders = results[1] as List<Reminder>;
-    final scheduleMap = <DateTime, List<Schedule>>{};
-    for (final s in schedules) {
-      final local = s.startAt.toLocal();
-      final key = _dayKey(local);
-      scheduleMap.putIfAbsent(key, () => []).add(s);
-    }
-
-    final noteIds = reminders.map((r) => r.ownerId).toSet().toList();
-    // Display-only path: summaries are redacted for locked notes and never
-    // throw. Full content requires per-note authorization and must not be read
-    // just to render a calendar marker.
-    final notes = await Future.wait(noteIds.map(noteRepo.getNoteSummary));
-    final notesById = <int, NoteEntity>{};
-    for (int i = 0; i < noteIds.length; i++) {
-      final note = notes[i];
-      if (note != null && note.id != null) {
-        notesById[noteIds[i]] = note;
-      }
-    }
-    final noteMap = <DateTime, List<_NoteReminder>>{};
-    for (final r in reminders) {
-      final note = notesById[r.ownerId];
-      if (note == null) continue;
-      final local = r.fireAt.toLocal();
-      final key = _dayKey(local);
-      noteMap
-          .putIfAbsent(key, () => [])
-          .add(_NoteReminder(note: note, fireAt: local));
-    }
-    for (final list in noteMap.values) {
-      list.sort((a, b) => a.fireAt.compareTo(b.fireAt));
-    }
-    if (!mounted) return;
+    final generation = ++_loadGeneration;
     setState(() {
-      _weekSchedules = scheduleMap;
-      _weekNoteReminders = noteMap;
-      _loading = false;
+      _loading = true;
+      _loadFailed = false;
     });
+    try {
+      final monthStart = DateTime(day.year, day.month, 1);
+      final monthEnd = DateTime(day.year, day.month + 1, 1);
+      final weekStart = _startOfWeek(day);
+      final weekEnd = DateTime(weekStart.year, weekStart.month, weekStart.day + 7);
+      final start = monthStart.isBefore(weekStart) ? monthStart : weekStart;
+      final end = monthEnd.isAfter(weekEnd) ? monthEnd : weekEnd;
+      final totalDays = end.difference(start).inDays + 1;
+      final scheduleRepo = ref.read(scheduleRepoProvider);
+      final reminderRepo = ref.read(reminderRepoProvider);
+      final noteRepo = ref.read(noteRepoProvider);
+      final results = await Future.wait([
+        scheduleRepo.betweenUtc(
+          start.toUtc().subtract(const Duration(days: 1)),
+          end.toUtc().add(const Duration(days: 1)),
+        ),
+        reminderRepo.betweenUtc(
+          startUtc: start.toUtc(),
+          endUtc: end.toUtc(),
+          ownerType: 'note',
+        ),
+      ]);
+      final schedules = results[0] as List<Schedule>;
+      final reminders = results[1] as List<Reminder>;
+      final scheduleMap = <DateTime, List<Schedule>>{};
+      for (final s in schedules) {
+        final eventStart = s.isAllDay ? s.startAt.toUtc() : s.startAt.toLocal();
+        final eventEnd = s.endAt == null
+            ? eventStart.add(const Duration(microseconds: 1))
+            : (s.isAllDay ? s.endAt!.toUtc() : s.endAt!.toLocal());
+        for (var i = 0; i < totalDays; i++) {
+          final day = DateTime(start.year, start.month, start.day + i);
+          final next = DateTime(day.year, day.month, day.day + 1);
+          final dayStart = s.isAllDay
+              ? DateTime.utc(day.year, day.month, day.day)
+              : day;
+          final dayEnd = s.isAllDay
+              ? DateTime.utc(next.year, next.month, next.day)
+              : next;
+          if (eventStart.isBefore(dayEnd) && eventEnd.isAfter(dayStart)) {
+            scheduleMap.putIfAbsent(day, () => []).add(s);
+          }
+        }
+      }
+
+      final noteIds = reminders.map((r) => r.ownerId).toSet().toList();
+      // Display-only path: summaries are redacted for locked notes and never
+      // throw. Full content requires per-note authorization and must not be read
+      // just to render a calendar marker.
+      final notes = await Future.wait(noteIds.map(noteRepo.getNoteSummary));
+      final notesById = <int, NoteEntity>{};
+      for (int i = 0; i < noteIds.length; i++) {
+        final note = notes[i];
+        if (note != null && note.id != null) {
+          notesById[noteIds[i]] = note;
+        }
+      }
+      final noteMap = <DateTime, List<_NoteReminder>>{};
+      for (final r in reminders) {
+        final note = notesById[r.ownerId];
+        if (note == null) continue;
+        final local = r.fireAt.toLocal();
+        final key = _dayKey(local);
+        noteMap
+            .putIfAbsent(key, () => [])
+            .add(_NoteReminder(note: note, fireAt: local));
+      }
+      for (final list in noteMap.values) {
+        list.sort((a, b) => a.fireAt.compareTo(b.fireAt));
+      }
+      if (!mounted || generation != _loadGeneration) return;
+      setState(() {
+        _weekSchedules = scheduleMap;
+        _weekNoteReminders = noteMap;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted || generation != _loadGeneration) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
   }
 
   DateTime _startOfWeek(DateTime day) {
     final local = _dayKey(day);
     final delta = local.weekday - DateTime.monday;
-    return local.subtract(Duration(days: delta));
+    return DateTime(local.year, local.month, local.day - delta);
   }
 
   DateTime _dayKey(DateTime day) => DateTime(day.year, day.month, day.day);
+
+  void _selectDate(DateTime day) {
+    final selected = _dayKey(day);
+    setState(() {
+      _selectedDay = selected;
+      _focusedDay = selected;
+    });
+    _loadWeek(selected);
+  }
+
+  void _changeMonth(int offset) {
+    final month = DateTime(_selectedDay.year, _selectedDay.month + offset);
+    if (month.year < 2020 || month.year > 2035) return;
+    final lastDay = DateTime(month.year, month.month + 1, 0).day;
+    _selectDate(
+      DateTime(month.year, month.month, min(_selectedDay.day, lastDay)),
+    );
+  }
 
   List<Schedule> _eventsForDay(DateTime day) {
     return _weekSchedules[_dayKey(day)] ?? const [];
@@ -164,7 +232,10 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     int latest = 0;
     for (final item in items) {
       earliest = min(earliest, item.start.hour);
-      latest = max(latest, item.end.hour);
+      latest = max(
+        latest,
+        _dayKey(item.end).isAfter(_dayKey(item.start)) ? 23 : item.end.hour,
+      );
     }
     var startHour = max(0, earliest - 1);
     var endHour = min(23, latest + 1);
@@ -174,13 +245,288 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     return _HourRange(startHour, endHour);
   }
 
+  Widget _scheduleFilters({
+    required BuildContext context,
+    required List<Schedule> schedules,
+    required List<Task> tasks,
+    required List<_NoteReminder> reminders,
+    required List<Task> focusTasks,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    final options = <Widget>[
+      _LegendChip(
+        label: 'Schedules (${schedules.length})',
+        color: colors.primary,
+        selected: _showSchedules,
+        onSelected: (value) => setState(() => _showSchedules = value),
+      ),
+      _LegendChip(
+        label: 'Tasks (${tasks.length})',
+        color: colors.secondary,
+        selected: _showTasks,
+        onSelected: (value) => setState(() => _showTasks = value),
+      ),
+      _LegendChip(
+        label: 'Notes (${reminders.length})',
+        color: colors.tertiary,
+        selected: _showNotes,
+        onSelected: (value) => setState(() => _showNotes = value),
+      ),
+      _LegendChip(
+        label: 'Focus (${focusTasks.length})',
+        color: colors.primaryContainer,
+        selected: _showFocus,
+        onSelected: (value) => setState(() => _showFocus = value),
+        filled: true,
+      ),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: FilterChip(
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+          shape: const RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
+          label: const Text('Hide completed'),
+          selected: _hideCompletedTasks,
+          onSelected: (value) => setState(() => _hideCompletedTasks = value),
+        ),
+      ),
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+      child: SingleChildScrollView(
+        key: const ValueKey('schedule-filter-scroll'),
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(
+          children: [
+            for (var i = 0; i < options.length; i++) ...[
+              options[i],
+              if (i < options.length - 1) const SizedBox(width: 8),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+
+  bool _computeHasHiddenItems(List<Task> allTasks) {
+    return (!_showSchedules && _eventsForDay(_selectedDay).isNotEmpty) ||
+        (!_showTasks &&
+            _tasksForDay(
+              _selectedDay,
+              allTasks,
+              includeCompleted: true,
+            ).isNotEmpty) ||
+        (!_showNotes && _noteRemindersForDay(_selectedDay).isNotEmpty) ||
+        (_hideCompletedTasks &&
+            _tasksForDay(
+              _selectedDay,
+              allTasks,
+              includeCompleted: true,
+            ).any((task) => task.isCompleted));
+  }
+
+  List<_AgendaItem> _buildItemsForDay(DateTime day, List<Task> allTasks) {
+    final daySchedules = _showSchedules ? _eventsForDay(day) : const <Schedule>[];
+    final dayTasks = _showTasks
+        ? _tasksForDay(day, allTasks, includeCompleted: !_hideCompletedTasks)
+        : const <Task>[];
+    final dayNotes = _showNotes ? _noteRemindersForDay(day) : const <_NoteReminder>[];
+    final dayFocusTasks = _tasksForDay(day, allTasks, includeCompleted: false);
+    final items = _buildTimelineItems(
+      schedules: daySchedules,
+      tasks: dayTasks,
+      notes: dayNotes,
+      includeFocus: false,
+      focusTasks: dayFocusTasks,
+      focusSchedules: _eventsForDay(day),
+      targetDay: day,
+    );
+    items.sort((a, b) => a.start.compareTo(b.start));
+    return items;
+  }
+
+  Future<void> _handleItemAction(BuildContext context, _AgendaItem item, String action) async {
+    if (action == 'edit') {
+      if (item.schedule != null) {
+        await _showQuickAddSheet(item.schedule!.startAt.toLocal(), schedule: item.schedule);
+      }
+    } else if (action == 'delete') {
+      if (item.schedule != null) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
+            title: const Text('Delete event?'),
+            content: Text('Are you sure you want to delete "${item.title}"?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  shape: const StadiumBorder(),
+                  backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                  foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+                ),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Delete'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed == true) {
+          await ref.read(scheduleRepoProvider).deleteSchedule(item.schedule!.id);
+          await _loadWeek(_focusedDay);
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Event deleted')),
+            );
+          }
+        }
+      } else if (item.task != null) {
+        await ref.read(tasksVmProvider).delete(item.task!);
+      }
+    } else if (action == 'toggle') {
+      if (item.task != null) {
+        await ref.read(tasksVmProvider).toggleComplete(item.task!);
+      }
+    } else if (action == 'reschedule') {
+      if (item.schedule != null) {
+        final initialDate = item.schedule!.startAt.toLocal();
+        final pickedDate = await showMotionAwareDatePicker(
+          context: context,
+          initialDate: initialDate,
+          firstDate: DateTime(2020),
+          lastDate: DateTime(2035),
+        );
+        if (pickedDate != null && context.mounted) {
+          final pickedTime = await showMotionAwareTimePicker(
+            context: context,
+            initialTime: TimeOfDay.fromDateTime(initialDate),
+          );
+          if (pickedTime != null && context.mounted) {
+            final newStart = DateTime(
+              pickedDate.year,
+              pickedDate.month,
+              pickedDate.day,
+              pickedTime.hour,
+              pickedTime.minute,
+            );
+            await _reschedule(item.schedule!, newStart);
+          }
+        }
+      }
+    }
+  }
+
+  Widget _buildScheduleBody({
+    required BuildContext context,
+    required TasksViewModel tasksVm,
+    required List<Task> allTasks,
+    required List<Schedule> daySchedules,
+    required List<_AgendaItem> timelineItems,
+  }) {
+    switch (_viewMode) {
+      case ScheduleViewMode.today:
+        return _ScheduleDayView(
+          key: ValueKey('today-${_dayKey(_selectedDay)}'),
+          showEmptyStateAction: widget.showLocalCreationActions,
+          bottomContentInset: widget.bottomContentInset,
+          schedules: daySchedules,
+          timelineItems: timelineItems,
+          selectedDay: _selectedDay,
+          startHour: _rangeStartHour,
+          endHour: _rangeEndHour,
+          onDrop: _handleDrop,
+          onItemTap: _showDetails,
+          onQuickAdd: _showQuickAddSheet,
+          onResize: _handleResize,
+          showTimeline: false,
+          hasHiddenItems: _computeHasHiddenItems(allTasks),
+          onToggleTimeline: () => setState(() => _viewMode = ScheduleViewMode.week),
+          onToggleTask: (task) => ref.read(tasksVmProvider).toggleComplete(task),
+          onAction: _handleItemAction,
+        );
+      case ScheduleViewMode.week:
+        return _ScheduleDayView(
+          key: ValueKey('week-${_dayKey(_selectedDay)}'),
+          showEmptyStateAction: widget.showLocalCreationActions,
+          bottomContentInset: widget.bottomContentInset,
+          schedules: daySchedules,
+          timelineItems: timelineItems,
+          selectedDay: _selectedDay,
+          startHour: _rangeStartHour,
+          endHour: _rangeEndHour,
+          onDrop: _handleDrop,
+          onItemTap: _showDetails,
+          onQuickAdd: _showQuickAddSheet,
+          onResize: _handleResize,
+          showTimeline: true,
+          hasHiddenItems: _computeHasHiddenItems(allTasks),
+          onToggleTimeline: () => setState(() => _viewMode = ScheduleViewMode.today),
+          onToggleTask: (task) => ref.read(tasksVmProvider).toggleComplete(task),
+          onAction: _handleItemAction,
+        );
+      case ScheduleViewMode.monthAgenda:
+        final daysInMonth = DateUtils.getDaysInMonth(_focusedDay.year, _focusedDay.month);
+        final dayGroups = <MapEntry<DateTime, List<_AgendaItem>>>[];
+        for (int d = 1; d <= daysInMonth; d++) {
+          final day = DateTime(_focusedDay.year, _focusedDay.month, d);
+          final items = _buildItemsForDay(day, allTasks);
+          if (items.isNotEmpty) {
+            dayGroups.add(MapEntry(day, items));
+          }
+        }
+        return _MonthAgendaView(
+          key: ValueKey('month-agenda-${_focusedDay.year}-${_focusedDay.month}'),
+          focusedMonth: _focusedDay,
+          dayGroups: dayGroups,
+          bottomContentInset: widget.bottomContentInset,
+          showEmptyStateAction: widget.showLocalCreationActions,
+          hasHiddenItems: _computeHasHiddenItems(allTasks),
+          onQuickAdd: () => _showQuickAddSheet(
+            DateTime(_focusedDay.year, _focusedDay.month, 1, 9, 0),
+          ),
+          onItemTap: _showDetails,
+          onToggleTask: (task) => ref.read(tasksVmProvider).toggleComplete(task),
+          onAction: _handleItemAction,
+        );
+      case ScheduleViewMode.scheduleList:
+        final daysInMonth = DateUtils.getDaysInMonth(_focusedDay.year, _focusedDay.month);
+        final allMonthItems = <_AgendaItem>[];
+        for (int d = 1; d <= daysInMonth; d++) {
+          final day = DateTime(_focusedDay.year, _focusedDay.month, d);
+          allMonthItems.addAll(_buildItemsForDay(day, allTasks));
+        }
+        allMonthItems.sort((a, b) => a.start.compareTo(b.start));
+        return _ScheduleListView(
+          key: ValueKey('schedule-list-${_focusedDay.year}-${_focusedDay.month}'),
+          focusedMonth: _focusedDay,
+          items: allMonthItems,
+          bottomContentInset: widget.bottomContentInset,
+          showEmptyStateAction: widget.showLocalCreationActions,
+          hasHiddenItems: _computeHasHiddenItems(allTasks),
+          onQuickAdd: () => _showQuickAddSheet(
+            DateTime(_focusedDay.year, _focusedDay.month, 1, 9, 0),
+          ),
+          onItemTap: _showDetails,
+          onToggleTask: (task) => ref.read(tasksVmProvider).toggleComplete(task),
+          onAction: _handleItemAction,
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final tasksVm = ref.watch(tasksVmProvider);
     final allTasks = tasksVm.allTasks;
-    final daySchedules =
-        _showSchedules ? _eventsForDay(_selectedDay) : const <Schedule>[];
+    final daySchedules = _showSchedules
+        ? _eventsForDay(_selectedDay)
+        : const <Schedule>[];
     final dayTasks = _showTasks
         ? _tasksForDay(
             _selectedDay,
@@ -193,14 +539,16 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
       allTasks,
       includeCompleted: false,
     );
-    final dayNotes =
-        _showNotes ? _noteRemindersForDay(_selectedDay) : const <_NoteReminder>[];
+    final dayNotes = _showNotes
+        ? _noteRemindersForDay(_selectedDay)
+        : const <_NoteReminder>[];
     final timelineItems = _buildTimelineItems(
       schedules: daySchedules,
       tasks: dayTasks,
       notes: dayNotes,
-      includeFocus: _showFocus,
+      includeFocus: false,
       focusTasks: focusTasks,
+      focusSchedules: _eventsForDay(_selectedDay),
     );
     final range = _hourRangeForItems(timelineItems);
     _rangeStartHour = range.start;
@@ -212,11 +560,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
       }
       if (_showTasks) {
         events.addAll(
-          _tasksForDay(
-            day,
-            allTasks,
-            includeCompleted: !_hideCompletedTasks,
-          ),
+          _tasksForDay(day, allTasks, includeCompleted: !_hideCompletedTasks),
         );
       }
       if (_showNotes) {
@@ -231,81 +575,56 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Schedule',
-                          style:
-                              Theme.of(context).textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                        ),
-                        const SizedBox(width: 4),
-                        if (widget.showLocalCreationActions)
-                          IconButton(
-                            tooltip: 'Create event',
-                            icon: const Icon(Icons.add_circle_outline, size: 20),
-                            onPressed: () => _showQuickAddSheet(DateTime(
-                              _selectedDay.year,
-                              _selectedDay.month,
-                              _selectedDay.day,
-                              DateTime.now().hour,
-                            )),
-                          ),
-                      ],
-                    ),
-                    SegmentedButton<_ScheduleViewMode>(
-                      segments: const [
-                        ButtonSegment(
-                          value: _ScheduleViewMode.today,
-                          label: Text('Today'),
-                          icon: Icon(Icons.today_outlined),
-                        ),
-                        ButtonSegment(
-                          value: _ScheduleViewMode.week,
-                          label: Text('Week'),
-                          icon: Icon(Icons.calendar_view_week_outlined),
-                        ),
-                      ],
-                      selected: {_viewMode},
-                      onSelectionChanged: (value) {
-                        setState(() {
-                          _viewMode = value.first;
-                          if (_viewMode == _ScheduleViewMode.today) {
-                            final now = DateTime.now();
-                            _selectedDay = _dayKey(now);
-                            _focusedDay = _selectedDay;
-                          }
-                        });
-                        _loadWeek(_focusedDay);
-                      },
-                    ),
-                  ],
+              ScheduleWorkspaceHeader(
+                selectedDay: _selectedDay,
+                viewMode: _viewMode,
+                onPreviousMonth: () => _changeMonth(-1),
+                onNextMonth: () => _changeMonth(1),
+                onSelectToday: () => _selectDate(DateTime.now()),
+                onViewModeChanged: (mode) {
+                  setState(() {
+                    _viewMode = mode;
+                    if (_viewMode == ScheduleViewMode.today) {
+                      final now = DateTime.now();
+                      _selectedDay = _dayKey(now);
+                      _focusedDay = _selectedDay;
+                    }
+                  });
+                  _loadWeek(_focusedDay);
+                },
+                showLocalCreationActions: widget.showLocalCreationActions,
+                onCreateEvent: () => _showQuickAddSheet(
+                  DateTime(
+                    _selectedDay.year,
+                    _selectedDay.month,
+                    _selectedDay.day,
+                    DateTime.now().hour,
+                  ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
-                child: TableCalendar(
+              if (_viewMode == ScheduleViewMode.today || _viewMode == ScheduleViewMode.week)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+                  child: TableCalendar(
                   focusedDay: _focusedDay,
                   firstDay: DateTime.utc(2020),
-                  lastDay: DateTime.utc(2030),
-                  formatAnimationDuration:
-                      AppMotion.effective(context, AppMotion.fast),
-                  pageAnimationDuration:
-                      AppMotion.effective(context, AppMotion.medium),
+                  lastDay: DateTime.utc(2035, 12, 31),
+                  formatAnimationDuration: AppMotion.effective(
+                    context,
+                    AppMotion.fast,
+                  ),
+                  pageAnimationDuration: AppMotion.effective(
+                    context,
+                    AppMotion.medium,
+                  ),
                   calendarFormat: CalendarFormat.week,
-                  daysOfWeekHeight:
-                      max(24, MediaQuery.textScalerOf(context).scale(14) + 8),
-                  availableGestures: _viewMode == _ScheduleViewMode.week
+                  startingDayOfWeek: StartingDayOfWeek.monday,
+                  headerVisible: false,
+                  daysOfWeekHeight: max(
+                    24,
+                    MediaQuery.textScalerOf(context).scale(14) + 8,
+                  ),
+                  availableGestures: _viewMode == ScheduleViewMode.week
                       ? AvailableGestures.horizontalSwipe
                       : AvailableGestures.none,
                   headerStyle: const HeaderStyle(
@@ -327,20 +646,161 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                   selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
                   eventLoader: calendarEvents,
                   calendarBuilders: CalendarBuilders(
+                    dowBuilder: (context, day) {
+                      final isSelected = isSameDay(_selectedDay, day);
+                      final weekdayStr = DateFormat(
+                        'E',
+                      ).format(day).toUpperCase();
+                      return Center(
+                        child: Text(
+                          weekdayStr,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: isSelected
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                            color: isSelected
+                                ? colors.primary
+                                : colors.onSurfaceVariant,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      );
+                    },
+                    selectedBuilder: (context, day, focusedDay) {
+                      return Center(
+                        child: Container(
+                          width: 38,
+                          height: 48,
+                          margin: const EdgeInsets.symmetric(vertical: 2),
+                          decoration: BoxDecoration(
+                            color: colors.primary,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: colors.primary.withValues(alpha: 0.28),
+                                blurRadius: 4,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                child: Text(
+                                  '${day.day}',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    color: colors.onPrimary,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                    todayBuilder: (context, day, focusedDay) {
+                      return Center(
+                        child: Container(
+                          width: 38,
+                          height: 48,
+                          margin: const EdgeInsets.symmetric(vertical: 2),
+                          decoration: BoxDecoration(
+                            color: colors.primary.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: colors.primary.withValues(alpha: 0.4),
+                              width: 1,
+                            ),
+                          ),
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                child: Text(
+                                  '${day.day}',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    color: colors.primary,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                    defaultBuilder: (context, day, focusedDay) {
+                      return Center(
+                        child: Text(
+                          '${day.day}',
+                          style: TextStyle(
+                            color: colors.onSurface,
+                            fontWeight: FontWeight.w500,
+                            fontSize: 15,
+                          ),
+                        ),
+                      );
+                    },
+                    outsideBuilder: (context, day, focusedDay) {
+                      return Center(
+                        child: Text(
+                          '${day.day}',
+                          style: TextStyle(
+                            color: colors.onSurfaceVariant,
+                            fontWeight: FontWeight.w400,
+                            fontSize: 14,
+                          ),
+                        ),
+                      );
+                    },
+                    disabledBuilder: (context, day, focusedDay) {
+                      return Center(
+                        child: Text(
+                          '${day.day}',
+                          style: TextStyle(
+                            color: colors.onSurfaceVariant,
+                            fontWeight: FontWeight.w400,
+                            fontSize: 14,
+                          ),
+                        ),
+                      );
+                    },
                     markerBuilder: (context, day, events) {
                       if (events.isEmpty) return const SizedBox.shrink();
+                      final isSelected = isSameDay(_selectedDay, day);
                       final markers = <Color>[];
                       for (final e in events) {
                         if (e is Schedule) {
-                          markers.add(colors.primary);
+                          markers.add(
+                            isSelected ? colors.onPrimary : colors.primary,
+                          );
                         } else if (e is Task) {
                           markers.add(
                             e.priority == kPriorityHigh
-                                ? colors.error
-                                : colors.secondary,
+                                ? (isSelected
+                                      ? const Color(0xFFFFB4AB)
+                                      : colors.error)
+                                : (isSelected
+                                      ? const Color(0xFFFFDBCF)
+                                      : colors.secondary),
                           );
                         } else if (e is _NoteReminder) {
-                          markers.add(colors.tertiary);
+                          markers.add(
+                            isSelected
+                                ? const Color(0xFFE8DEF8)
+                                : colors.tertiary,
+                          );
                         }
                       }
                       final unique = <Color>[];
@@ -350,37 +810,35 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                       }
                       return Align(
                         alignment: Alignment.bottomCenter,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final c in unique.take(3))
-                              Container(
-                                margin:
-                                    const EdgeInsets.symmetric(horizontal: 1.5),
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                    color: c, shape: BoxShape.circle),
-                              ),
-                          ],
+                        child: Padding(
+                          padding: EdgeInsets.only(bottom: isSelected ? 4 : 2),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (final c in unique.take(3))
+                                Container(
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 1.5,
+                                  ),
+                                  width: 5,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    color: c,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       );
                     },
                   ),
-                  enabledDayPredicate: _viewMode == _ScheduleViewMode.week
-                      ? null
-                      : (day) => isSameDay(day, _selectedDay),
                   onDaySelected: (selectedDay, focusedDay) {
-                    if (_viewMode != _ScheduleViewMode.week) return;
-                    setState(() {
-                      _selectedDay = _dayKey(selectedDay);
-                      _focusedDay = focusedDay;
-                    });
+                    _selectDate(selectedDay);
                   },
                   onPageChanged: (focusedDay) {
-                    if (_viewMode != _ScheduleViewMode.week) return;
-                    _focusedDay = focusedDay;
-                    _loadWeek(focusedDay);
+                    if (_viewMode != ScheduleViewMode.week) return;
+                    _selectDate(focusedDay);
                   },
                   calendarStyle: CalendarStyle(
                     outsideDaysVisible: false,
@@ -400,18 +858,12 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                       color: colors.primary,
                       fontWeight: FontWeight.w700,
                     ),
-                    defaultTextStyle: TextStyle(
-                      color: colors.onSurface,
-                    ),
-                    outsideTextStyle: TextStyle(
-                      color: colors.onSurfaceVariant,
-                    ),
+                    defaultTextStyle: TextStyle(color: colors.onSurface),
+                    outsideTextStyle: TextStyle(color: colors.onSurfaceVariant),
                     disabledTextStyle: TextStyle(
                       color: colors.onSurfaceVariant,
                     ),
-                    weekendTextStyle: TextStyle(
-                      color: colors.onSurface,
-                    ),
+                    weekendTextStyle: TextStyle(color: colors.onSurface),
                     markerSize: 5,
                     markerDecoration: BoxDecoration(
                       color: colors.primary,
@@ -422,80 +874,47 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                   ),
                 ),
               ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
-                child: Row(
-                  children: [
-                    _LegendChip(
-                      label: daySchedules.isEmpty
-                          ? 'Events'
-                          : 'Events (${daySchedules.length})',
-                      color: colors.primary,
-                      selected: _showSchedules,
-                      onSelected: (v) => setState(() => _showSchedules = v),
-                    ),
-                    const SizedBox(width: 8),
-                    _LegendChip(
-                      label:
-                          dayTasks.isEmpty ? 'Tasks' : 'Tasks (${dayTasks.length})',
-                      color: colors.secondary,
-                      selected: _showTasks,
-                      onSelected: (v) => setState(() => _showTasks = v),
-                    ),
-                    const SizedBox(width: 8),
-                    _LegendChip(
-                      label: dayNotes.isEmpty
-                          ? 'Reminders'
-                          : 'Reminders (${dayNotes.length})',
-                      color: colors.tertiary,
-                      selected: _showNotes,
-                      onSelected: (v) => setState(() => _showNotes = v),
-                    ),
-                    const SizedBox(width: 8),
-                    _LegendChip(
-                      label: focusTasks.isEmpty
-                          ? 'Focus'
-                          : 'Focus (${focusTasks.length})',
-                      color: colors.primaryContainer,
-                      selected: _showFocus,
-                      onSelected: (v) => setState(() => _showFocus = v),
-                      filled: true,
-                    ),
-                    const SizedBox(width: 8),
-                    FilterChip(
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: AppRadii.smRadius,
-                      ),
-                      label: const Text('Hide completed'),
-                      selected: _hideCompletedTasks,
-                      onSelected: (v) =>
-                          setState(() => _hideCompletedTasks = v),
-                    ),
-                  ],
-                ),
+              _scheduleFilters(
+                context: context,
+                schedules: daySchedules,
+                tasks: dayTasks,
+                reminders: dayNotes,
+                focusTasks: focusTasks,
               ),
               if (_nextUpcomingLabel(
-                      context, daySchedules, dayTasks, dayNotes, timelineItems) !=
+                    context,
+                    daySchedules,
+                    dayTasks,
+                    dayNotes,
+                    timelineItems,
+                  ) !=
                   'No upcoming items')
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
                   child: Row(
                     children: [
-                      Icon(Icons.upcoming_outlined,
-                          size: 14, color: colors.primary),
+                      Icon(
+                        Icons.upcoming_outlined,
+                        size: 14,
+                        color: colors.primary,
+                      ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          _nextUpcomingLabel(context, daySchedules, dayTasks,
-                              dayNotes, timelineItems),
+                          _nextUpcomingLabel(
+                            context,
+                            daySchedules,
+                            dayTasks,
+                            dayNotes,
+                            timelineItems,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: colors.onSurfaceVariant,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
                         ),
                       ),
                     ],
@@ -506,41 +925,62 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
         ),
         SliverFillRemaining(
           hasScrollBody: true,
-          child: PageTransitionSwitcher(
-            duration: AppMotion.effective(context, AppMotion.fab),
-            transitionBuilder: (child, animation, secondaryAnimation) {
-              return SharedAxisTransition(
-                animation: animation,
-                secondaryAnimation: secondaryAnimation,
-                transitionType: SharedAxisTransitionType.horizontal,
-                child: child,
-              );
-            },
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _ScheduleDayView(
-                    key: ValueKey(_dayKey(_selectedDay)),
-                    showEmptyStateAction: widget.showLocalCreationActions,
-                    schedules: daySchedules,
-                    timelineItems: timelineItems,
-                    selectedDay: _selectedDay,
-                    startHour: _rangeStartHour,
-                    endHour: _rangeEndHour,
-                    onDrop: _handleDrop,
-                    onItemTap: _showDetails,
-                    onQuickAdd: _showQuickAddSheet,
-                    onResize: _handleResize,
-                  ),
+          child: Padding(
+            padding: EdgeInsets.only(bottom: widget.bottomContentInset),
+            child: PageTransitionSwitcher(
+              duration: AppMotion.effective(context, AppMotion.fab),
+              transitionBuilder: (child, animation, secondaryAnimation) {
+                return SharedAxisTransition(
+                  animation: animation,
+                  secondaryAnimation: secondaryAnimation,
+                  transitionType: SharedAxisTransitionType.horizontal,
+                  child: child,
+                );
+              },
+              child:
+                  _loading || ((_showTasks || _showFocus) && tasksVm.isLoading)
+                  ? const Center(child: CircularProgressIndicator())
+                  : _loadFailed ||
+                        ((_showTasks || _showFocus) && tasksVm.error != null)
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('Could not load your schedule.'),
+                          TextButton(
+                            onPressed: () {
+                              _loadWeek(_focusedDay);
+                              ref.read(tasksVmProvider).loadSafely();
+                            },
+                            child: const Text('Try again'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : _buildScheduleBody(
+                      context: context,
+                      tasksVm: tasksVm,
+                      allTasks: allTasks,
+                      daySchedules: daySchedules,
+                      timelineItems: timelineItems,
+                    ),
+            ),
           ),
         ),
+        if (widget.bottomContentInset > 0)
+          SliverToBoxAdapter(
+            child: SizedBox(height: widget.bottomContentInset),
+          ),
       ],
     );
   }
 
   Future<void> _handleDrop(Schedule schedule, Offset local) async {
     final durationMinutes = _durationMinutes(schedule);
-    final maxStartMinutes =
-        max(0, ((_rangeEndHour - _rangeStartHour + 1) * 60) - durationMinutes);
+    final maxStartMinutes = max(
+      0,
+      ((_rangeEndHour - _rangeStartHour + 1) * 60) - durationMinutes,
+    );
     final rawMinutes = (local.dy / _hourHeight * 60).round();
     final snappedMinutes = (rawMinutes / 15).round() * 15;
     final clampedMinutes = snappedMinutes.clamp(0, maxStartMinutes);
@@ -558,8 +998,10 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
       SnackBar(
         content: Text('Rescheduled to $time'),
         behavior: SnackBarBehavior.floating,
+        margin: AppShellInsets.floatingActionSnackBarMargin(context),
         duration: const Duration(seconds: 2),
       ),
+      snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
     );
   }
 
@@ -577,9 +1019,10 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     final duration = Duration(minutes: _durationMinutes(schedule));
     final newEndLocal = newStartLocal.add(duration);
     final delta = newStartLocal.difference(startLocal);
-    final reminderAtUtc =
-        schedule.reminderAt?.toLocal().add(delta).toUtc();
-    await ref.read(scheduleRepoProvider).upsertSchedule(
+    final reminderAtUtc = schedule.reminderAt?.toLocal().add(delta).toUtc();
+    await ref
+        .read(scheduleRepoProvider)
+        .upsertSchedule(
           id: schedule.id,
           title: schedule.title,
           description: schedule.description,
@@ -601,14 +1044,35 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     required List<_NoteReminder> notes,
     required bool includeFocus,
     required List<Task> focusTasks,
+    required List<Schedule> focusSchedules,
+    DateTime? targetDay,
   }) {
+    final effectiveDay = targetDay ?? _selectedDay;
     final items = <_AgendaItem>[];
     for (final s in schedules) {
-      if (s.isAllDay) continue;
       final title = s.title.trim().isEmpty ? 'Schedule' : s.title.trim();
-      final start = s.startAt.toLocal();
-      final end =
-          (s.endAt?.toLocal()) ?? start.add(const Duration(minutes: 30));
+      if (s.isAllDay) {
+        if (targetDay != null) {
+          items.add(
+            _AgendaItem(
+              type: _AgendaItemType.schedule,
+              title: title,
+              start: _dayKey(effectiveDay),
+              end: _dayKey(effectiveDay),
+              idSeed: s.id,
+              schedule: s,
+            ),
+          );
+        }
+        continue;
+      }
+      final eventStart = s.startAt.toLocal();
+      final eventEnd =
+          s.endAt?.toLocal() ?? eventStart.add(const Duration(minutes: 30));
+      final dayStart = _dayKey(effectiveDay);
+      final dayEnd = DateTime(dayStart.year, dayStart.month, dayStart.day + 1);
+      final start = eventStart.isBefore(dayStart) ? dayStart : eventStart;
+      final end = eventEnd.isAfter(dayEnd) ? dayEnd : eventEnd;
       items.add(
         _AgendaItem(
           type: _AgendaItemType.schedule,
@@ -636,9 +1100,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
       );
     }
     for (final n in notes) {
-      final title = n.note.title.trim().isEmpty
-          ? 'Note'
-          : n.note.title.trim();
+      final title = n.note.title.trim().isEmpty ? 'Note' : n.note.title.trim();
       items.add(
         _AgendaItem(
           type: _AgendaItemType.note,
@@ -652,7 +1114,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     }
 
     if (includeFocus) {
-      items.addAll(_buildFocusBlocks(schedules, focusTasks));
+      items.addAll(_buildFocusBlocks(focusSchedules, focusTasks));
     }
 
     items.sort((a, b) => a.start.compareTo(b.start));
@@ -673,15 +1135,23 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     for (final s in schedules) {
       if (s.isAllDay) continue;
       final start = s.startAt.toLocal();
-      final end = (s.endAt?.toLocal()) ??
-          start.add(const Duration(minutes: 30));
+      final end =
+          (s.endAt?.toLocal()) ?? start.add(const Duration(minutes: 30));
       busy.add(_TimeRange(start, end));
     }
 
-    final dayStart =
-        DateTime(_selectedDay.year, _selectedDay.month, _selectedDay.day, 9);
-    final dayEnd =
-        DateTime(_selectedDay.year, _selectedDay.month, _selectedDay.day, 17);
+    final dayStart = DateTime(
+      _selectedDay.year,
+      _selectedDay.month,
+      _selectedDay.day,
+      9,
+    );
+    final dayEnd = DateTime(
+      _selectedDay.year,
+      _selectedDay.month,
+      _selectedDay.day,
+      17,
+    );
     const blockDuration = Duration(minutes: 60);
 
     for (final task in highPriority.take(2)) {
@@ -704,7 +1174,8 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
         focusItems.add(
           _AgendaItem(
             type: _AgendaItemType.focus,
-            title: 'Focus: ${task.title.trim().isEmpty ? 'Task' : task.title.trim()}',
+            title:
+                'Focus: ${task.title.trim().isEmpty ? 'Task' : task.title.trim()}',
             start: focusStart,
             end: focusEnd,
             idSeed: task.id * 1000 + focusStart.minute,
@@ -717,8 +1188,9 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
   }
 
   List<_AgendaItem> _applyConflicts(List<_AgendaItem> items) {
-    final scheduleItems =
-        items.where((i) => i.type == _AgendaItemType.schedule).toList();
+    final scheduleItems = items
+        .where((i) => i.type == _AgendaItemType.schedule)
+        .toList();
     final conflicted = <int>{};
     for (int i = 0; i < scheduleItems.length; i++) {
       for (int j = i + 1; j < scheduleItems.length; j++) {
@@ -733,7 +1205,8 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     if (conflicted.isEmpty) return items;
     return items
         .map(
-          (item) => item.type == _AgendaItemType.schedule &&
+          (item) =>
+              item.type == _AgendaItemType.schedule &&
                   conflicted.contains(item.idSeed)
               ? item.copyWith(hasConflict: true)
               : item,
@@ -754,41 +1227,39 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     final upcoming = items.where((i) {
       if (!isToday) return true;
       return i.start.isAfter(now);
-    }).toList()
-      ..sort((a, b) => a.start.compareTo(b.start));
+    }).toList()..sort((a, b) => a.start.compareTo(b.start));
     if (upcoming.isEmpty) return 'No upcoming items';
     final next = upcoming.first;
     final time = TimeOfDay.fromDateTime(next.start).format(context);
     return 'Next: $time · ${next.title}';
   }
 
-  Future<void> _showQuickAddSheet(DateTime startLocal, {Schedule? schedule}) async {
+  Future<void> _showQuickAddSheet(
+    DateTime startLocal, {
+    Schedule? schedule,
+  }) async {
     final result = await showModalBottomSheet<QuickAddResult>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       isScrollControlled: true,
       showDragHandle: true,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
-      builder: (_) => QuickAddScheduleSheet(
-        initialStart: startLocal,
-        schedule: schedule,
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadii.sheetTopRadius,
       ),
+      builder: (_) =>
+          QuickAddScheduleSheet(initialStart: startLocal, schedule: schedule),
     );
     if (result == null) return;
     final startUtc = result.isAllDay
-        ? DateTime.utc(
-            result.start.year,
-            result.start.month,
-            result.start.day,
-          )
+        ? DateTime.utc(result.start.year, result.start.month, result.start.day)
         : result.start.toUtc();
-    final endUtc = result.isAllDay
-        ? DateTime.utc(
-            result.start.year,
-            result.start.month,
-            result.start.day,
-          ).add(const Duration(days: 1))
-        : result.start.add(result.duration).toUtc();
-    await ref.read(scheduleRepoProvider).upsertSchedule(
+    final endUtc = result.endUtcFor(schedule);
+    final reminderAtUtc = result.reminderOffset != null
+        ? startUtc.subtract(result.reminderOffset!)
+        : schedule?.reminderAt;
+    await ref
+        .read(scheduleRepoProvider)
+        .upsertSchedule(
           id: result.id,
           title: result.title.trim().isEmpty ? 'Schedule' : result.title.trim(),
           description: result.description?.trim().isEmpty == true
@@ -797,6 +1268,9 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
           startAtUtc: startUtc,
           endAtUtc: endUtc,
           isAllDay: result.isAllDay,
+          recurrenceRule: schedule?.recurrenceRule,
+          reminderAtUtc: reminderAtUtc,
+          notificationId: schedule?.notificationId,
           location: result.location?.trim().isEmpty == true
               ? null
               : result.location?.trim(),
@@ -808,7 +1282,8 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
   Future<void> _handleResize(Schedule schedule, double dragDy) async {
     final startLocal = schedule.startAt.toLocal();
     final currentEnd =
-        schedule.endAt?.toLocal() ?? startLocal.add(const Duration(minutes: 30));
+        schedule.endAt?.toLocal() ??
+        startLocal.add(const Duration(minutes: 30));
     final deltaMinutes = (dragDy / _hourHeight * 60).round();
     final snappedMinutes = (deltaMinutes / 15).round() * 15;
     var newEndLocal = currentEnd.add(Duration(minutes: snappedMinutes));
@@ -816,7 +1291,9 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     if (newEndLocal.isBefore(minEnd)) {
       newEndLocal = minEnd;
     }
-    await ref.read(scheduleRepoProvider).upsertSchedule(
+    await ref
+        .read(scheduleRepoProvider)
+        .upsertSchedule(
           id: schedule.id,
           title: schedule.title,
           description: schedule.description,
@@ -836,8 +1313,11 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     final outerContext = context;
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       showDragHandle: true,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadii.sheetTopRadius,
+      ),
       builder: (sheetContext) {
         final colors = Theme.of(sheetContext).colorScheme;
         if (item.type == _AgendaItemType.schedule) {
@@ -847,10 +1327,12 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
               : schedule.title.trim();
           final start = schedule.startAt.toLocal();
           final end = schedule.endAt?.toLocal();
-          final timeLabel = end == null
+          final timeLabel = schedule.isAllDay
+              ? 'All day'
+              : end == null
               ? TimeOfDay.fromDateTime(start).format(sheetContext)
               : '${TimeOfDay.fromDateTime(start).format(sheetContext)} - '
-                  '${TimeOfDay.fromDateTime(end).format(sheetContext)}';
+                    '${TimeOfDay.fromDateTime(end).format(sheetContext)}';
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: Column(
@@ -860,8 +1342,8 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                 Text(
                   title,
                   style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Row(
@@ -908,8 +1390,13 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                       onPressed: () async {
                         final confirmed = await showDialog<bool>(
                           context: sheetContext,
+                          animationStyle: AppMotion.reducedMotionOverride(
+                            sheetContext,
+                          ),
                           builder: (dialogContext) => AlertDialog(
-                            shape: const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: AppRadii.dialogRadius,
+                            ),
                             title: const Text('Delete event?'),
                             content: Text(
                               'Are you sure you want to delete "${schedule.title}"?',
@@ -922,12 +1409,13 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                               ),
                               FilledButton(
                                 style: FilledButton.styleFrom(
-                    shape: const StadiumBorder(),
-                                  backgroundColor:
-                                      Theme.of(dialogContext).colorScheme.error,
-                                  foregroundColor: Theme.of(dialogContext)
-                                      .colorScheme
-                                      .onError,
+                                  shape: const StadiumBorder(),
+                                  backgroundColor: Theme.of(
+                                    dialogContext,
+                                  ).colorScheme.error,
+                                  foregroundColor: Theme.of(
+                                    dialogContext,
+                                  ).colorScheme.onError,
                                 ),
                                 onPressed: () =>
                                     Navigator.of(dialogContext).pop(true),
@@ -946,14 +1434,25 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                           await _loadWeek(_focusedDay);
                           if (outerContext.mounted) {
                             ScaffoldMessenger.of(outerContext).showSnackBar(
-                              const SnackBar(content: Text('Event deleted')),
+                              SnackBar(
+                                content: const Text('Event deleted'),
+                                behavior: SnackBarBehavior.floating,
+                                margin:
+                                    AppShellInsets.floatingActionSnackBarMargin(
+                                      outerContext,
+                                    ),
+                              ),
+                              snackBarAnimationStyle:
+                                  AppMotion.reducedMotionOverride(context),
                             );
                           }
                         }
                       },
                       icon: Icon(Icons.delete_outline, color: colors.error),
-                      label:
-                          Text('Delete', style: TextStyle(color: colors.error)),
+                      label: Text(
+                        'Delete',
+                        style: TextStyle(color: colors.error),
+                      ),
                     ),
                     if (schedule.noteId != null)
                       FilledButton.icon(
@@ -980,9 +1479,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                       },
                       icon: const Icon(Icons.edit_note_outlined),
                       label: Text(
-                        schedule.noteId == null
-                            ? 'Link note'
-                            : 'Change link',
+                        schedule.noteId == null ? 'Link note' : 'Change link',
                       ),
                     ),
                     if (schedule.noteId != null)
@@ -1021,18 +1518,15 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                 Text(
                   task.title.trim().isEmpty ? 'Task' : task.title.trim(),
                   style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Row(
                   children: [
                     const Icon(Icons.flag_outlined, size: 16),
                     const SizedBox(width: 6),
-                    Text(
-                      priorityLabel,
-                      style: TextStyle(color: priorityColor),
-                    ),
+                    Text(priorityLabel, style: TextStyle(color: priorityColor)),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -1099,8 +1593,8 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                 Text(
                   item.title,
                   style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Row(
@@ -1135,8 +1629,9 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
 
         final noteReminder = item.noteReminder!;
         final note = noteReminder.note;
-        final timeLabel =
-            TimeOfDay.fromDateTime(noteReminder.fireAt).format(sheetContext);
+        final timeLabel = TimeOfDay.fromDateTime(
+          noteReminder.fireAt,
+        ).format(sheetContext);
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           child: Column(
@@ -1145,9 +1640,9 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
             children: [
               Text(
                 note.title.trim().isEmpty ? 'Note' : note.title.trim(),
-                style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(
+                  sheetContext,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
               Row(
@@ -1163,9 +1658,7 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                   Navigator.of(sheetContext).pop();
                   Navigator.of(outerContext).push(
                     MaterialPageRoute(
-                      builder: (_) => NotePreviewScreen(
-                        noteId: note.id!,
-                      ),
+                      builder: (_) => NotePreviewScreen(noteId: note.id!),
                     ),
                   );
                 },
@@ -1192,7 +1685,9 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
   }
 
   Future<void> _linkScheduleNote(Schedule schedule, int? noteId) async {
-    await ref.read(scheduleRepoProvider).upsertSchedule(
+    await ref
+        .read(scheduleRepoProvider)
+        .upsertSchedule(
           id: schedule.id,
           title: schedule.title,
           description: schedule.description,
@@ -1211,9 +1706,12 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
   Future<NoteEntity?> _pickNote(BuildContext context) {
     return showModalBottomSheet<NoteEntity>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       isScrollControlled: true,
       showDragHandle: true,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadii.sheetTopRadius,
+      ),
       builder: (_) => const _NotePickerSheet(),
     );
   }
@@ -1223,6 +1721,7 @@ class _ScheduleDayView extends StatelessWidget {
   const _ScheduleDayView({
     super.key,
     required this.showEmptyStateAction,
+    required this.bottomContentInset,
     required this.schedules,
     required this.timelineItems,
     required this.selectedDay,
@@ -1232,9 +1731,15 @@ class _ScheduleDayView extends StatelessWidget {
     required this.onItemTap,
     required this.onQuickAdd,
     required this.onResize,
+    required this.showTimeline,
+    required this.onToggleTimeline,
+    required this.hasHiddenItems,
+    this.onToggleTask,
+    this.onAction,
   });
 
   final bool showEmptyStateAction;
+  final double bottomContentInset;
   final List<Schedule> schedules;
   final List<_AgendaItem> timelineItems;
   final DateTime selectedDay;
@@ -1244,6 +1749,11 @@ class _ScheduleDayView extends StatelessWidget {
   final void Function(BuildContext, _AgendaItem) onItemTap;
   final void Function(DateTime startLocal) onQuickAdd;
   final void Function(Schedule schedule, double dragDy) onResize;
+  final bool showTimeline;
+  final VoidCallback onToggleTimeline;
+  final bool hasHiddenItems;
+  final void Function(Task task)? onToggleTask;
+  final void Function(BuildContext, _AgendaItem, String action)? onAction;
 
   static const double _hourHeight = _ScheduleTabState._hourHeight;
 
@@ -1254,88 +1764,56 @@ class _ScheduleDayView extends StatelessWidget {
     final totalHours = (endHour - startHour + 1).clamp(1, 24);
 
     if (allDay.isEmpty && timelineItems.isEmpty) {
-      final textTheme = Theme.of(context).textTheme;
+      return ScheduleEmptyStateView(
+        hasHiddenItems: hasHiddenItems,
+        showEmptyStateAction: showEmptyStateAction,
+        bottomContentInset: bottomContentInset,
+        onQuickAdd: () => onQuickAdd(
+          DateTime(selectedDay.year, selectedDay.month, selectedDay.day, 9, 0),
+        ),
+      );
+    }
 
-      Widget emptyContent = Center(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            24,
-            32,
-            24,
-            32 + (56.0 + 32.0 + MediaQuery.paddingOf(context).bottom),
+    if (!showTimeline) {
+      return Column(
+        children: [
+          ScheduleAgendaSectionHeader(
+            itemCount: allDay.length + timelineItems.length,
+            showTimeline: false,
+            onToggleTimeline: onToggleTimeline,
           ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                0,
+                0,
+                0,
+                16 +
+            max(104.0, bottomContentInset) +
+            MediaQuery.paddingOf(context).bottom,
+              ),
               children: [
-                Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: colors.primary.withValues(alpha: 0.18),
-                      width: 1.5,
+                for (final event in allDay)
+                  _agendaRow(
+                    context,
+                    _AgendaItem(
+                      type: _AgendaItemType.schedule,
+                      title: event.title.trim().isEmpty
+                          ? 'Event'
+                          : event.title.trim(),
+                      start: selectedDay,
+                      end: selectedDay,
+                      idSeed: event.id,
+                      schedule: event,
                     ),
+                    allDay: true,
                   ),
-                  child: Icon(
-                    Icons.event_available_outlined,
-                    size: 40,
-                    color: colors.primary,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    'No events for this day',
-                    textAlign: TextAlign.center,
-                    style: textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: colors.onSurface,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Plan ahead by creating an event on your schedule.',
-                  textAlign: TextAlign.center,
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                    height: 1.45,
-                  ),
-                ),
-                if (showEmptyStateAction) ...[
-                  const SizedBox(height: 24),
-                  FilledButton.icon(
-                    onPressed: () => onQuickAdd(DateTime(
-                      selectedDay.year,
-                      selectedDay.month,
-                      selectedDay.day,
-                      9,
-                      0,
-                    )),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Create Event'),
-                    style: FilledButton.styleFrom(
-                      shape: const StadiumBorder(),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 14,
-                      ),
-                    ),
-                  ),
-                ],
+                for (final item in timelineItems) _agendaRow(context, item),
               ],
             ),
           ),
-        ),
+        ],
       );
-
-      return emptyContent;
     }
 
     final isToday = isSameDay(selectedDay, DateTime.now());
@@ -1347,6 +1825,13 @@ class _ScheduleDayView extends StatelessWidget {
 
     return Column(
       children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: onToggleTimeline,
+            child: const Text('Agenda'),
+          ),
+        ),
         if (allDay.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -1355,7 +1840,20 @@ class _ScheduleDayView extends StatelessWidget {
               children: [
                 Text('All Day', style: Theme.of(context).textTheme.labelLarge),
                 const SizedBox(height: 6),
-                _AllDayRow(items: allDay),
+                _AllDayRow(
+                  items: allDay,
+                  onTap: (event) => onItemTap(
+                    context,
+                    _AgendaItem(
+                      type: _AgendaItemType.schedule,
+                      title: event.title,
+                      start: selectedDay,
+                      end: selectedDay,
+                      idSeed: event.id,
+                      schedule: event,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -1365,7 +1863,9 @@ class _ScheduleDayView extends StatelessWidget {
               16,
               8,
               16,
-              16 + (56.0 + 32.0 + MediaQuery.paddingOf(context).bottom),
+              16 +
+            max(104.0, bottomContentInset) +
+            MediaQuery.paddingOf(context).bottom,
             ),
             child: SizedBox(
               height: totalHours * _hourHeight,
@@ -1383,12 +1883,8 @@ class _ScheduleDayView extends StatelessWidget {
                               alignment: Alignment.topLeft,
                               child: Text(
                                 _hourLabel(context, startHour + i),
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelMedium
-                                    ?.copyWith(
-                                      color: colors.onSurfaceVariant,
-                                    ),
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(color: colors.onSurfaceVariant),
                               ),
                             ),
                           ),
@@ -1415,8 +1911,9 @@ class _ScheduleDayView extends StatelessWidget {
                               color: colors.surfaceContainerLowest,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color:
-                                    colors.outlineVariant.withValues(alpha: 0.4),
+                                color: colors.outlineVariant.withValues(
+                                  alpha: 0.4,
+                                ),
                               ),
                             ),
                             child: Stack(
@@ -1428,8 +1925,9 @@ class _ScheduleDayView extends StatelessWidget {
                                     right: 0,
                                     child: Divider(
                                       height: 1,
-                                      color: colors.outlineVariant
-                                          .withValues(alpha: 0.3),
+                                      color: colors.outlineVariant.withValues(
+                                        alpha: 0.3,
+                                      ),
                                     ),
                                   ),
                                 for (final item in timelineItems)
@@ -1461,8 +1959,9 @@ class _ScheduleDayView extends StatelessWidget {
                                         Expanded(
                                           child: Container(
                                             height: 2,
-                                            color: colors.error
-                                                .withValues(alpha: 0.85),
+                                            color: colors.error.withValues(
+                                              alpha: 0.85,
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -1481,6 +1980,128 @@ class _ScheduleDayView extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _agendaRow(
+    BuildContext context,
+    _AgendaItem item, {
+    bool allDay = false,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    final event = item.schedule;
+    final task = item.task;
+
+    final String timeLabel;
+    final String categoryLabel;
+    final Color categoryColor;
+    final IconData icon;
+    final Color iconColor;
+    final Color iconBackgroundColor;
+    final String metadataText;
+    final bool isTask;
+    final bool isCompleted;
+
+    if (item.type == _AgendaItemType.schedule) {
+      timeLabel = allDay
+          ? 'All day'
+          : TimeOfDay.fromDateTime(item.start).format(context);
+      categoryLabel = 'EVENT';
+      categoryColor = colors.primary;
+      icon = Icons.calendar_today_outlined;
+      iconColor = colors.primary;
+      iconBackgroundColor = colors.primary.withValues(alpha: 0.12);
+      isTask = false;
+      isCompleted = false;
+
+      final parts = <String>[];
+      if (event?.endAt != null && !allDay) {
+        final minutes = event!.endAt!.difference(event.startAt).inMinutes;
+        if (minutes > 0) parts.add('$minutes min');
+      }
+      if (event?.location?.trim().isNotEmpty == true) {
+        parts.add(event!.location!.trim());
+      }
+      if (event?.noteId != null) {
+        parts.add('Linked note');
+      }
+      metadataText = parts.join(' · ');
+    } else if (item.type == _AgendaItemType.task) {
+      timeLabel = TimeOfDay.fromDateTime(item.start).format(context);
+      categoryLabel = 'TASK';
+      categoryColor = colors.secondary;
+      icon = Icons.check_circle_outline;
+      iconColor = colors.secondary;
+      iconBackgroundColor = colors.secondary.withValues(alpha: 0.14);
+      isTask = true;
+      isCompleted = task?.isCompleted ?? false;
+
+      final parts = <String>[];
+      if (task != null) {
+        if (task.priority == kPriorityHigh) {
+          parts.add('High priority');
+        }
+        if (task.noteId != null) {
+          parts.add('from Notes');
+        }
+      }
+      metadataText = parts.isEmpty ? 'Action item' : parts.join(' · ');
+    } else if (item.type == _AgendaItemType.note) {
+      timeLabel = TimeOfDay.fromDateTime(item.start).format(context);
+      categoryLabel = 'NOTE REMINDER';
+      categoryColor = colors.tertiary;
+      icon = Icons.description_outlined;
+      iconColor = colors.tertiary;
+      iconBackgroundColor = colors.tertiary.withValues(alpha: 0.14);
+      isTask = false;
+      isCompleted = false;
+      metadataText = 'Reminder set for $timeLabel';
+    } else {
+      timeLabel = TimeOfDay.fromDateTime(item.start).format(context);
+      categoryLabel = 'FOCUS';
+      categoryColor = colors.primary;
+      icon = Icons.center_focus_strong;
+      iconColor = colors.primary;
+      iconBackgroundColor = colors.primary.withValues(alpha: 0.12);
+      isTask = false;
+      isCompleted = false;
+      metadataText = '60 min focused session';
+    }
+
+    return ScheduleAgendaCard(
+      title: item.title,
+      timeLabel: timeLabel,
+      categoryLabel: categoryLabel,
+      categoryColor: categoryColor,
+      icon: icon,
+      iconColor: iconColor,
+      iconBackgroundColor: iconBackgroundColor,
+      metadataText: metadataText,
+      allDay: allDay,
+      isTask: isTask,
+      isCompleted: isCompleted,
+      onToggleCompleted: (isTask && task != null && onToggleTask != null)
+          ? () => onToggleTask!(task)
+          : null,
+      priorityBadge: (isTask && task?.priority == kPriorityHigh)
+          ? Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFDAD6),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: const Text(
+                'High',
+                style: TextStyle(
+                  color: Color(0xFF93000A),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            )
+          : null,
+
+      onTap: () => onItemTap(context, item),
     );
   }
 
@@ -1544,17 +2165,21 @@ class _LegendChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FilterChip(
-      shape: const RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
-      selected: selected,
-      label: Text(label),
-      onSelected: onSelected,
-      avatar: Container(
-        width: 8,
-        height: 8,
-        decoration: BoxDecoration(
-          color: filled ? color : color.withValues(alpha: 0.9),
-          shape: BoxShape.circle,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: FilterChip(
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
+        selected: selected,
+        label: Text(label),
+        onSelected: onSelected,
+        avatar: Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: filled ? color : color.withValues(alpha: 0.9),
+            shape: BoxShape.circle,
+          ),
         ),
       ),
     );
@@ -1589,9 +2214,7 @@ class _AgendaItem {
   bool overlaps(_AgendaItem other) =>
       start.isBefore(other.end) && end.isAfter(other.start);
 
-  _AgendaItem copyWith({
-    bool? hasConflict,
-  }) {
+  _AgendaItem copyWith({bool? hasConflict}) {
     return _AgendaItem(
       type: type,
       title: title,
@@ -1607,10 +2230,7 @@ class _AgendaItem {
 }
 
 class _NoteReminder {
-  const _NoteReminder({
-    required this.note,
-    required this.fireAt,
-  });
+  const _NoteReminder({required this.note, required this.fireAt});
 
   final NoteEntity note;
   final DateTime fireAt;
@@ -1649,15 +2269,14 @@ class _TimelineBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final start = item.start;
     final end = item.end;
-    final dayStart =
-        DateTime(start.year, start.month, start.day, startHour);
-    final duration =
-        end.isAfter(start) ? end.difference(start) : const Duration(minutes: 30);
+    final dayStart = DateTime(start.year, start.month, start.day, startHour);
+    final duration = end.isAfter(start)
+        ? end.difference(start)
+        : const Duration(minutes: 30);
     final totalMinutes = duration.inMinutes;
     final minutesFromStart = max(0, start.difference(dayStart).inMinutes);
     final top = minutesFromStart / 60 * hourHeight;
-    final height =
-        max(_minBlockHeight, totalMinutes / 60 * hourHeight);
+    final height = max(_minBlockHeight, totalMinutes / 60 * hourHeight);
     final title = item.title;
     final foreground = _foregroundColor(context);
     final border = item.type == _AgendaItemType.focus
@@ -1701,8 +2320,7 @@ class _TimelineBlock extends StatelessWidget {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onVerticalDragStart: (_) => dragDy = 0,
-                  onVerticalDragUpdate: (details) =>
-                      dragDy += details.delta.dy,
+                  onVerticalDragUpdate: (details) => dragDy += details.delta.dy,
                   onVerticalDragEnd: (_) {
                     if (dragDy.abs() >= 4) {
                       onResize?.call(dragDy);
@@ -1743,19 +2361,10 @@ class _TimelineBlock extends StatelessWidget {
                 textColor: foreground,
                 borderSide: border,
               ),
-              childWhenDragging: Opacity(
-                opacity: 0.2,
-                child: block,
-              ),
-              child: GestureDetector(
-                onTap: onTap,
-                child: block,
-              ),
+              childWhenDragging: Opacity(opacity: 0.2, child: block),
+              child: GestureDetector(onTap: onTap, child: block),
             )
-          : GestureDetector(
-              onTap: onTap,
-              child: block,
-            ),
+          : GestureDetector(onTap: onTap, child: block),
     );
   }
 
@@ -1879,7 +2488,8 @@ class _BlockContent extends StatelessWidget {
                               typeLabel,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
                                     color: textColor.withValues(alpha: 0.9),
                                   ),
                             ),
@@ -1894,9 +2504,9 @@ class _BlockContent extends StatelessWidget {
                         maxLines: titleLines,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: textColor,
-                            ),
+                          fontWeight: FontWeight.w700,
+                          color: textColor,
+                        ),
                       ),
                     ),
                     if (!tight && constraints.maxHeight >= 52) ...[
@@ -1906,7 +2516,8 @@ class _BlockContent extends StatelessWidget {
                           timeLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
                                 color: textColor.withValues(alpha: 0.8),
                               ),
                         ),
@@ -1931,23 +2542,24 @@ class _HourRange {
 }
 
 class _AllDayRow extends StatelessWidget {
-  const _AllDayRow({required this.items});
+  const _AllDayRow({required this.items, required this.onTap});
 
   final List<Schedule> items;
+  final ValueChanged<Schedule> onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final maxChips =
-            max(1, (constraints.maxWidth / 140).floor());
+        final maxChips = max(1, (constraints.maxWidth / 140).floor());
         final visibleCount = min(maxChips, items.length);
         final remaining = items.length - visibleCount;
         return Row(
           children: [
             for (int i = 0; i < visibleCount; i++) ...[
               _AllDayChip(
+                onTap: () => onTap(items[i]),
                 label: items[i].title.trim().isEmpty
                     ? 'Schedule'
                     : items[i].title.trim(),
@@ -1971,17 +2583,20 @@ class _AllDayRow extends StatelessWidget {
   void _showAllDaySheet(BuildContext context, List<Schedule> items) {
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
       showDragHandle: true,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadii.sheetTopRadius,
+      ),
       builder: (_) {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           children: [
             Text(
               'All day',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             for (final s in items)
@@ -1991,6 +2606,10 @@ class _AllDayRow extends StatelessWidget {
                 title: Text(
                   s.title.trim().isEmpty ? 'Schedule' : s.title.trim(),
                 ),
+                onTap: () {
+                  Navigator.pop(context);
+                  onTap(s);
+                },
               ),
           ],
         );
@@ -2000,14 +2619,16 @@ class _AllDayRow extends StatelessWidget {
 }
 
 class _AllDayChip extends StatelessWidget {
-  const _AllDayChip({required this.label});
+  const _AllDayChip({required this.label, required this.onTap});
 
   final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Chip(
+    return ActionChip(
+      onPressed: onTap,
       label: Text(label, overflow: TextOverflow.ellipsis),
       backgroundColor: colors.primaryContainer.withValues(alpha: 0.6),
     );
@@ -2024,6 +2645,7 @@ class QuickAddResult {
     required this.isAllDay,
     this.location,
     this.noteId,
+    this.reminderOffset,
   });
 
   final int? id;
@@ -2034,6 +2656,28 @@ class QuickAddResult {
   final bool isAllDay;
   final String? location;
   final int? noteId;
+  final Duration? reminderOffset;
+
+  DateTime endUtcFor(Schedule? original) {
+    if (!isAllDay) return start.add(duration).toUtc();
+    final startDay = DateTime.utc(start.year, start.month, start.day);
+    if (original == null || !original.isAllDay || original.endAt == null) {
+      return DateTime.utc(startDay.year, startDay.month, startDay.day + 1);
+    }
+    final originalStart = original.startAt.toUtc();
+    final originalEnd = original.endAt!.toUtc();
+    final days =
+        DateTime.utc(originalEnd.year, originalEnd.month, originalEnd.day)
+            .difference(
+              DateTime.utc(
+                originalStart.year,
+                originalStart.month,
+                originalStart.day,
+              ),
+            )
+            .inDays;
+    return DateTime.utc(startDay.year, startDay.month, startDay.day + max(1, days));
+  }
 }
 
 class QuickAddScheduleSheet extends StatefulWidget {
@@ -2057,6 +2701,7 @@ class _QuickAddScheduleSheetState extends State<QuickAddScheduleSheet> {
   late DateTime _start;
   late bool _allDay;
   late int _durationMinutes;
+  Duration? _reminderOffset;
   bool _isSaving = false;
   String? _errorMessage;
 
@@ -2067,12 +2712,26 @@ class _QuickAddScheduleSheetState extends State<QuickAddScheduleSheet> {
     _titleCtrl = TextEditingController(text: s?.title ?? '');
     _locationCtrl = TextEditingController(text: s?.location ?? '');
     _descriptionCtrl = TextEditingController(text: s?.description ?? '');
-    _start = s?.startAt.toLocal() ?? widget.initialStart;
+    _start = s == null
+        ? widget.initialStart
+        : s.isAllDay
+        ? DateTime(
+            s.startAt.toUtc().year,
+            s.startAt.toUtc().month,
+            s.startAt.toUtc().day,
+          )
+        : s.startAt.toLocal();
     _allDay = s?.isAllDay ?? false;
     if (s?.endAt != null && s!.endAt!.isAfter(s.startAt)) {
       _durationMinutes = s.endAt!.difference(s.startAt).inMinutes;
     } else {
       _durationMinutes = 30;
+    }
+    if (s?.reminderAt != null) {
+      final diff = s!.startAt.difference(s.reminderAt!);
+      _reminderOffset = diff.isNegative ? Duration.zero : diff;
+    } else {
+      _reminderOffset = const Duration(minutes: 15);
     }
   }
 
@@ -2085,11 +2744,11 @@ class _QuickAddScheduleSheetState extends State<QuickAddScheduleSheet> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
+    final picked = await showMotionAwareDatePicker(
       context: context,
       initialDate: _start,
       firstDate: DateTime(2020),
-      lastDate: DateTime(2035),
+      lastDate: DateTime(2035, 12, 31),
     );
     if (picked == null) return;
     setState(() {
@@ -2104,7 +2763,7 @@ class _QuickAddScheduleSheetState extends State<QuickAddScheduleSheet> {
   }
 
   Future<void> _pickTime() async {
-    final picked = await showTimePicker(
+    final picked = await showMotionAwareTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(_start),
     );
@@ -2122,7 +2781,9 @@ class _QuickAddScheduleSheetState extends State<QuickAddScheduleSheet> {
 
   void _save() {
     if (_isSaving) return;
-    final title = _titleCtrl.text.trim().isEmpty ? 'Schedule' : _titleCtrl.text.trim();
+    final title = _titleCtrl.text.trim().isEmpty
+        ? 'Schedule'
+        : _titleCtrl.text.trim();
     if (!_allDay && _durationMinutes <= 0) {
       setState(() {
         _errorMessage = 'Duration must be greater than zero.';
@@ -2135,12 +2796,17 @@ class _QuickAddScheduleSheetState extends State<QuickAddScheduleSheet> {
       QuickAddResult(
         id: widget.schedule?.id,
         title: title,
-        description: _descriptionCtrl.text.trim().isEmpty ? null : _descriptionCtrl.text.trim(),
+        description: _descriptionCtrl.text.trim().isEmpty
+            ? null
+            : _descriptionCtrl.text.trim(),
         start: _start,
         duration: Duration(minutes: _durationMinutes),
         isAllDay: _allDay,
-        location: _locationCtrl.text.trim().isEmpty ? null : _locationCtrl.text.trim(),
+        location: _locationCtrl.text.trim().isEmpty
+            ? null
+            : _locationCtrl.text.trim(),
         noteId: widget.schedule?.noteId,
+        reminderOffset: _reminderOffset,
       ),
     );
   }
@@ -2169,8 +2835,8 @@ class _QuickAddScheduleSheetState extends State<QuickAddScheduleSheet> {
                   Text(
                     isEditing ? 'Edit event' : 'Create event',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close),
@@ -2229,7 +2895,11 @@ class _QuickAddScheduleSheetState extends State<QuickAddScheduleSheet> {
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.event_outlined),
                       title: Text(
-                        MaterialLocalizations.of(context).formatMediumDate(_start),
+                        MaterialLocalizations.of(
+                          context,
+                        ).formatMediumDate(_start),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                       onTap: _pickDate,
                     ),
@@ -2242,6 +2912,8 @@ class _QuickAddScheduleSheetState extends State<QuickAddScheduleSheet> {
                         leading: const Icon(Icons.schedule_outlined),
                         title: Text(
                           TimeOfDay.fromDateTime(_start).format(context),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                         onTap: _pickTime,
                       ),
@@ -2263,10 +2935,7 @@ class _QuickAddScheduleSheetState extends State<QuickAddScheduleSheet> {
               ),
               if (!_allDay) ...[
                 const SizedBox(height: 6),
-                Text(
-                  'Duration',
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
+                Text('Duration', style: Theme.of(context).textTheme.labelLarge),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
@@ -2281,6 +2950,31 @@ class _QuickAddScheduleSheetState extends State<QuickAddScheduleSheet> {
                   ],
                 ),
               ],
+              const SizedBox(height: 8),
+              DropdownButtonFormField<Duration?>(
+                initialValue: _reminderOffset,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: 'Reminder',
+                  prefixIcon: const Icon(Icons.notifications_outlined, size: 20),
+                  filled: true,
+                  fillColor: colors.surfaceContainerHighest,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+                items: const [
+                  DropdownMenuItem(value: null, child: Text('None')),
+                  DropdownMenuItem(value: Duration.zero, child: Text('At time of event')),
+                  DropdownMenuItem(value: Duration(minutes: 5), child: Text('5 minutes before')),
+                  DropdownMenuItem(value: Duration(minutes: 15), child: Text('15 minutes before')),
+                  DropdownMenuItem(value: Duration(minutes: 30), child: Text('30 minutes before')),
+                  DropdownMenuItem(value: Duration(hours: 1), child: Text('1 hour before')),
+                  DropdownMenuItem(value: Duration(days: 1), child: Text('1 day before')),
+                ],
+                onChanged: (val) => setState(() => _reminderOffset = val),
+              ),
               if (_errorMessage != null) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -2302,7 +2996,11 @@ class _QuickAddScheduleSheetState extends State<QuickAddScheduleSheet> {
                     child: FilledButton.icon(
                       onPressed: _save,
                       icon: const Icon(Icons.check_circle_outline),
-                      label: Text(isEditing ? 'Save changes' : 'Create event'),
+                      label: Text(
+                        isEditing ? 'Save changes' : 'Create event',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ],
@@ -2407,9 +3105,7 @@ class _NotePickerSheetState extends ConsumerState<_NotePickerSheet> {
                       return const Center(child: CircularProgressIndicator());
                     }
                     if (snapshot.hasError) {
-                      return const Center(
-                        child: Text('Unable to load notes.'),
-                      );
+                      return const Center(child: Text('Unable to load notes.'));
                     }
                     final notes = snapshot.data ?? [];
                     if (notes.isEmpty) {
@@ -2447,6 +3143,368 @@ class _NotePickerSheetState extends ConsumerState<_NotePickerSheet> {
           ),
         ),
       ),
+    );
+  }
+}
+
+
+class _MonthAgendaView extends StatelessWidget {
+  const _MonthAgendaView({
+    super.key,
+    required this.focusedMonth,
+    required this.dayGroups,
+    required this.bottomContentInset,
+    required this.showEmptyStateAction,
+    required this.hasHiddenItems,
+    required this.onQuickAdd,
+    required this.onItemTap,
+    this.onToggleTask,
+    required this.onAction,
+  });
+
+  final DateTime focusedMonth;
+  final List<MapEntry<DateTime, List<_AgendaItem>>> dayGroups;
+  final double bottomContentInset;
+  final bool showEmptyStateAction;
+  final bool hasHiddenItems;
+  final VoidCallback onQuickAdd;
+  final void Function(BuildContext, _AgendaItem) onItemTap;
+  final void Function(Task task)? onToggleTask;
+  final void Function(BuildContext, _AgendaItem, String action) onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    if (dayGroups.isEmpty) {
+      return ScheduleEmptyStateView(
+        hasHiddenItems: hasHiddenItems,
+        showEmptyStateAction: showEmptyStateAction,
+        bottomContentInset: bottomContentInset,
+        onQuickAdd: onQuickAdd,
+      );
+    }
+
+    return ListView.builder(
+      padding: EdgeInsets.fromLTRB(
+        0,
+        4,
+        0,
+        16 +
+            max(104.0, bottomContentInset) +
+            MediaQuery.paddingOf(context).bottom,
+      ),
+      itemCount: dayGroups.length,
+      itemBuilder: (context, groupIndex) {
+        final entry = dayGroups[groupIndex];
+        final day = entry.key;
+        final items = entry.value;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    DateFormat('EEE, MMM d').format(day),
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurface,
+                      fontSize: 14.5,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: colors.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${items.length}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: colors.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            for (final item in items)
+              _buildAgendaCard(context, item, colors),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildAgendaCard(BuildContext context, _AgendaItem item, ColorScheme colors) {
+    final event = item.schedule;
+    final task = item.task;
+    final bool isTask = item.type == _AgendaItemType.task;
+    final bool isCompleted = task?.isCompleted ?? false;
+    final bool isHighPriority = task?.priority == kPriorityHigh;
+
+    final String timeLabel;
+    final String categoryLabel;
+    final Color categoryColor;
+    final IconData icon;
+    final Color iconColor;
+    final Color iconBackgroundColor;
+    final String metadataText;
+
+    if (item.type == _AgendaItemType.schedule) {
+      final allDay = event?.isAllDay ?? false;
+      timeLabel = allDay
+          ? 'All day'
+          : event?.endAt != null
+              ? '${TimeOfDay.fromDateTime(item.start).format(context)} - ${TimeOfDay.fromDateTime(item.end).format(context)}'
+              : TimeOfDay.fromDateTime(item.start).format(context);
+      categoryLabel = 'EVENT';
+      categoryColor = colors.primary;
+      icon = Icons.calendar_today_outlined;
+      iconColor = colors.primary;
+      iconBackgroundColor = colors.primary.withValues(alpha: 0.12);
+      final parts = <String>[];
+      if (event?.location?.trim().isNotEmpty == true) parts.add(event!.location!.trim());
+      if (event?.noteId != null) parts.add('Linked note');
+      metadataText = parts.join(' · ');
+    } else if (item.type == _AgendaItemType.task) {
+      timeLabel = 'Due ${TimeOfDay.fromDateTime(item.start).format(context)}';
+      categoryLabel = 'TASK';
+      categoryColor = colors.secondary;
+      icon = Icons.check_circle_outline;
+      iconColor = colors.secondary;
+      iconBackgroundColor = colors.secondary.withValues(alpha: 0.14);
+      final parts = <String>[];
+      if (isHighPriority) parts.add('High priority');
+      if (task?.noteId != null) parts.add('from Notes');
+      metadataText = parts.isEmpty ? 'Action item' : parts.join(' · ');
+    } else {
+      timeLabel = 'Reminder · ${TimeOfDay.fromDateTime(item.start).format(context)}';
+      categoryLabel = 'NOTE REMINDER';
+      categoryColor = colors.tertiary;
+      icon = Icons.description_outlined;
+      iconColor = colors.tertiary;
+      iconBackgroundColor = colors.tertiary.withValues(alpha: 0.14);
+      metadataText = 'Note reminder';
+    }
+
+    return ScheduleAgendaCard(
+      title: item.title,
+      timeLabel: timeLabel,
+      categoryLabel: categoryLabel,
+      categoryColor: categoryColor,
+      icon: icon,
+      iconColor: iconColor,
+      iconBackgroundColor: iconBackgroundColor,
+      metadataText: metadataText,
+      allDay: event?.isAllDay ?? false,
+      isTask: isTask,
+      isCompleted: isCompleted,
+      onToggleCompleted: (isTask && task != null && onToggleTask != null)
+          ? () => onToggleTask!(task)
+          : null,
+      priorityBadge: (isTask && isHighPriority)
+          ? Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFDAD6),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: const Text(
+                'High',
+                style: TextStyle(
+                  color: Color(0xFF93000A),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            )
+          : null,
+      trailing: PopupMenuButton<String>(
+        icon: Icon(Icons.more_vert, size: 20, color: colors.onSurfaceVariant),
+        tooltip: 'More actions',
+        onSelected: (action) => onAction(context, item, action),
+        itemBuilder: (ctx) => [
+          if (item.type == _AgendaItemType.schedule) ...[
+            const PopupMenuItem(value: 'edit', child: Text('Edit event')),
+            const PopupMenuItem(value: 'reschedule', child: Text('Reschedule')),
+            const PopupMenuItem(value: 'delete', child: Text('Delete event')),
+          ] else if (item.type == _AgendaItemType.task) ...[
+            PopupMenuItem(
+              value: 'toggle',
+              child: Text(isCompleted ? 'Reopen task' : 'Mark completed'),
+            ),
+            const PopupMenuItem(value: 'delete', child: Text('Delete task')),
+          ] else ...[
+            const PopupMenuItem(value: 'open_note', child: Text('View note')),
+            const PopupMenuItem(value: 'delete', child: Text('Remove reminder')),
+          ],
+        ],
+      ),
+      onTap: () => onItemTap(context, item),
+    );
+  }
+}
+
+class _ScheduleListView extends StatelessWidget {
+  const _ScheduleListView({
+    super.key,
+    required this.focusedMonth,
+    required this.items,
+    required this.bottomContentInset,
+    required this.showEmptyStateAction,
+    required this.hasHiddenItems,
+    required this.onQuickAdd,
+    required this.onItemTap,
+    this.onToggleTask,
+    required this.onAction,
+  });
+
+  final DateTime focusedMonth;
+  final List<_AgendaItem> items;
+  final double bottomContentInset;
+  final bool showEmptyStateAction;
+  final bool hasHiddenItems;
+  final VoidCallback onQuickAdd;
+  final void Function(BuildContext, _AgendaItem) onItemTap;
+  final void Function(Task task)? onToggleTask;
+  final void Function(BuildContext, _AgendaItem, String action) onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    if (items.isEmpty) {
+      return ScheduleEmptyStateView(
+        hasHiddenItems: hasHiddenItems,
+        showEmptyStateAction: showEmptyStateAction,
+        bottomContentInset: bottomContentInset,
+        onQuickAdd: onQuickAdd,
+      );
+    }
+
+    return ListView.builder(
+      padding: EdgeInsets.fromLTRB(
+        0,
+        4,
+        0,
+        16 +
+            max(104.0, bottomContentInset) +
+            MediaQuery.paddingOf(context).bottom,
+      ),
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final item = items[index];
+        final event = item.schedule;
+        final task = item.task;
+        final bool isTask = item.type == _AgendaItemType.task;
+        final bool isCompleted = task?.isCompleted ?? false;
+        final bool isHighPriority = task?.priority == kPriorityHigh;
+
+        final datePrefix = DateFormat('EEE, MMM d').format(item.start);
+        final String timeLabel;
+        final String categoryLabel;
+        final Color categoryColor;
+        final IconData icon;
+        final Color iconColor;
+        final Color iconBackgroundColor;
+        final String metadataText;
+
+        if (item.type == _AgendaItemType.schedule) {
+          final allDay = event?.isAllDay ?? false;
+          timeLabel = allDay
+              ? '$datePrefix · All day'
+              : '$datePrefix, ${TimeOfDay.fromDateTime(item.start).format(context)}';
+          categoryLabel = 'EVENT';
+          categoryColor = colors.primary;
+          icon = Icons.calendar_today_outlined;
+          iconColor = colors.primary;
+          iconBackgroundColor = colors.primary.withValues(alpha: 0.12);
+          final parts = <String>[];
+          if (event?.location?.trim().isNotEmpty == true) parts.add(event!.location!.trim());
+          if (event?.noteId != null) parts.add('Linked note');
+          metadataText = parts.join(' · ');
+        } else if (item.type == _AgendaItemType.task) {
+          timeLabel = '$datePrefix, ${TimeOfDay.fromDateTime(item.start).format(context)}';
+          categoryLabel = 'TASK';
+          categoryColor = colors.secondary;
+          icon = Icons.check_circle_outline;
+          iconColor = colors.secondary;
+          iconBackgroundColor = colors.secondary.withValues(alpha: 0.14);
+          final parts = <String>[];
+          if (isHighPriority) parts.add('High priority');
+          if (task?.noteId != null) parts.add('from Notes');
+          metadataText = parts.isEmpty ? 'Action item' : parts.join(' · ');
+        } else {
+          timeLabel = '$datePrefix, ${TimeOfDay.fromDateTime(item.start).format(context)}';
+          categoryLabel = 'NOTE REMINDER';
+          categoryColor = colors.tertiary;
+          icon = Icons.description_outlined;
+          iconColor = colors.tertiary;
+          iconBackgroundColor = colors.tertiary.withValues(alpha: 0.14);
+          metadataText = 'Note reminder';
+        }
+
+        return ScheduleAgendaCard(
+          title: item.title,
+          timeLabel: timeLabel,
+          categoryLabel: categoryLabel,
+          categoryColor: categoryColor,
+          icon: icon,
+          iconColor: iconColor,
+          iconBackgroundColor: iconBackgroundColor,
+          metadataText: metadataText,
+          allDay: event?.isAllDay ?? false,
+          isTask: isTask,
+          isCompleted: isCompleted,
+          onToggleCompleted: (isTask && task != null && onToggleTask != null)
+              ? () => onToggleTask!(task)
+              : null,
+          priorityBadge: (isTask && isHighPriority)
+              ? Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFDAD6),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    'High',
+                    style: TextStyle(
+                      color: Color(0xFF93000A),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                )
+              : null,
+          trailing: PopupMenuButton<String>(
+            icon: Icon(Icons.more_vert, size: 20, color: colors.onSurfaceVariant),
+            tooltip: 'More actions',
+            onSelected: (action) => onAction(context, item, action),
+            itemBuilder: (ctx) => [
+              if (item.type == _AgendaItemType.schedule) ...[
+                const PopupMenuItem(value: 'edit', child: Text('Edit event')),
+                const PopupMenuItem(value: 'reschedule', child: Text('Reschedule')),
+                const PopupMenuItem(value: 'delete', child: Text('Delete event')),
+              ] else if (item.type == _AgendaItemType.task) ...[
+                PopupMenuItem(
+                  value: 'toggle',
+                  child: Text(isCompleted ? 'Reopen task' : 'Mark completed'),
+                ),
+                const PopupMenuItem(value: 'delete', child: Text('Delete task')),
+              ] else ...[
+                const PopupMenuItem(value: 'open_note', child: Text('View note')),
+                const PopupMenuItem(value: 'delete', child: Text('Remove reminder')),
+              ],
+            ],
+          ),
+          onTap: () => onItemTap(context, item),
+        );
+      },
     );
   }
 }
