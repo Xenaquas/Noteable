@@ -13,11 +13,20 @@ import 'package:flutter/widgets.dart';
 class CaptureProtectionService {
   CaptureProtectionService({
     Future<bool> Function(bool secure)? setNativeSecure,
-  }) : _setNativeSecure = setNativeSecure ?? _defaultPlatformCall;
+    Future<bool> Function(bool secure, int epoch)? setNativeSecureWithEpoch,
+  }) : _setNativeSecure =
+           setNativeSecureWithEpoch ??
+           (setNativeSecure != null
+               ? (secure, _) => setNativeSecure(secure)
+               : _defaultPlatformCall) {
+    if (setNativeSecure == null && setNativeSecureWithEpoch == null) {
+      _channel.setMethodCallHandler(_handleNativeCall);
+    }
+  }
 
   static const MethodChannel _channel = MethodChannel('noteable/privacy_capture');
 
-  final Future<bool> Function(bool secure) _setNativeSecure;
+  final Future<bool> Function(bool secure, int epoch) _setNativeSecure;
   final Set<String> _scopes = <String>{};
 
   bool _authorizationProtected = false;
@@ -25,6 +34,18 @@ class CaptureProtectionService {
   bool _nativeSecure = true;
   bool _clearScheduled = false;
   int _epoch = 0;
+
+  Future<void> _handleNativeCall(MethodCall call) async {
+    if (call.method == 'onWindowFocusGained') {
+      // Native re-enabled FLAG_SECURE on focus loss; converge state once focused.
+      _nativeSecure = true;
+      if (isProtected) {
+        unawaited(_enforceSecureNow());
+      } else {
+        _scheduleSyncAfterFrame();
+      }
+    }
+  }
 
   bool get isProtected =>
       _scopes.isNotEmpty || _authorizationProtected || _lifecycleProtected;
@@ -35,13 +56,13 @@ class CaptureProtectionService {
   @visibleForTesting
   Set<String> get activeScopes => Set.unmodifiable(_scopes);
 
-  static Future<bool> _defaultPlatformCall(bool secure) async {
+  static Future<bool> _defaultPlatformCall(bool secure, int epoch) async {
     try {
       final result = await _channel.invokeMethod<bool>(
         'setCaptureProtection',
-        <String, Object>{'secure': secure},
+        <String, Object>{'secure': secure, 'epoch': epoch},
       );
-      return result ?? secure;
+      return result ?? true;
     } on MissingPluginException {
       // Host unit/widget tests do not register Android platform channels.
       return secure;
@@ -82,7 +103,7 @@ class CaptureProtectionService {
   Future<void> _enforceSecureNow() async {
     final callEpoch = ++_epoch;
     _nativeSecure = true;
-    final ack = await _setNativeSecure(true);
+    final ack = await _setNativeSecure(true, callEpoch);
     if (callEpoch == _epoch) {
       _nativeSecure = ack || isProtected;
     }
@@ -107,7 +128,7 @@ class CaptureProtectionService {
       return;
     }
     final callEpoch = ++_epoch;
-    final ack = await _setNativeSecure(false);
+    final ack = await _setNativeSecure(false, callEpoch);
     if (callEpoch == _epoch && !isProtected) {
       _nativeSecure = ack;
     } else if (isProtected) {

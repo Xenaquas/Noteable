@@ -151,7 +151,7 @@ class SearchViewModel extends ChangeNotifier {
                 (t.description ?? '').toLowerCase().contains(lower),
           )
           .toList();
-      final schedules = schedulesRaw
+      final matchingSchedules = schedulesRaw
           .where(
             (s) =>
                 s.title.toLowerCase().contains(lower) ||
@@ -159,6 +159,39 @@ class SearchViewModel extends ChangeNotifier {
                 (s.location ?? '').toLowerCase().contains(lower),
           )
           .toList();
+      final linkedNoteIds = matchingSchedules
+          .map((s) => s.noteId)
+          .whereType<int>()
+          .toSet()
+          .toList();
+      final linkedNotesById = <int, NoteEntity>{};
+      var linkedNotesFailed = false;
+      if (linkedNoteIds.isNotEmpty) {
+        try {
+          final summaries = await Future.wait(
+            linkedNoteIds.map(_noteRepo.getNoteSummary),
+          );
+          for (var i = 0; i < linkedNoteIds.length; i++) {
+            final summary = summaries[i];
+            if (summary != null && summary.id != null) {
+              linkedNotesById[linkedNoteIds[i]] = summary;
+            }
+          }
+        } catch (_) {
+          // Fail-closed: hide note-linked schedules when metadata fails to load.
+          linkedNotesFailed = true;
+        }
+        if (currentGen != _generation) {
+          return;
+        }
+      }
+      final schedules = matchingSchedules.where((s) {
+        final noteId = s.noteId;
+        if (noteId == null) return true;
+        if (linkedNotesFailed) return false;
+        final note = linkedNotesById[noteId];
+        return note != null && !note.isLocked;
+      }).toList();
 
       final combined = <SearchResultItem>[
         ...notes.map(SearchResultItem.note),

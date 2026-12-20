@@ -71,4 +71,31 @@ void main() {
     expect(find.textContaining('5 secured'), findsNothing);
     expect(find.text('Tap to add privacy'), findsNothing);
   });
+
+  testWidgets('CaptureProtectionService passes monotonic epochs and stays fail-closed when native retains FLAG_SECURE', (tester) async {
+    final recorded = <(bool, int)>[];
+    final service = CaptureProtectionService(
+      setNativeSecureWithEpoch: (secure, epoch) async {
+        recorded.add((secure, epoch));
+        // Simulate native retaining FLAG_SECURE when clear arrives unfocused/paused.
+        return true;
+      },
+    );
+
+    await service.acquireScope('vault');
+    service.releaseScope('vault');
+    WidgetsBinding.instance.scheduleFrame();
+    await tester.pump();
+    await tester.pump();
+
+    expect(recorded.length, greaterThanOrEqualTo(2));
+    expect(recorded.first.$1, isTrue);
+    expect(recorded.last.$1, isFalse);
+    // Epochs strictly increase.
+    for (var i = 1; i < recorded.length; i++) {
+      expect(recorded[i].$2, greaterThan(recorded[i - 1].$2));
+    }
+    // Native reported true (retained), so Dart must NOT claim unprotected.
+    expect(service.nativeSecure, isTrue);
+  });
 }

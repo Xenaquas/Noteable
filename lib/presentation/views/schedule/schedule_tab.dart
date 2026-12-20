@@ -8,6 +8,8 @@ import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../../../core/constants/app_tokens.dart';
+import '../../../core/services/note_authorization.dart';
+import '../../../core/services/schedule_privacy.dart';
 
 import '../../../data/local/databases/app_drift_database.dart';
 import '../../../domain/entities/note_entity.dart';
@@ -50,8 +52,14 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
   static const double _minBlockHeight = 44;
 
   StreamSubscription<void>? _workspaceChanges;
+  late final NoteAuthorization _authorization;
   late DateTime _focusedDay;
   late DateTime _selectedDay;
+  List<Schedule> _rawSchedules = const [];
+  Map<int, NoteEntity> _linkedNotesById = const {};
+  bool _linkedNotesFailed = false;
+  DateTime _loadedStart = DateTime.now();
+  int _loadedTotalDays = 0;
   Map<DateTime, List<Schedule>> _weekSchedules = {};
   Map<DateTime, List<_NoteReminder>> _weekNoteReminders = {};
   bool _loading = false;
@@ -69,6 +77,8 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
   @override
   void initState() {
     super.initState();
+    _authorization = ref.read(noteAuthorizationProvider);
+    _authorization.addListener(_onAuthorizationChanged);
     _focusedDay = widget.initialDay ?? DateTime.now();
     _selectedDay = _dayKey(_focusedDay);
     _loadWeek(_focusedDay);
@@ -81,8 +91,60 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
 
   @override
   void dispose() {
+    _authorization.removeListener(_onAuthorizationChanged);
     _workspaceChanges?.cancel();
     super.dispose();
+  }
+
+  void _onAuthorizationChanged() {
+    if (!mounted) return;
+    setState(() {
+      _weekSchedules = _buildVisibleScheduleMap(
+        _rawSchedules,
+        _linkedNotesById,
+        _loadedStart,
+        _loadedTotalDays,
+        notesError: _linkedNotesFailed ? StateError('linked notes failed') : null,
+      );
+    });
+  }
+
+  Map<DateTime, List<Schedule>> _buildVisibleScheduleMap(
+    List<Schedule> schedules,
+    Map<int, NoteEntity> linkedNotesById,
+    DateTime start,
+    int totalDays, {
+    Object? notesError,
+  }) {
+    final scheduleMap = <DateTime, List<Schedule>>{};
+    for (final s in schedules) {
+      if (!isScheduleVisible(
+        s,
+        linkedNotesById,
+        _authorization,
+        notesError: notesError,
+      )) {
+        continue;
+      }
+      final eventStart = s.isAllDay ? s.startAt.toUtc() : s.startAt.toLocal();
+      final eventEnd = s.endAt == null
+          ? eventStart.add(const Duration(microseconds: 1))
+          : (s.isAllDay ? s.endAt!.toUtc() : s.endAt!.toLocal());
+      for (var i = 0; i < totalDays; i++) {
+        final day = DateTime(start.year, start.month, start.day + i);
+        final next = DateTime(day.year, day.month, day.day + 1);
+        final dayStart = s.isAllDay
+            ? DateTime.utc(day.year, day.month, day.day)
+            : day;
+        final dayEnd = s.isAllDay
+            ? DateTime.utc(next.year, next.month, next.day)
+            : next;
+        if (eventStart.isBefore(dayEnd) && eventEnd.isAfter(dayStart)) {
+          scheduleMap.putIfAbsent(day, () => []).add(s);
+        }
+      }
+    }
+    return scheduleMap;
   }
 
   Future<void> _loadWeek(DateTime day) async {
@@ -115,39 +177,38 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
       ]);
       final schedules = results[0] as List<Schedule>;
       final reminders = results[1] as List<Reminder>;
-      final scheduleMap = <DateTime, List<Schedule>>{};
-      for (final s in schedules) {
-        final eventStart = s.isAllDay ? s.startAt.toUtc() : s.startAt.toLocal();
-        final eventEnd = s.endAt == null
-            ? eventStart.add(const Duration(microseconds: 1))
-            : (s.isAllDay ? s.endAt!.toUtc() : s.endAt!.toLocal());
-        for (var i = 0; i < totalDays; i++) {
-          final day = DateTime(start.year, start.month, start.day + i);
-          final next = DateTime(day.year, day.month, day.day + 1);
-          final dayStart = s.isAllDay
-              ? DateTime.utc(day.year, day.month, day.day)
-              : day;
-          final dayEnd = s.isAllDay
-              ? DateTime.utc(next.year, next.month, next.day)
-              : next;
-          if (eventStart.isBefore(dayEnd) && eventEnd.isAfter(dayStart)) {
-            scheduleMap.putIfAbsent(day, () => []).add(s);
-          }
-        }
-      }
 
-      final noteIds = reminders.map((r) => r.ownerId).toSet().toList();
+      final linkedScheduleNoteIds = schedules
+          .map((s) => s.noteId)
+          .whereType<int>()
+          .toSet();
+      final reminderNoteIds = reminders.map((r) => r.ownerId).toSet();
+      final noteIds = <int>{...linkedScheduleNoteIds, ...reminderNoteIds}
+          .toList();
       // Display-only path: summaries are redacted for locked notes and never
       // throw. Full content requires per-note authorization and must not be read
-      // just to render a calendar marker.
-      final notes = await Future.wait(noteIds.map(noteRepo.getNoteSummary));
+      // just to render a calendar marker or schedule title.
       final notesById = <int, NoteEntity>{};
-      for (int i = 0; i < noteIds.length; i++) {
-        final note = notes[i];
-        if (note != null && note.id != null) {
-          notesById[noteIds[i]] = note;
+      bool linkedNotesFailed = false;
+      try {
+        final notes = await Future.wait(noteIds.map(noteRepo.getNoteSummary));
+        for (int i = 0; i < noteIds.length; i++) {
+          final note = notes[i];
+          if (note != null && note.id != null) {
+            notesById[noteIds[i]] = note;
+          }
         }
+      } catch (_) {
+        // Fail-closed: hide note-linked schedules if note metadata cannot load.
+        linkedNotesFailed = true;
       }
+      final scheduleMap = _buildVisibleScheduleMap(
+        schedules,
+        notesById,
+        start,
+        totalDays,
+        notesError: linkedNotesFailed ? StateError('linked notes failed') : null,
+      );
       final noteMap = <DateTime, List<_NoteReminder>>{};
       for (final r in reminders) {
         final note = notesById[r.ownerId];
@@ -163,6 +224,11 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
       }
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
+        _rawSchedules = schedules;
+        _linkedNotesById = notesById;
+        _linkedNotesFailed = linkedNotesFailed;
+        _loadedStart = start;
+        _loadedTotalDays = totalDays;
         _weekSchedules = scheduleMap;
         _weekNoteReminders = noteMap;
         _loading = false;
