@@ -24,43 +24,63 @@ class MainActivity: FlutterFragmentActivity() {
     private var backupSize: Long = 0
     private var backupDigest: String = ""
 
+    private val captureGuard = CaptureProtectionGuard()
+    private var captureChannel: MethodChannel? = null
+
+    private fun applyWindowFlagSecure(secure: Boolean) {
+        if (secure) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Fail-closed: enable FLAG_SECURE on startup; Flutter's CaptureProtectionService
         // clears it only after confirming a safe foreground state with no sensitive scopes.
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        applyWindowFlagSecure(captureGuard.isSecure)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyWindowFlagSecure(captureGuard.onResume())
     }
 
     override fun onPause() {
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        applyWindowFlagSecure(captureGuard.onPause())
         super.onPause()
     }
 
     override fun onStop() {
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        applyWindowFlagSecure(captureGuard.onStop())
         super.onStop()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
-        if (!hasFocus) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        val shouldSecure = captureGuard.onWindowFocusChanged(hasFocus)
+        applyWindowFlagSecure(shouldSecure)
+        if (hasFocus) {
+            captureChannel?.invokeMethod(
+                "onWindowFocusGained",
+                mapOf("generation" to captureGuard.lifecycleGeneration),
+            )
         }
         super.onWindowFocusChanged(hasFocus)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "noteable/privacy_capture")
-            .setMethodCallHandler { call, result ->
+        captureChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "noteable/privacy_capture")
+        captureChannel!!.setMethodCallHandler { call, result ->
                 if (call.method == "setCaptureProtection") {
-                    val secure = call.argument<Boolean>("secure") ?: true
+                    val requestedSecure = call.argument<Boolean>("secure") ?: true
+                    val epoch = call.argument<Number>("epoch")?.toLong()
+                    val generation = call.argument<Number>("generation")?.toLong()
                     runOnUiThread {
-                        if (secure) {
-                            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                        } else {
-                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                        }
-                        result.success(secure)
+                        val effectiveSecure = captureGuard.applyRequest(requestedSecure, epoch, generation)
+                        applyWindowFlagSecure(effectiveSecure)
+                        result.success(effectiveSecure)
                     }
                 } else {
                     result.notImplemented()
