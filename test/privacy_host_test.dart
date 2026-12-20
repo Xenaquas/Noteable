@@ -58,7 +58,7 @@ void main() {
     await tester.pump(const Duration(minutes: 2));
     await tester.pumpAndSettle();
     expect(find.text('PRIVATE BODY'), findsNothing);
-    expect(find.text('Digital Memory is locked'), findsOneWidget);
+    expect(find.text('NoteHaven is locked'), findsOneWidget);
     expect(await authorization.resume(() async => false), isFalse);
     await tester.pump();
     expect(find.text('PRIVATE BODY'), findsNothing);
@@ -94,6 +94,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('PRIVATE BODY'), findsNothing);
     expect(authorization.allows(7, NoteOperation.read), isFalse);
+    await tester.pumpWidget(const SizedBox());
+    authorization.dispose();
+  });
+
+  testWidgets('inactive transition covers protected content and semantics', (
+    tester,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final authorization = NoteAuthorization();
+    await authorization.authorize(
+      noteIds: [7],
+      operation: NoteOperation.read,
+      authenticate: () async => true,
+    );
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          noteAuthorizationProvider.overrideWithValue(authorization),
+        ],
+        child: MaterialApp(
+          builder: (_, child) => PrivacyHost(child: child!),
+          home: const Scaffold(body: Text('SYNTHETIC PRIVATE CONTENT')),
+        ),
+      ),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(find.text('SYNTHETIC PRIVATE CONTENT'), findsNothing);
+    expect(find.bySemanticsLabel('SYNTHETIC PRIVATE CONTENT'), findsNothing);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(find.text('SYNTHETIC PRIVATE CONTENT'), findsOneWidget);
+    semantics.dispose();
     await tester.pumpWidget(const SizedBox());
     authorization.dispose();
   });

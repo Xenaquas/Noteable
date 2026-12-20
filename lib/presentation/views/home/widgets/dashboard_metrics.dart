@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/constants/app_tokens.dart';
+
 class DashboardMetricData {
   const DashboardMetricData({
     required this.label,
@@ -86,7 +88,7 @@ class DashboardMetricsSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shimmerColor =
-        Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.6);
+        Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.6);
     final box = _MetricSkeletonBox(color: shimmerColor, condensed: condensed);
 
     if (useWrap) {
@@ -130,30 +132,30 @@ class _DashboardMetricCard extends StatelessWidget {
     final progress = data.progress?.clamp(0.0, 1.0);
 
     return AnimatedScale(
-      duration: const Duration(milliseconds: 220),
+      duration: AppMotion.effective(context, AppMotion.fab),
       curve: Curves.easeOut,
       scale: scale,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: AppMotion.effective(context, AppMotion.fab),
         width: 210,
         padding: EdgeInsets.all(condensed ? 12 : 16),
         decoration: BoxDecoration(
           color: colors.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: AppRadii.lgRadius,
           border: Border.all(
             color: colors.outlineVariant.withValues(alpha: 0.35),
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 12,
-              offset: const Offset(0, 8),
+              color: colors.onSurface.withValues(alpha: 0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
         child: InkWell(
           onTap: data.onTap,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: AppRadii.lgRadius,
           child: Padding(
             padding: const EdgeInsets.all(2),
             child: Column(
@@ -191,13 +193,13 @@ class _DashboardMetricCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Text(
+                    Expanded(child: Text(
                       data.label,
                       style: theme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: colors.onSurface,
                       ),
-                    ),
+                    )),
                     if (data.onTap != null) ...[
                       const SizedBox(width: 4),
                       Icon(Icons.chevron_right,
@@ -249,7 +251,7 @@ class _MetricSkeletonBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
+      duration: AppMotion.effective(context, AppMotion.medium),
       width: 200,
       height: condensed ? 120 : 140,
       decoration: BoxDecoration(

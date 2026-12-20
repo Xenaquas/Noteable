@@ -1,3 +1,4 @@
+import '../../core/services/workspace_access.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -11,7 +12,10 @@ import '../../core/services/note_authorization.dart';
 import 'di.dart';
 
 final homeVmProvider = ChangeNotifierProvider<HomeViewModel>((ref) {
-  return HomeViewModel(ref.read(noteRepoProvider), ref.read(noteAuthorizationProvider));
+  return HomeViewModel(
+    ref.read(noteRepoProvider),
+    ref.read(noteAuthorizationProvider),
+  );
 });
 
 enum SortOption { updated, created, title }
@@ -49,13 +53,12 @@ class HomeViewModel extends ChangeNotifier {
   static const _prefViewKey = 'home_view_mode';
 
   Future<void> init() async {
-    await _loadPrefs();
     await loadNotes();
   }
 
-  Future<void> _loadPrefs() async {
+  Future<void> _loadPrefs() => WorkspaceAccess.run(() async {
     _prefs ??= await SharedPreferences.getInstance();
-    
+
     // Load sort preference
     final sortString = _prefs!.getString(_prefSortKey);
     if (sortString != null) {
@@ -63,8 +66,10 @@ class HomeViewModel extends ChangeNotifier {
         (o) => o.name == sortString,
         orElse: () => SortOption.updated,
       );
+    } else {
+      _sortOption = SortOption.updated;
     }
-    
+
     // Load view mode preference (defaults to list)
     final viewString = _prefs!.getString(_prefViewKey);
     if (viewString != null) {
@@ -75,15 +80,18 @@ class HomeViewModel extends ChangeNotifier {
     } else {
       // Set default to list if no preference exists
       _viewMode = ViewMode.list;
-      await _prefs!.setString(_prefViewKey, ViewMode.list.name);
+      await WorkspaceAccess.run(
+        () => _prefs!.setString(_prefViewKey, ViewMode.list.name),
+      );
     }
-  }
+  });
 
   List<AttachmentEntity> attachmentsFor(int? noteId) {
     if (noteId == null) return const [];
     final owners = _notes.where((note) => note.id == noteId);
-    if (owners.isEmpty || (owners.first.isLocked &&
-        !_authorization.allows(noteId, NoteOperation.attachment))) {
+    if (owners.isEmpty ||
+        (owners.first.isLocked &&
+            !_authorization.allows(noteId, NoteOperation.attachment))) {
       return const [];
     }
     final cached = _attachments[noteId];
@@ -91,14 +99,17 @@ class HomeViewModel extends ChangeNotifier {
 
     if (!_loadingAttachments.contains(noteId)) {
       _loadingAttachments.add(noteId);
-      _repo.listAttachments(noteId).then((list) {
-        if (_disposed) return;
-        _attachments[noteId] = list;
-        _loadingAttachments.remove(noteId);
-        notifyListeners();
-      }).onError<NoteAccessDenied>((_, __) {
-        _loadingAttachments.remove(noteId);
-      });
+      _repo
+          .listAttachments(noteId)
+          .then((list) {
+            if (_disposed) return;
+            _attachments[noteId] = list;
+            _loadingAttachments.remove(noteId);
+            notifyListeners();
+          })
+          .onError<NoteAccessDenied>((_, __) {
+            _loadingAttachments.remove(noteId);
+          });
     }
 
     return const [];
@@ -113,6 +124,7 @@ class HomeViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
+      await _loadPrefs();
       final fetched = await _repo.listNotes();
       _notes = _applySort(fetched);
       _attachments.clear();
@@ -140,7 +152,9 @@ class HomeViewModel extends ChangeNotifier {
     _notes = _applySort(_notes);
     if (persist) {
       _prefs ??= await SharedPreferences.getInstance();
-      await _prefs!.setString(_prefSortKey, option.name);
+      await WorkspaceAccess.run(
+        () => _prefs!.setString(_prefSortKey, option.name),
+      );
     }
     notifyListeners();
   }
@@ -150,7 +164,7 @@ class HomeViewModel extends ChangeNotifier {
     if (_viewMode == mode) return;
     _viewMode = mode;
     _prefs ??= await SharedPreferences.getInstance();
-    await _prefs!.setString(_prefViewKey, mode.name);
+    await WorkspaceAccess.run(() => _prefs!.setString(_prefViewKey, mode.name));
     notifyListeners();
   }
 
@@ -162,20 +176,41 @@ class HomeViewModel extends ChangeNotifier {
 
   List<NoteEntity> _applySort(List<NoteEntity> list) {
     final sorted = [...list];
+    int tieBreak(NoteEntity a, NoteEntity b) {
+      final aId = a.id ?? 0;
+      final bId = b.id ?? 0;
+      return bId.compareTo(aId);
+    }
+
     switch (_sortOption) {
       case SortOption.updated:
-        sorted.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+        sorted.sort((a, b) {
+          final byDate = b.updatedAt.compareTo(a.updatedAt);
+          return byDate != 0 ? byDate : tieBreak(a, b);
+        });
         break;
       case SortOption.created:
-        sorted.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        sorted.sort((a, b) {
+          final byDate = b.createdAt.compareTo(a.createdAt);
+          return byDate != 0 ? byDate : tieBreak(a, b);
+        });
         break;
       case SortOption.title:
-        sorted.sort(
-          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-        );
+        sorted.sort((a, b) {
+          final byTitle = a.title.toLowerCase().compareTo(
+            b.title.toLowerCase(),
+          );
+          return byTitle != 0 ? byTitle : tieBreak(a, b);
+        });
         break;
     }
     return sorted;
+  }
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
   }
 
   @override

@@ -119,7 +119,7 @@ void main() {
       await tester.pump();
       expect(find.text('PRIVATE TITLE'), findsNothing);
       expect(find.text('PRIVATE FILE'), findsNothing);
-      expect(find.text('Digital Memory is locked'), findsOneWidget);
+      expect(find.text('NoteHaven is locked'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       fixture.authorization.relock();
     },
@@ -134,11 +134,11 @@ void main() {
     fixture.authorization.relock(requireAppUnlock: true);
     await tester.pumpAndSettle();
     expect(find.text('Enter PIN'), findsNothing);
-    expect(find.text('Digital Memory is locked'), findsOneWidget);
+    expect(find.text('NoteHaven is locked'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '834729');
     await tester.tap(find.text('Unlock with PIN'));
     await pumpUntil(tester, () => !fixture.authorization.blocked);
-    expect(find.text('Digital Memory is locked'), findsNothing);
+    expect(find.text('NoteHaven is locked'), findsNothing);
     expect(fixture.authorization.allows(2, NoteOperation.read), isFalse);
     await tester.pumpWidget(const SizedBox());
     fixture.authorization.relock();

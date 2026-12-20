@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_tokens.dart';
+
 /// Shared scaffold for editor-style pages with a scrollable canvas plus a
 /// persistent bottom bar that respects the keyboard.
 class CanvasScaffold extends StatelessWidget {
@@ -36,7 +38,7 @@ class CanvasScaffold extends StatelessWidget {
       bottomNavigationBar: bottomBar == null
           ? null
           : AnimatedPadding(
-              duration: const Duration(milliseconds: 220),
+              duration: AppMotion.effective(context, AppMotion.fab),
               curve: Curves.easeOut,
               padding: EdgeInsets.only(bottom: max(viewInsets - 8, 0)),
               child: bottomBar,
