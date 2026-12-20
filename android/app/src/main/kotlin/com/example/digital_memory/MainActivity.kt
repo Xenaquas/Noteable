@@ -61,7 +61,10 @@ class MainActivity: FlutterFragmentActivity() {
         val shouldSecure = captureGuard.onWindowFocusChanged(hasFocus)
         applyWindowFlagSecure(shouldSecure)
         if (hasFocus) {
-            captureChannel?.invokeMethod("onWindowFocusGained", null)
+            captureChannel?.invokeMethod(
+                "onWindowFocusGained",
+                mapOf("generation" to captureGuard.lifecycleGeneration),
+            )
         }
         super.onWindowFocusChanged(hasFocus)
     }
@@ -73,8 +76,9 @@ class MainActivity: FlutterFragmentActivity() {
                 if (call.method == "setCaptureProtection") {
                     val requestedSecure = call.argument<Boolean>("secure") ?: true
                     val epoch = call.argument<Number>("epoch")?.toLong()
+                    val generation = call.argument<Number>("generation")?.toLong()
                     runOnUiThread {
-                        val effectiveSecure = captureGuard.applyRequest(requestedSecure, epoch)
+                        val effectiveSecure = captureGuard.applyRequest(requestedSecure, epoch, generation)
                         applyWindowFlagSecure(effectiveSecure)
                         result.success(effectiveSecure)
                     }

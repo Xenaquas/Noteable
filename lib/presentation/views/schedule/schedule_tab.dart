@@ -236,6 +236,12 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
     } catch (_) {
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
+        // Fail-closed: clear previously loaded schedules on reload failure.
+        _rawSchedules = const [];
+        _linkedNotesById = const {};
+        _linkedNotesFailed = true;
+        _weekSchedules = {};
+        _weekNoteReminders = {};
         _loading = false;
         _loadFailed = true;
       });
