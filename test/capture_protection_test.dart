@@ -265,7 +265,7 @@ void main() {
   );
 
   testWidgets(
-    'Default MethodChannel fails closed on PlatformException and null ack, allows MissingPluginException',
+    'Default MethodChannel fails closed on PlatformException and null ack; MissingPluginException echoes requested state for host tests',
     (tester) async {
       const channel = MethodChannel('noteable/privacy_capture');
       addTearDown(() {
