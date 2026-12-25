@@ -27,7 +27,7 @@ void main() {
 
   late Directory tempDir;
   late AppDriftDatabase driftDb;
-  late ScheduleRepository scheduleRepo;
+  late _TrackingScheduleRepository scheduleRepo;
   late ReminderRepository reminderRepo;
   late TaskRepository taskRepo;
   late NoteRepository noteRepo;
@@ -39,7 +39,7 @@ void main() {
     WorkspaceAccess.resetForTest();
     tempDir = Directory.systemTemp.createTempSync('dm_sched_test_');
     driftDb = AppDriftDatabase.inDirectory(tempDir.path);
-    scheduleRepo = ScheduleRepository(driftDb);
+    scheduleRepo = _TrackingScheduleRepository(driftDb);
     reminderRepo = ReminderRepository(driftDb);
     taskRepo = TaskRepository(driftDb);
     auth = NoteAuthorization();
@@ -50,16 +50,29 @@ void main() {
   });
 
   tearDown(() async {
-    syncService.dispose();
-    auth.dispose();
-    WorkspaceAccess.resetForTest();
-    await driftDb.close().timeout(
-      const Duration(seconds: 5),
-      onTimeout: () => throw TimeoutException('driftDb.close() timed out in tearDown'),
-    );
     try {
-      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
-    } catch (_) {}
+      await scheduleRepo.drainPending().timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => throw TimeoutException(
+          'scheduleRepo.drainPending() timed out in tearDown',
+        ),
+      );
+    } finally {
+      syncService.dispose();
+      auth.dispose();
+      try {
+        await driftDb.close().timeout(
+          const Duration(seconds: 5),
+          onTimeout: () =>
+              throw TimeoutException('driftDb.close() timed out in tearDown'),
+        );
+      } finally {
+        WorkspaceAccess.resetForTest();
+        try {
+          if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+        } catch (_) {}
+      }
+    }
   });
 
   void setViewport(WidgetTester tester) {
@@ -70,6 +83,50 @@ void main() {
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox());
     });
+  }
+
+  /// Waits deterministically for [expectedCompletedWrites] real
+  /// [ScheduleRepository.upsertSchedule] calls (and any follow-up in-flight
+  /// queries) to finish, interleaving short real-clock yields with
+  /// [WidgetTester.pump] so FakeAsync microtask continuations inside
+  /// [WorkspaceAccess.run] are never starved by a blocking [tester.runAsync].
+  Future<void> waitForPersistedWrite(
+    WidgetTester tester,
+    _TrackingScheduleRepository repo, {
+    int expectedCompletedWrites = 1,
+    Duration writeTimeout = const Duration(seconds: 10),
+    bool waitForUiReload = true,
+  }) async {
+    await pumpUntil(
+      tester,
+      () => repo.startedWrites >= expectedCompletedWrites,
+    );
+    final stopwatch = Stopwatch()..start();
+    while (repo.completedWrites < expectedCompletedWrites ||
+        (waitForUiReload && repo.hasInFlight)) {
+      if (repo.lastWriteError != null) {
+        Error.throwWithStackTrace(repo.lastWriteError!, repo.lastWriteStack!);
+      }
+      if (stopwatch.elapsed >= writeTimeout) {
+        throw TimeoutException(
+          'waitForPersistedWrite timed out after $writeTimeout waiting for ScheduleRepository.upsertSchedule',
+        );
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await tester.pump();
+    }
+    if (repo.lastWriteError != null) {
+      Error.throwWithStackTrace(repo.lastWriteError!, repo.lastWriteStack!);
+    }
+    await tester.pump();
+    if (waitForUiReload) {
+      await pumpUntil(
+        tester,
+        () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+      );
+    }
   }
 
   Future<List<Schedule>> waitForEvents(
@@ -87,12 +144,14 @@ void main() {
           final now = DateTime.now();
           final start = now.subtract(const Duration(days: 1)).toUtc();
           final end = now.add(const Duration(days: 2)).toUtc();
-          events = await repo.betweenUtc(start, end).timeout(
-            queryTimeout,
-            onTimeout: () => throw TimeoutException(
-              'waitForEvents timed out after $queryTimeout waiting for ScheduleRepository.betweenUtc',
-            ),
-          );
+          events = await repo
+              .betweenUtc(start, end)
+              .timeout(
+                queryTimeout,
+                onTimeout: () => throw TimeoutException(
+                  'waitForEvents timed out after $queryTimeout waiting for ScheduleRepository.betweenUtc',
+                ),
+              );
         } catch (e, st) {
           queryError = e;
           queryStack = st;
@@ -405,7 +464,7 @@ void main() {
           tester,
           () => find.byType(QuickAddScheduleSheet).evaluate().isEmpty,
         );
-        await tester.pump(const Duration(milliseconds: 300));
+        await waitForPersistedWrite(tester, scheduleRepo);
 
         // Verify event is persisted
         final events = await waitForEvents(tester, scheduleRepo);
@@ -931,7 +990,7 @@ void main() {
         tester,
         () => find.byType(QuickAddScheduleSheet).evaluate().isEmpty,
       );
-      await tester.pump(const Duration(milliseconds: 300));
+      await waitForPersistedWrite(tester, scheduleRepo);
 
       final events = await waitForEvents(tester, scheduleRepo);
       expect(events, hasLength(1));
@@ -1029,19 +1088,105 @@ void main() {
           tester,
           () => find.byType(EventEditorScreen).evaluate().isEmpty,
         );
+        await waitForPersistedWrite(
+          tester,
+          scheduleRepo,
+          waitForUiReload: false,
+        );
         final events = await waitForEvents(tester, scheduleRepo);
         expect(events.any((e) => e.title == 'Unsaved Event'), isTrue);
       },
     );
 
     testWidgets(
+      'S01 delayed persistence under contention completes deterministically without WorkspaceAccess starvation',
+      (tester) async {
+        setViewport(tester);
+        // Use a real-clock timer on Zone.root to emulate Drift background
+        // isolate / OS I/O contention rather than a FakeAsync timer.
+        scheduleRepo.beforeUpsertDelay = () {
+          final completer = Completer<void>();
+          Zone.root.createTimer(
+            const Duration(milliseconds: 400),
+            completer.complete,
+          );
+          return completer.future;
+        };
+
+        await tester.pumpWidget(buildTestWidget());
+        await pumpUntil(
+          tester,
+          () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+        );
+
+        await tester.tap(find.text('Create Event'));
+        await pumpUntil(
+          tester,
+          () => find
+              .widgetWithText(FilledButton, 'Create event')
+              .evaluate()
+              .isNotEmpty,
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Title'),
+          'Delayed Standup',
+        );
+        await tester.pump();
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Create event'));
+        await pumpUntil(
+          tester,
+          () => find.byType(QuickAddScheduleSheet).evaluate().isEmpty,
+        );
+        await waitForPersistedWrite(tester, scheduleRepo);
+
+        final events = await waitForEvents(tester, scheduleRepo);
+        expect(events, hasLength(1));
+        expect(events.first.title, 'Delayed Standup');
+      },
+    );
+
+    testWidgets(
+      'waitForPersistedWrite surfaces real write failures instead of timing out or returning empty',
+      (tester) async {
+        final failingRepo = _FailingWriteScheduleRepository(driftDb);
+        final writeFuture = failingRepo.upsertSchedule(
+          title: 'Will Fail',
+          startAtUtc: DateTime.now().toUtc(),
+        );
+        // Attach an error handler so the returned future does not become an
+        // unhandled async error while waitForPersistedWrite inspects it.
+        final handled = writeFuture.then<int>((v) => v, onError: (_) => -1);
+
+        Object? caught;
+        try {
+          await waitForPersistedWrite(
+            tester,
+            failingRepo,
+            waitForUiReload: false,
+          );
+        } catch (e) {
+          caught = e;
+        }
+        await handled;
+        await failingRepo.drainPending();
+
+        expect(
+          caught,
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('simulated write failure'),
+          ),
+        );
+      },
+    );
+
+    testWidgets(
       'waitForEvents fails with TimeoutException on stalled query while genuine empty returns []',
       (tester) async {
-        final empty = await waitForEvents(
-          tester,
-          scheduleRepo,
-          maxAttempts: 2,
-        );
+        final empty = await waitForEvents(tester, scheduleRepo, maxAttempts: 2);
         expect(empty, isEmpty);
 
         final stalledRepo = _StalledScheduleRepo(driftDb);
@@ -1147,6 +1292,156 @@ class FakeNoteRepo implements NoteRepository {
   }) async {}
   @override
   Future<List<AttachmentEntity>> listAllAttachments() async => [];
+}
+
+class _TrackingScheduleRepository extends ScheduleRepository {
+  _TrackingScheduleRepository(super.db);
+
+  Future<void> Function()? beforeUpsertDelay;
+  final List<Future<void>> _inFlight = [];
+  int _startedWrites = 0;
+  int _completedWrites = 0;
+  Object? _lastWriteError;
+  StackTrace? _lastWriteStack;
+  final List<Completer<void>> _writeWaiters = [];
+
+  int get startedWrites => _startedWrites;
+  int get completedWrites => _completedWrites;
+  bool get hasInFlight => _inFlight.isNotEmpty;
+  Object? get lastWriteError => _lastWriteError;
+  StackTrace? get lastWriteStack => _lastWriteStack;
+
+  void _notifyWriteWaiters() {
+    if (_writeWaiters.isEmpty) return;
+    final waiters = List<Completer<void>>.of(_writeWaiters);
+    _writeWaiters.clear();
+    for (final waiter in waiters) {
+      if (!waiter.isCompleted) {
+        if (_lastWriteError != null) {
+          waiter.completeError(_lastWriteError!, _lastWriteStack);
+        } else {
+          waiter.complete();
+        }
+      }
+    }
+  }
+
+  Future<void> waitForWrites(int targetCount) async {
+    while (_completedWrites < targetCount) {
+      if (_lastWriteError != null) {
+        Error.throwWithStackTrace(_lastWriteError!, _lastWriteStack!);
+      }
+      final waiter = Completer<void>();
+      _writeWaiters.add(waiter);
+      await waiter.future;
+    }
+    if (_lastWriteError != null) {
+      Error.throwWithStackTrace(_lastWriteError!, _lastWriteStack!);
+    }
+  }
+
+  Future<void> drainPending() async {
+    while (_inFlight.isNotEmpty) {
+      final batch = List<Future<void>>.of(_inFlight);
+      await Future.wait(batch.map((f) => f.catchError((_) {})));
+    }
+  }
+
+  @override
+  Future<int> upsertSchedule({
+    int? id,
+    required String title,
+    String? description,
+    required DateTime startAtUtc,
+    DateTime? endAtUtc,
+    bool isAllDay = false,
+    String? recurrenceRule,
+    DateTime? reminderAtUtc,
+    String? notificationId,
+    int? noteId,
+    String? location,
+  }) {
+    _startedWrites++;
+    final future = () async {
+      if (beforeUpsertDelay != null) {
+        await beforeUpsertDelay!();
+      }
+      return super.upsertSchedule(
+        id: id,
+        title: title,
+        description: description,
+        startAtUtc: startAtUtc,
+        endAtUtc: endAtUtc,
+        isAllDay: isAllDay,
+        recurrenceRule: recurrenceRule,
+        reminderAtUtc: reminderAtUtc,
+        notificationId: notificationId,
+        noteId: noteId,
+        location: location,
+      );
+    }();
+    final tracked = future.then<void>(
+      (_) {
+        _completedWrites++;
+        _notifyWriteWaiters();
+      },
+      onError: (Object e, StackTrace st) {
+        _lastWriteError = e;
+        _lastWriteStack = st;
+        _completedWrites++;
+        _notifyWriteWaiters();
+      },
+    );
+    _inFlight.add(tracked);
+    tracked.whenComplete(() => _inFlight.remove(tracked));
+    return future;
+  }
+
+  @override
+  Future<List<Schedule>> betweenUtc(DateTime startUtc, DateTime endUtc) {
+    final future = super.betweenUtc(startUtc, endUtc);
+    final tracked = future.then<void>((_) {}, onError: (_, __) {});
+    _inFlight.add(tracked);
+    tracked.whenComplete(() => _inFlight.remove(tracked));
+    return future;
+  }
+}
+
+class _FailingWriteScheduleRepository extends _TrackingScheduleRepository {
+  _FailingWriteScheduleRepository(super.db);
+
+  @override
+  Future<int> upsertSchedule({
+    int? id,
+    required String title,
+    String? description,
+    required DateTime startAtUtc,
+    DateTime? endAtUtc,
+    bool isAllDay = false,
+    String? recurrenceRule,
+    DateTime? reminderAtUtc,
+    String? notificationId,
+    int? noteId,
+    String? location,
+  }) {
+    _startedWrites++;
+    final future = Future<int>.error(StateError('simulated write failure'));
+    final tracked = future.then<void>(
+      (_) {
+        _completedWrites++;
+        _notifyWriteWaiters();
+      },
+      onError: (Object e, StackTrace st) {
+        _lastWriteError = e;
+        _lastWriteStack = st;
+        _completedWrites++;
+        _notifyWriteWaiters();
+      },
+    );
+    _inFlight.add(tracked);
+    tracked.whenComplete(() => _inFlight.remove(tracked));
+    return future;
+  }
 }
 
 class _StalledScheduleRepo extends ScheduleRepository {

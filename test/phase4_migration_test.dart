@@ -48,14 +48,21 @@ void main() {
   });
   tearDown(() => directory.delete(recursive: true));
 
-  // Derived from today's DDL and migration branches, not historical schemas.
+  // Synthetic fixture matrix covering v1 and v2 databases with/without
+  // tasks.sort_index and schedules.note_id.
   for (final variant in [
     (version: 1, removeSort: true, removeNote: true),
+    (version: 1, removeSort: true, removeNote: false),
+    (version: 1, removeSort: false, removeNote: true),
+    (version: 1, removeSort: false, removeNote: false),
+    (version: 2, removeSort: true, removeNote: true),
+    (version: 2, removeSort: true, removeNote: false),
     (version: 2, removeSort: false, removeNote: true),
     (version: 2, removeSort: false, removeNote: false),
   ]) {
     test('synthetic v${variant.version} contract retains all rows '
-        '(schedule note absent: ${variant.removeNote})', () async {
+        '(task sort_index absent: ${variant.removeSort}, '
+        'schedule note_id absent: ${variant.removeNote})', () async {
       final expected = _buildFixture(
         directory,
         currentDdl,
@@ -100,12 +107,22 @@ void main() {
   );
 
   test(
-    'failed duplicate-column upgrade preserves database without empty reset',
+    'negative control: failed upgrade rolls back atomically without destructive reset',
     () async {
-      final expected = _buildFixture(directory, currentDdl, version: 1);
+      final expected = _buildFixture(
+        directory,
+        currentDdl,
+        version: 2,
+        removeSort: true,
+        removeNote: true,
+      );
       final before = sqlite3.open(_path(directory));
       late List<Map<String, Object?>> schemaBefore;
       try {
+        // Drop tasks table in a synthetic corrupted v2 DB so ALTER TABLE tasks
+        // fails mid-upgrade; schedules/reminders/labels must remain intact and
+        // user_version must stay 2 without destructive reset.
+        before.execute('DROP TABLE "tasks"');
         schemaBefore = before
             .select(_schemaQuery)
             .map(Map<String, Object?>.of)
@@ -116,12 +133,10 @@ void main() {
       final database = AppDriftDatabase.inDirectory(directory.path);
       try {
         await expectLater(
-          database.customSelect('SELECT * FROM tasks').get(),
+          database.customSelect('SELECT * FROM schedules').get(),
           throwsA(
             predicate<Object>(
-              (error) => error.toString().contains(
-                'duplicate column name: sort_index',
-              ),
+              (error) => error.toString().contains('no such table: tasks'),
             ),
           ),
         );
@@ -130,8 +145,21 @@ void main() {
       }
       final after = sqlite3.open(_path(directory));
       try {
-        expect(after.userVersion, 1);
-        expect(_readRows(after), expected);
+        expect(after.userVersion, 2);
+        expect(
+          after
+              .select('SELECT * FROM "schedules" ORDER BY rowid')
+              .map(Map<String, Object?>.of)
+              .toList(),
+          expected['schedules'],
+        );
+        expect(
+          after
+              .select('SELECT * FROM "reminders" ORDER BY rowid')
+              .map(Map<String, Object?>.of)
+              .toList(),
+          expected['reminders'],
+        );
         expect(
           after.select(_schemaQuery).map(Map<String, Object?>.of).toList(),
           schemaBefore,
@@ -140,7 +168,6 @@ void main() {
           after.select('PRAGMA integrity_check').single.values.single,
           'ok',
         );
-        expect(after.select('PRAGMA foreign_key_check'), isEmpty);
       } finally {
         after.dispose();
       }
