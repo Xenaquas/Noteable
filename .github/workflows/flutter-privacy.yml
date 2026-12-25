@@ -24,3 +24,90 @@ jobs:
       # privacy regression test block this job.
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test --reporter expanded
+
+  android-guard-jvm:
+    name: Android CaptureProtectionGuard JVM unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Fetch Flutter packages
+        run: flutter pub get
+      - name: Configure Android local.properties and Gradle wrapper
+        shell: bash
+        run: |
+          set -euo pipefail
+          FLUTTER_SDK="${FLUTTER_ROOT:-$(dirname "$(dirname "$(command -v flutter)")")}"
+          ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$FLUTTER_SDK" ] || [ ! -d "$FLUTTER_SDK" ]; then
+            echo "ERROR: Unable to resolve Flutter SDK path" >&2
+            exit 1
+          fi
+          if [ -z "$ANDROID_SDK" ] || [ ! -d "$ANDROID_SDK" ]; then
+            echo "ERROR: Unable to resolve ANDROID_HOME / ANDROID_SDK_ROOT" >&2
+            exit 1
+          fi
+          printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$FLUTTER_SDK" "$ANDROID_SDK" > android/local.properties
+          chmod +x android/gradlew
+      - name: Run Android CaptureProtectionGuard JVM unit tests
+        working-directory: android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests "com.example.digital_memory.CaptureProtectionGuardTest" --console=plain
+      - name: Verify JUnit XML report and non-zero executed test count
+        shell: bash
+        run: |
+          python3 - << 'EOF'
+          import os, sys, xml.etree.ElementTree as ET
+
+          xml_path = "build/app/test-results/testDebugUnitTest/TEST-com.example.digital_memory.CaptureProtectionGuardTest.xml"
+          if not os.path.isfile(xml_path):
+              print(f"ERROR: Expected JUnit XML report not found: {xml_path}", file=sys.stderr)
+              sys.exit(1)
+
+          root = ET.parse(xml_path).getroot()
+          tests = int(root.attrib.get("tests", "0"))
+          failures = int(root.attrib.get("failures", "0"))
+          errors = int(root.attrib.get("errors", "0"))
+          skipped = int(root.attrib.get("skipped", "0"))
+          cases = [tc.attrib.get("name", "<unnamed>") for tc in root.findall("testcase")]
+
+          summary_lines = [
+              f"JUnit XML: `{xml_path}`",
+              f"Executed: {tests} | Failures: {failures} | Errors: {errors} | Skipped: {skipped}",
+          ]
+          for line in summary_lines:
+              print(line)
+          for name in cases:
+              print(f"  - {name}")
+
+          step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if step_summary:
+              with open(step_summary, "a", encoding="utf-8") as fh:
+                  fh.write("### Android CaptureProtectionGuard JVM Unit Tests\n")
+                  for line in summary_lines:
+                      fh.write(f"- {line}\n")
+
+          if tests <= 0:
+              print("ERROR: Zero tests executed in CaptureProtectionGuardTest.", file=sys.stderr)
+              sys.exit(1)
+          if failures > 0 or errors > 0 or skipped > 0:
+              print("ERROR: CaptureProtectionGuardTest reported failures, errors, or skipped tests.", file=sys.stderr)
+              sys.exit(1)
+          EOF
+      - name: Upload JUnit XML test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-guard-jvm-test-results
+          path: build/app/test-results/testDebugUnitTest/
+          retention-days: 14
+          if-no-files-found: warn
