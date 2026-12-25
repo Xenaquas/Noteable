@@ -1,5 +1,5 @@
-import 'package:digital_memory/main.dart' as app;
-import 'package:digital_memory/presentation/views/home/home_screen.dart';
+import 'package:notehaven/main.dart' as app;
+import 'package:notehaven/presentation/views/home/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_test/flutter_test.dart';

@@ -1,16 +1,16 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:digital_memory/data/local/databases/app_database.dart';
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
-import 'package:digital_memory/domain/entities/attachment_entity.dart';
-import 'package:digital_memory/domain/entities/note_entity.dart';
-import 'package:digital_memory/presentation/view_models/home_vm.dart';
-import 'package:digital_memory/presentation/views/home/home_screen.dart';
-import 'package:digital_memory/presentation/views/note_editor/note_editor_screen.dart';
-import 'package:digital_memory/presentation/views/note_preview/note_preview_screen.dart';
-import 'package:digital_memory/presentation/views/search/search_screen.dart';
-import 'package:digital_memory/presentation/widgets/note_card.dart';
+import 'package:notehaven/data/local/databases/app_database.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/domain/entities/attachment_entity.dart';
+import 'package:notehaven/domain/entities/note_entity.dart';
+import 'package:notehaven/presentation/view_models/home_vm.dart';
+import 'package:notehaven/presentation/views/home/home_screen.dart';
+import 'package:notehaven/presentation/views/note_editor/note_editor_screen.dart';
+import 'package:notehaven/presentation/views/note_preview/note_preview_screen.dart';
+import 'package:notehaven/presentation/views/search/search_screen.dart';
+import 'package:notehaven/presentation/widgets/note_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

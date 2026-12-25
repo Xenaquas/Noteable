@@ -1,4 +1,4 @@
-package com.example.digital_memory
+package com.xenaquas.notehaven
 
 /**
  * Pure Kotlin fail-closed lifecycle and epoch guard for Android FLAG_SECURE.

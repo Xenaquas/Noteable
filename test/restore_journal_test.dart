@@ -1,4 +1,4 @@
-import 'package:digital_memory/core/services/restore_journal.dart';
+import 'package:notehaven/core/services/restore_journal.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/privacy_fixture.dart';

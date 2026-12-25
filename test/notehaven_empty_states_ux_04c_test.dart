@@ -1,24 +1,24 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:digital_memory/core/constants/app_constants.dart';
-import 'package:digital_memory/core/services/lock_service.dart';
-import 'package:digital_memory/core/services/workspace_access.dart';
-import 'package:digital_memory/core/themes/app_theme.dart';
-import 'package:digital_memory/data/local/databases/app_database.dart';
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
-import 'package:digital_memory/data/sources/settings_local_source.dart';
-import 'package:digital_memory/domain/entities/attachment_entity.dart';
-import 'package:digital_memory/presentation/view_models/app_settings_vm.dart';
-import 'package:digital_memory/presentation/view_models/di.dart';
-import 'package:digital_memory/presentation/views/about/about_screen.dart';
-import 'package:digital_memory/presentation/views/home/home_screen.dart';
-import 'package:digital_memory/presentation/views/home/locked_notes_page.dart';
-import 'package:digital_memory/presentation/views/home/widgets/locked_vault.dart';
-import 'package:digital_memory/presentation/views/note_editor/note_editor_screen.dart';
-import 'package:digital_memory/presentation/views/search/search_screen.dart';
-import 'package:digital_memory/presentation/views/settings/settings_screen.dart';
-import 'package:digital_memory/presentation/views/tasks/task_editor_screen.dart';
+import 'package:notehaven/core/constants/app_constants.dart';
+import 'package:notehaven/core/services/lock_service.dart';
+import 'package:notehaven/core/services/workspace_access.dart';
+import 'package:notehaven/core/themes/app_theme.dart';
+import 'package:notehaven/data/local/databases/app_database.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/data/sources/settings_local_source.dart';
+import 'package:notehaven/domain/entities/attachment_entity.dart';
+import 'package:notehaven/presentation/view_models/app_settings_vm.dart';
+import 'package:notehaven/presentation/view_models/di.dart';
+import 'package:notehaven/presentation/views/about/about_screen.dart';
+import 'package:notehaven/presentation/views/home/home_screen.dart';
+import 'package:notehaven/presentation/views/home/locked_notes_page.dart';
+import 'package:notehaven/presentation/views/home/widgets/locked_vault.dart';
+import 'package:notehaven/presentation/views/note_editor/note_editor_screen.dart';
+import 'package:notehaven/presentation/views/search/search_screen.dart';
+import 'package:notehaven/presentation/views/settings/settings_screen.dart';
+import 'package:notehaven/presentation/views/tasks/task_editor_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,7 +37,7 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
     PackageInfo.setMockInitialValues(
       appName: 'NoteHaven',
-      packageName: 'com.example.digital_memory',
+      packageName: 'com.xenaquas.notehaven',
       version: '1.0.0',
       buildNumber: '1',
       buildSignature: 'test-signature',

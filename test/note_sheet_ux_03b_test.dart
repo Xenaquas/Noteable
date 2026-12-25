@@ -2,9 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:digital_memory/data/local/databases/app_database.dart';
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
-import 'package:digital_memory/presentation/views/note_editor/note_editor_screen.dart';
+import 'package:notehaven/data/local/databases/app_database.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/presentation/views/note_editor/note_editor_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;

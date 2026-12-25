@@ -1,5 +1,5 @@
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
-import 'package:digital_memory/presentation/views/home/home_screen.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/presentation/views/home/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

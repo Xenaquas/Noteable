@@ -1,12 +1,12 @@
-import 'package:digital_memory/app/app.dart';
-import 'package:digital_memory/core/services/notification_sync_service.dart';
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
-import 'package:digital_memory/data/repositories/reminder_repository.dart';
-import 'package:digital_memory/data/repositories/task_repository.dart';
-import 'package:digital_memory/data/sources/settings_local_source.dart';
-import 'package:digital_memory/presentation/view_models/app_settings_vm.dart';
-import 'package:digital_memory/presentation/view_models/di.dart';
-import 'package:digital_memory/presentation/views/settings/settings_screen.dart';
+import 'package:notehaven/app/app.dart';
+import 'package:notehaven/core/services/notification_sync_service.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/data/repositories/reminder_repository.dart';
+import 'package:notehaven/data/repositories/task_repository.dart';
+import 'package:notehaven/data/sources/settings_local_source.dart';
+import 'package:notehaven/presentation/view_models/app_settings_vm.dart';
+import 'package:notehaven/presentation/view_models/di.dart';
+import 'package:notehaven/presentation/views/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,8 +30,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     PackageInfo.setMockInitialValues(
-      appName: 'Digital Memory',
-      packageName: 'com.example.digital_memory',
+      appName: 'NoteHaven',
+      packageName: 'com.xenaquas.notehaven',
       version: '2.5.0',
       buildNumber: '42',
       buildSignature: 'test-signature',

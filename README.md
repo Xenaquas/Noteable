@@ -2,7 +2,7 @@
 
 NoteHaven is a local-first Flutter app for writing rich-text notes, organizing tasks, and viewing scheduled commitments. It keeps app data in local SQLite databases and provides authorization-gated private notes, local attachments, search, appearance settings, and encrypted portable workspace backups.
 
-> **Project status (20 December 2026):** Development preview / release-candidate review branch (`NO-GO` for production release). Static analysis and the host test suite pass (`554 passed, 0 failed, 1 skipped`), but permanent Android application ID, release signing, dual-install SAF backup/restore, remaining notification role variants, and physical Android acceptance remain open. See [Current status](docs/CURRENT_STATUS.md).
+> **Project status (25 December 2026):** Consolidated development / private sideload candidate (`NO-GO` for production Play Store release). Package and platform identities have been renamed to `NoteHaven` / `notehaven` / `com.xenaquas.notehaven` with backward-compatible fallback readers for legacy databases, PIN keys, and `.nblbackup` archives. Release signing fails closed when `android/key.properties` is absent. Permanent release keystore, dual-install SAF recovery (Phase 04A), remaining notification role variants (Phase 04B), and physical Android acceptance (Phase 05) remain open. See [Current status](docs/CURRENT_STATUS.md).
 
 ## Features
 
@@ -22,7 +22,7 @@ Some controls and platform behaviors remain partial or unverified. Audio recordi
 
 - Flutter `3.47.5` / Dart `3.13.4`; Material 3 and Flutter Quill.
 - Riverpod for dependency injection and state; repositories separate presentation from persistence.
-- Sqflite (`second_brain.db`, v2) for notes and attachments; Drift (`second_brain_drift.db`, v3) for tasks, subtasks, schedules, reminders, and task labels.
+- Sqflite (`notehaven.db`, v2; in-place legacy fallback `second_brain.db`) for notes and attachments; Drift (`notehaven_drift.db`, v3; in-place legacy fallback `second_brain_drift.db`) for tasks, subtasks, schedules, reminders, and task labels.
 - SharedPreferences for non-secret preferences and Flutter Secure Storage for the PIN verifier.
 - Android-first verification. Other platform folders exist as Flutter scaffolding and are not declared supported release targets.
 
@@ -40,8 +40,7 @@ See [Build and run](docs/BUILD_AND_RUN.md) for SDK setup and validation commands
 ## Privacy and security
 
 - **Access control is not encryption at rest:** Locked notes and app lock restrict application paths, and Android enforces **fail-closed scoped `FLAG_SECURE`** (ON at startup, pause, stop, focus loss, PIN/vault/sensitive routes, and recents; cleared post-frame only on verified safe public foreground screens via `CaptureProtectionService`). Live SQLite databases and app-private media remain **plaintext at rest**.
-- **Portable backup encryption:** Exported `.nblbackup` archives use Argon2id key derivation and AES-256-GCM authenticated encryption. Android auto-backup and device transfer are disabled (`android:allowBackup="false"`, `credential_backup_rules.xml`, `credential_data_extraction_rules.xml`).
-- **Known UI copy mismatch:** `about_screen.dart:244` and `privacy_security_screen.dart:113` display `.nhbackup`, while backup services and `MainActivity.kt` use `.nblbackup`.
+- **Portable backup encryption:** Exported `.nblbackup` archives use Argon2id key derivation and AES-256-GCM authenticated encryption (new archives use magic `NOTEHAVEN1\n` / `notehaven.workspace`, while legacy `NOTEABLE1\n` / `noteable.workspace` archives remain readable). Android auto-backup and device transfer are disabled (`android:allowBackup="false"`, `credential_backup_rules.xml`, `credential_data_extraction_rules.xml`).
 
 See [Database schema](docs/DATABASE_SCHEMA.md) and [Current status](docs/CURRENT_STATUS.md) for full boundaries and open gates.
 
@@ -59,7 +58,8 @@ See [Database schema](docs/DATABASE_SCHEMA.md) and [Current status](docs/CURRENT
 
 ## Repository identity
 
-- Product name in Flutter and Android launcher label (`android:label`): **NoteHaven**.
+- Product name across Flutter, Android, iOS, macOS, Linux, Windows, and Web: **NoteHaven**.
 - GitHub repository: **Xenaquas/Noteable** (public).
-- Flutter package: `digital_memory`.
-- Android `applicationId`: `com.example.digital_memory` (**release blocker**).
+- Flutter package: `notehaven`.
+- Android `applicationId` / iOS-macOS-Linux bundle ID: `com.xenaquas.notehaven`.
+- Android release signing: fail-closed (requires owner-supplied `android/key.properties` kept outside Git/Drive/Notion; never substitutes debug keys for production).

@@ -1,9 +1,9 @@
+import '../../../core/constants/app_constants.dart';
 import '../../../core/services/workspace_access.dart';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 part 'app_drift_database.g.dart';
@@ -21,7 +21,13 @@ const int kReminderCanceled = 2;
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final dir = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dir.path, 'second_brain_drift.db'));
+    final file = File(
+      AppConstants.resolveDatabasePath(
+        dir.path,
+        primary: AppConstants.driftDatabaseName,
+        legacy: AppConstants.legacyDriftDatabaseName,
+      ),
+    );
     return NativeDatabase.createInBackground(file);
   });
 }
@@ -172,7 +178,13 @@ class AppDriftDatabase extends _$AppDriftDatabase {
   AppDriftDatabase.inDirectory(String directory)
     : super(
         NativeDatabase.createInBackground(
-          File(p.join(directory, 'second_brain_drift.db')),
+          File(
+            AppConstants.resolveDatabasePath(
+              directory,
+              primary: AppConstants.driftDatabaseName,
+              legacy: AppConstants.legacyDriftDatabaseName,
+            ),
+          ),
         ),
       );
 

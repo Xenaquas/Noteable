@@ -9,7 +9,7 @@ ROOT=pathlib.Path(__file__).resolve().parent.parent
 SDK=pathlib.Path(os.environ.get('ANDROID_SDK_ROOT') or os.environ.get('ANDROID_HOME') or pathlib.Path.home()/'AppData/Local/Android/Sdk')
 ADB=os.environ.get('NOTEABLE_ADB_BINARY') or shutil.which('adb') or str(SDK/'platform-tools/adb.exe')
 FLUTTER=os.environ.get('NOTEABLE_FLUTTER_BINARY') or shutil.which('flutter') or r'C:\flutter\src\flutter\bin\flutter.bat'
-PACKAGE='com.example.digital_memory'
+PACKAGE='com.xenaquas.notehaven'
 ALLOWED={'emulator-5560':'Noteable_Recovery_A_API35_20261020','emulator-5562':'Noteable_Recovery_B_API35_20261020'}
 
 def adb(serial,*args,data=None,check=True):

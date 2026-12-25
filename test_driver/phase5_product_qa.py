@@ -18,7 +18,7 @@ import tempfile
 import time
 
 SERIAL = 'emulator-5562'
-PACKAGE = 'com.example.digital_memory'
+PACKAGE = 'com.xenaquas.notehaven'
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 def adb(*args, check=True):

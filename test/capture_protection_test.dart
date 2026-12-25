@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:digital_memory/core/services/capture_protection_service.dart';
-import 'package:digital_memory/presentation/views/home/widgets/locked_vault.dart';
+import 'package:notehaven/core/services/capture_protection_service.dart';
+import 'package:notehaven/presentation/views/home/widgets/locked_vault.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -267,7 +267,7 @@ void main() {
   testWidgets(
     'Default MethodChannel fails closed on PlatformException and null ack; MissingPluginException echoes requested state for host tests',
     (tester) async {
-      const channel = MethodChannel('noteable/privacy_capture');
+      const channel = MethodChannel('notehaven/privacy_capture');
       addTearDown(() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(channel, null);

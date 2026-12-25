@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:digital_memory/core/services/auth_service.dart';
-import 'package:digital_memory/core/services/pin_store.dart';
+import 'package:notehaven/core/services/auth_service.dart';
+import 'package:notehaven/core/services/pin_store.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -19,7 +19,7 @@ void main() {
     // overwritten or deleted by this test. Run on the dedicated privacy AVD.
     const storage = FlutterSecureStorage(
       aOptions: AndroidOptions(
-        sharedPreferencesName: 'NoteablePrivacyIntegration',
+        sharedPreferencesName: 'NoteHavenPrivacyIntegration',
         preferencesKeyPrefix: 'privacy-integration',
       ),
     );

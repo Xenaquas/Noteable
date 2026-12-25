@@ -1,8 +1,9 @@
 import 'dart:io';
 
-import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
+
+import '../../../core/constants/app_constants.dart';
 
 class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
@@ -21,7 +22,11 @@ class AppDatabase {
     }
     final dir = await directory;
     await dir.create(recursive: true);
-    final path = p.join(dir.path, 'second_brain.db');
+    final path = AppConstants.resolveDatabasePath(
+      dir.path,
+      primary: AppConstants.databaseName,
+      legacy: AppConstants.legacyDatabaseName,
+    );
     _db = await openDatabase(
       path,
       version: 2,

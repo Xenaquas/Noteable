@@ -1,4 +1,4 @@
-package com.example.digital_memory
+package com.xenaquas.notehaven
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

@@ -1,11 +1,11 @@
 {
-    "name": "digital_memory",
-    "short_name": "digital_memory",
+    "name": "NoteHaven",
+    "short_name": "NoteHaven",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "NoteHaven — Calm, local-first notes, tasks, schedule, and attachments.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

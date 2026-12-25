@@ -61,14 +61,14 @@ jobs:
           chmod +x android/gradlew
       - name: Run Android CaptureProtectionGuard JVM unit tests
         working-directory: android
-        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests "com.example.digital_memory.CaptureProtectionGuardTest" --console=plain
+        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests "com.xenaquas.notehaven.CaptureProtectionGuardTest" --console=plain
       - name: Verify JUnit XML report and non-zero executed test count
         shell: bash
         run: |
           python3 - << 'EOF'
           import os, sys, xml.etree.ElementTree as ET
 
-          xml_path = "build/app/test-results/testDebugUnitTest/TEST-com.example.digital_memory.CaptureProtectionGuardTest.xml"
+          xml_path = "build/app/test-results/testDebugUnitTest/TEST-com.xenaquas.notehaven.CaptureProtectionGuardTest.xml"
           if not os.path.isfile(xml_path):
               print(f"ERROR: Expected JUnit XML report not found: {xml_path}", file=sys.stderr)
               sys.exit(1)

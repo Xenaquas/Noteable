@@ -1,11 +1,11 @@
-import 'package:digital_memory/core/services/note_authorization.dart';
-import 'package:digital_memory/core/services/schedule_privacy.dart';
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
-import 'package:digital_memory/data/repositories/reminder_repository.dart';
-import 'package:digital_memory/data/repositories/schedule_repository.dart';
-import 'package:digital_memory/data/repositories/task_repository.dart';
-import 'package:digital_memory/domain/entities/note_entity.dart';
-import 'package:digital_memory/presentation/views/schedule/schedule_tab.dart';
+import 'package:notehaven/core/services/note_authorization.dart';
+import 'package:notehaven/core/services/schedule_privacy.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/data/repositories/reminder_repository.dart';
+import 'package:notehaven/data/repositories/schedule_repository.dart';
+import 'package:notehaven/data/repositories/task_repository.dart';
+import 'package:notehaven/domain/entities/note_entity.dart';
+import 'package:notehaven/presentation/views/schedule/schedule_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

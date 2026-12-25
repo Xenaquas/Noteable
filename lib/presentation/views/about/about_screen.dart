@@ -241,7 +241,7 @@ class _AboutScreenState extends State<AboutScreen> {
               tag: 'SECURITY',
               title: 'Encrypted Backups',
               description:
-                  'Exportable .nhbackup archives protected with AES-256-GCM authenticated encryption and Argon2id key derivation.',
+                  'Exportable .nblbackup archives protected with AES-256-GCM authenticated encryption and Argon2id key derivation.',
             ),
           ],
         ),

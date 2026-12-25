@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:digital_memory/core/services/owned_media_store.dart';
+import 'package:notehaven/core/services/owned_media_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 

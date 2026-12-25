@@ -1,7 +1,7 @@
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
-import 'package:digital_memory/data/repositories/schedule_repository.dart';
-import 'package:digital_memory/data/repositories/task_repository.dart';
-import 'package:digital_memory/presentation/view_models/search_vm.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/data/repositories/schedule_repository.dart';
+import 'package:notehaven/data/repositories/task_repository.dart';
+import 'package:notehaven/presentation/view_models/search_vm.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/privacy_fixture.dart';

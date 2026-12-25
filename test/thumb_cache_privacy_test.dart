@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:digital_memory/core/services/note_authorization.dart';
-import 'package:digital_memory/presentation/views/note_preview/note_preview_screen.dart';
+import 'package:notehaven/core/services/note_authorization.dart';
+import 'package:notehaven/presentation/views/note_preview/note_preview_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

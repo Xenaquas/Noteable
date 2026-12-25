@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:archive/archive.dart';
-import 'package:digital_memory/core/services/note_share_archive.dart';
+import 'package:notehaven/core/services/note_share_archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

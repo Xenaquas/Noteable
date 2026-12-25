@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart' as sql;
 import 'package:uuid/uuid.dart';
 
+import '../constants/app_constants.dart';
 import '../../data/local/databases/app_database.dart';
 import '../../data/local/databases/app_drift_database.dart';
 import '../../presentation/view_models/di.dart';
@@ -234,7 +235,13 @@ class WorkspaceRestore {
           final free = await RestoreDurability.availableBytes(root);
           final filesBefore = [
             File(db.path),
-            File(p.join(root.path, 'second_brain_drift.db')),
+            File(
+              AppConstants.resolveDatabasePath(
+                root.path,
+                primary: AppConstants.driftDatabaseName,
+                legacy: AppConstants.legacyDriftDatabaseName,
+              ),
+            ),
           ];
           var currentBytes = 0;
           for (final existing in filesBefore) {

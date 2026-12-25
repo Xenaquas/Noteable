@@ -1,4 +1,4 @@
-package com.example.digital_memory
+package com.xenaquas.notehaven
 
 import android.app.Activity
 import android.content.Intent
@@ -71,7 +71,7 @@ class MainActivity: FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        captureChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "noteable/privacy_capture")
+        captureChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "notehaven/privacy_capture")
         captureChannel!!.setMethodCallHandler { call, result ->
                 if (call.method == "setCaptureProtection") {
                     val requestedSecure = call.argument<Boolean>("secure") ?: true
@@ -86,7 +86,7 @@ class MainActivity: FlutterFragmentActivity() {
                     result.notImplemented()
                 }
             }
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "noteable/backup_io")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "notehaven/backup_io")
             .setMethodCallHandler { call, result ->
                 if (call.method == "syncDirectory" || call.method == "availableBytes") {
                     backupWorker.execute {
@@ -126,7 +126,7 @@ class MainActivity: FlutterFragmentActivity() {
                     val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "application/octet-stream"
-                        putExtra(Intent.EXTRA_TITLE, call.argument<String>("fileName") ?: "noteable.nblbackup")
+                        putExtra(Intent.EXTRA_TITLE, call.argument<String>("fileName") ?: "notehaven.nblbackup")
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                     }
                     startActivityForResult(intent, exportRequest)

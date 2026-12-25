@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
-import 'package:digital_memory/core/services/legacy_backup_reader.dart';
-import 'package:digital_memory/core/services/workspace_snapshot.dart';
+import 'package:notehaven/core/services/legacy_backup_reader.dart';
+import 'package:notehaven/core/services/workspace_snapshot.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

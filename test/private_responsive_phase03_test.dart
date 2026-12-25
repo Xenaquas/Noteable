@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
-import 'package:digital_memory/presentation/views/home/locked_notes_page.dart';
-import 'package:digital_memory/presentation/views/home/widgets/locked_vault.dart';
+import 'package:notehaven/presentation/views/home/locked_notes_page.dart';
+import 'package:notehaven/presentation/views/home/widgets/locked_vault.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';

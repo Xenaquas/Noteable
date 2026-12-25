@@ -1,4 +1,4 @@
-import 'package:digital_memory/core/services/note_authorization.dart';
+import 'package:notehaven/core/services/note_authorization.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/privacy_fixture.dart';

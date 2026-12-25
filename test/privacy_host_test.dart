@@ -1,7 +1,7 @@
-import 'package:digital_memory/core/services/lock_service.dart';
-import 'package:digital_memory/core/services/note_authorization.dart';
-import 'package:digital_memory/presentation/view_models/di.dart';
-import 'package:digital_memory/presentation/widgets/privacy_host.dart';
+import 'package:notehaven/core/services/lock_service.dart';
+import 'package:notehaven/core/services/note_authorization.dart';
+import 'package:notehaven/presentation/view_models/di.dart';
+import 'package:notehaven/presentation/widgets/privacy_host.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

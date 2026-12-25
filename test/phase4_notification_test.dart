@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'package:timezone/timezone.dart' as tz;
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:digital_memory/core/services/notification_sync_service.dart';
+import 'package:notehaven/core/services/notification_sync_service.dart';
 import 'support/phase1_fixtures.dart';
 
 class FakeNotifications implements FlutterLocalNotificationsPlugin {

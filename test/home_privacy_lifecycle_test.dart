@@ -1,13 +1,13 @@
 import 'dart:async';
 
-import 'package:digital_memory/core/services/note_authorization.dart';
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
-import 'package:digital_memory/domain/entities/attachment_entity.dart';
-import 'package:digital_memory/domain/entities/note_entity.dart';
-import 'package:digital_memory/domain/repositories/note_repository.dart';
-import 'package:digital_memory/presentation/view_models/di.dart';
-import 'package:digital_memory/presentation/view_models/home_vm.dart';
-import 'package:digital_memory/presentation/views/home/widgets/home_dashboard.dart';
+import 'package:notehaven/core/services/note_authorization.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/domain/entities/attachment_entity.dart';
+import 'package:notehaven/domain/entities/note_entity.dart';
+import 'package:notehaven/domain/repositories/note_repository.dart';
+import 'package:notehaven/presentation/view_models/di.dart';
+import 'package:notehaven/presentation/view_models/home_vm.dart';
+import 'package:notehaven/presentation/views/home/widgets/home_dashboard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:cryptography/cryptography.dart';
-import 'package:digital_memory/core/services/note_authorization.dart';
-import 'package:digital_memory/data/local/databases/app_database.dart';
-import 'package:digital_memory/domain/entities/attachment_entity.dart';
+import 'package:notehaven/core/services/note_authorization.dart';
+import 'package:notehaven/data/local/databases/app_database.dart';
+import 'package:notehaven/domain/entities/attachment_entity.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 

@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:archive/archive.dart';
-import 'package:digital_memory/core/services/backup_service.dart';
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
-import 'package:digital_memory/domain/entities/attachment_entity.dart';
+import 'package:notehaven/core/services/backup_service.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/domain/entities/attachment_entity.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';

@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "digital_memory" "\0"
+            VALUE "CompanyName", "com.xenaquas" "\0"
+            VALUE "FileDescription", "NoteHaven" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "digital_memory" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2025 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "digital_memory.exe" "\0"
-            VALUE "ProductName", "digital_memory" "\0"
+            VALUE "InternalName", "notehaven" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Xenaquas. All rights reserved." "\0"
+            VALUE "OriginalFilename", "notehaven.exe" "\0"
+            VALUE "ProductName", "NoteHaven" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

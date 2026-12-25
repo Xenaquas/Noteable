@@ -1,6 +1,6 @@
-import 'package:digital_memory/data/sources/settings_local_source.dart';
-import 'package:digital_memory/presentation/view_models/di.dart';
-import 'package:digital_memory/presentation/views/settings/settings_screen.dart';
+import 'package:notehaven/data/sources/settings_local_source.dart';
+import 'package:notehaven/presentation/view_models/di.dart';
+import 'package:notehaven/presentation/views/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,7 +17,7 @@ void main() {
     prefs = await SharedPreferences.getInstance();
     PackageInfo.setMockInitialValues(
       appName: 'NoteHaven',
-      packageName: 'com.example.digital_memory',
+      packageName: 'com.xenaquas.notehaven',
       version: '1.4.2',
       buildNumber: '100',
       buildSignature: 'notehaven-signature',

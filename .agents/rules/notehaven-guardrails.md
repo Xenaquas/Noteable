@@ -15,7 +15,7 @@ description: Permanent architectural, privacy, UI layout, and verification guard
 ## 2. Non-Negotiable Privacy & Security Invariants
 
 - Never weaken or bypass `lib/core/services/note_authorization.dart`, `lock_service.dart`, `pin_store.dart`, `auth_service.dart`, or `lib/presentation/widgets/privacy_host.dart`.
-- Enforce fail-closed `FLAG_SECURE` capture protection in `android/app/src/main/kotlin/com/example/digital_memory/MainActivity.kt` for all private/authenticated/PIN/biometric/recovery routes, transitions, and recent-app snapshots (scoped `FLAG_SECURE` when proven fail-closed, or global `FLAG_SECURE` fallback).
+- Enforce fail-closed `FLAG_SECURE` capture protection in `android/app/src/main/kotlin/com/xenaquas/notehaven/MainActivity.kt` for all private/authenticated/PIN/biometric/recovery routes, transitions, and recent-app snapshots (scoped `FLAG_SECURE` when proven fail-closed, or global `FLAG_SECURE` fallback).
 - Keep `.github/workflows/flutter-privacy.yml` passing at all times.
 - Locked notes and their attachments must remain redacted via `ExcludeSemantics` and hidden from unauthenticated `SearchScreen`, `AttachmentsScreen`, `HomeDashboard`, and `_openVault` queries (including hiding `lockedCount` and empty/nonempty vault state before auth).
 

@@ -28,7 +28,8 @@ class PinStore {
   final SharedPreferences _prefs;
   final FlutterSecureStorage _storage;
   final DateTime Function() _now;
-  static const storageKey = 'noteable.pin.v2';
+  static const storageKey = 'notehaven.pin.v2';
+  static const _legacyV2VerifierKey = 'noteable.pin.v2';
   static const _oldVerifierKey = 'noteable.pin.v1';
   static const _legacyKey = 'app_pin';
   static const _iterations = 600000;
@@ -44,14 +45,18 @@ class PinStore {
 
   Future<Map<String, dynamic>?> _read() async {
     var raw = await _storage.read(key: storageKey);
-    var oldStoragePolicy = false;
+    var needsRewrite = false;
+    if (raw == null) {
+      raw = await _storage.read(key: _legacyV2VerifierKey);
+      needsRewrite = raw != null;
+    }
     if (raw == null) {
       raw = await _storage.read(
         key: _oldVerifierKey,
         iOptions: const IOSOptions(),
         mOptions: const MacOsOptions(),
       );
-      oldStoragePolicy = raw != null;
+      needsRewrite = raw != null;
     }
     if (raw != null) {
       final record = jsonDecode(raw) as Map<String, dynamic>;
@@ -63,15 +68,21 @@ class PinStore {
           record['blockedUntil'] is! int) {
         throw const FormatException('Invalid PIN credential');
       }
-      if (oldStoragePolicy) {
-        // Distinct key: verify the device-only replacement before deleting the
-        // migratable item. Never change accessibility in place: the installed
-        // Apple plugin deletes then adds when that attribute changes.
+      if (needsRewrite) {
+        // Distinct key: verify the NoteHaven replacement before deleting any
+        // legacy Noteable item. Never change accessibility in place: the
+        // installed Apple plugin deletes then adds when that attribute changes.
         await _write(record);
       }
       // Retry cleanup even when the replacement was committed by a previous,
-      // interrupted migration. The validated v2 record remains authoritative,
-      // including its failed-attempt counters.
+      // interrupted migration. The validated notehaven.pin.v2 record remains
+      // authoritative, including its failed-attempt counters.
+      if (await _storage.containsKey(key: _legacyV2VerifierKey)) {
+        await _storage.delete(key: _legacyV2VerifierKey);
+        if (await _storage.containsKey(key: _legacyV2VerifierKey)) {
+          throw StateError('PIN migration could not finish');
+        }
+      }
       if (await _storage.containsKey(
         key: _oldVerifierKey,
         iOptions: const IOSOptions(),
