@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_tokens.dart';
 import '../../../../core/services/note_authorization.dart';
+import '../../../../core/services/schedule_privacy.dart';
 import '../../../../data/local/databases/app_drift_database.dart';
 import '../../../../domain/entities/note_entity.dart';
 import '../../../view_models/di.dart';
@@ -48,15 +49,14 @@ List<Schedule> filterVisibleTodaySchedules(
   final windowEnd = today.add(const Duration(days: 2));
 
   final visible = schedules.where((event) {
-    final linkedId = event.noteId;
-    if (linkedId != null) {
-      if (notesLoading || notesError != null) return false;
-      final note = notesById[linkedId];
-      if (note == null) return false;
-      if (note.isLocked &&
-          !authorization.allows(linkedId, NoteOperation.read)) {
-        return false;
-      }
+    if (!isScheduleVisible(
+      event,
+      notesById,
+      authorization,
+      notesLoading: notesLoading,
+      notesError: notesError,
+    )) {
+      return false;
     }
     final startLocal = event.startAt.toLocal();
     final endLocal = event.endAt?.toLocal() ??
@@ -127,12 +127,8 @@ class HomeDashboard extends ConsumerWidget {
     final recentNotes = _recentNotes(notesVm.notes);
     final focusTasks = _focusToday(tasksVm.allTasks, now);
     final auth = ref.watch(noteAuthorizationProvider);
-    final vaultUnlocked = auth.vaultGranted;
     final todaySchedulesAsync = ref.watch(homeTodaySchedulesProvider);
     final publicNoteCount = notesVm.notes.where((note) => !note.isLocked).length;
-    final lockedCount = vaultUnlocked
-        ? notesVm.notes.where((note) => note.isLocked).length
-        : 0;
     final attachmentCount = notesVm.notes
         .where((note) => !note.isLocked)
         .fold<int>(
@@ -140,7 +136,15 @@ class HomeDashboard extends ConsumerWidget {
           (total, note) => total + notesVm.attachmentsFor(note.id).length,
         );
 
-    return LayoutBuilder(
+    return ListenableBuilder(
+      listenable: auth,
+      builder: (context, _) {
+        final vaultUnlocked = auth.vaultGranted;
+        final lockedCount = vaultUnlocked
+            ? notesVm.notes.where((note) => note.isLocked).length
+            : 0;
+
+        return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final largeText = MediaQuery.textScalerOf(context).scale(14) > 18.5;
@@ -255,6 +259,8 @@ class HomeDashboard extends ConsumerWidget {
             ),
           ),
         );
+      },
+    );
       },
     );
   }

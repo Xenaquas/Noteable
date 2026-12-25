@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_tokens.dart';
+import '../../core/services/note_authorization.dart';
 import '../../core/services/notification_sync_service.dart';
+import '../../core/services/schedule_privacy.dart';
 import '../../data/local/databases/app_drift_database.dart';
 import '../../domain/entities/note_entity.dart';
 import '../view_models/di.dart';
@@ -32,17 +34,22 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     with WidgetsBindingObserver {
   StreamSubscription<ReminderAlert>? _alertSub;
   StreamSubscription<NotificationTap>? _tapSub;
+  late final NoteAuthorization _authorization;
   Timer? _hideTimer;
   ReminderAlert? _activeAlert;
   Task? _activeTask;
   NoteEntity? _activeNote;
   Schedule? _activeSchedule;
+  NoteEntity? _activeScheduleLinkedNote;
+  bool _activeScheduleNoteFailed = false;
   bool _visible = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _authorization = ref.read(noteAuthorizationProvider);
+    _authorization.addListener(_onAuthorizationChanged);
     final service = ref.read(notificationSyncServiceProvider);
     service.enterForeground();
     _alertSub = service.foregroundAlerts.listen(_showAlert);
@@ -51,11 +58,19 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
 
   @override
   void dispose() {
+    _authorization.removeListener(_onAuthorizationChanged);
     WidgetsBinding.instance.removeObserver(this);
     _alertSub?.cancel();
     _tapSub?.cancel();
     _hideTimer?.cancel();
     super.dispose();
+  }
+
+  void _onAuthorizationChanged() {
+    if (!mounted) return;
+    if (_visible && _activeSchedule != null) {
+      setState(() {});
+    }
   }
 
   @override
@@ -74,6 +89,8 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     Task? task;
     NoteEntity? note;
     Schedule? schedule;
+    NoteEntity? scheduleLinkedNote;
+    var scheduleNoteFailed = false;
     if (alert.ownerType == 'task') {
       task = await _findTask(alert.ownerId);
       if (task == null || task.isCompleted) return;
@@ -83,6 +100,14 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
     } else if (alert.ownerType == 'schedule') {
       schedule = await _findSchedule(alert.ownerId);
       if (schedule == null) return;
+      final linkedNoteId = schedule.noteId;
+      if (linkedNoteId != null) {
+        try {
+          scheduleLinkedNote = await _findNote(linkedNoteId);
+        } catch (_) {
+          scheduleNoteFailed = true;
+        }
+      }
     } else {
       return;
     }
@@ -92,6 +117,8 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
       _activeTask = task;
       _activeNote = note;
       _activeSchedule = schedule;
+      _activeScheduleLinkedNote = scheduleLinkedNote;
+      _activeScheduleNoteFailed = scheduleNoteFailed;
       _visible = true;
     });
     _resetAutoHide();
@@ -213,12 +240,15 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
             noteId: schedule.noteId,
             location: schedule.location,
           );
+      final scheduleVisible = _isActiveScheduleVisible(schedule);
       await _scheduleSnooze(
         ownerType: 'schedule',
         ownerId: schedule.id,
         fireAt: snoozeAt,
-        title: 'Schedule reminder',
-        body: "Schedule '${schedule.title}' starts now!",
+        title: scheduleVisible ? 'Schedule reminder' : 'Event reminder',
+        body: scheduleVisible
+            ? "Schedule '${schedule.title}' starts now!"
+            : 'A reminder is due. Open the app to view it.',
       );
     }
     if (mounted) {
@@ -270,6 +300,22 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
   String _noteTitle(NoteEntity note) {
     final title = note.title.trim();
     return title.isEmpty ? 'Untitled note' : title;
+  }
+
+  bool _isActiveScheduleVisible(Schedule schedule) {
+    final linkedId = schedule.noteId;
+    final notesById = <int, NoteEntity>{
+      if (linkedId != null && _activeScheduleLinkedNote != null)
+        linkedId: _activeScheduleLinkedNote!,
+    };
+    return isScheduleVisible(
+      schedule,
+      notesById,
+      _authorization,
+      notesError: _activeScheduleNoteFailed
+          ? StateError('linked note summary failed')
+          : null,
+    );
   }
 
   String _scheduleTitle(Schedule schedule) {
@@ -356,6 +402,9 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
       return "Note '${_noteTitle(_activeNote!)}' is due now!";
     }
     if (alert.ownerType == 'schedule' && _activeSchedule != null) {
+      if (!_isActiveScheduleVisible(_activeSchedule!)) {
+        return 'Event reminder starts now!';
+      }
       return "Schedule '${_scheduleTitle(_activeSchedule!)}' starts now!";
     }
     return 'Reminder due now!';
