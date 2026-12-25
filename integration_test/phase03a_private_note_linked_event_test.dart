@@ -188,10 +188,19 @@ void main() {
       );
       expect(find.text('SYNTH_03A_LINKED_PRIVATE_EVENT'), findsNothing);
 
-      final scheduleGranted = await auth.authorize(
+      // While blocked by relock, direct authorize() must still fail closed.
+      final blockedAuthorize = await auth.authorize(
         noteIds: [lockedNoteId],
         operation: NoteOperation.read,
         authenticate: () => pins.verifyPin(syntheticPin),
+      );
+      expect(blockedAuthorize, isFalse);
+      expect(find.text('SYNTH_03A_LINKED_PRIVATE_EVENT'), findsNothing);
+
+      // Re-authenticate via resume() to lift the relock block and restore the
+      // scoped read grant for the linked private note.
+      final scheduleGranted = await auth.resume(
+        () => pins.verifyPin(syntheticPin),
       );
       expect(scheduleGranted, isTrue);
       await waitFor(
