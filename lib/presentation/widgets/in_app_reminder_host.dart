@@ -43,6 +43,7 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
   NoteEntity? _activeScheduleLinkedNote;
   bool _activeScheduleNoteFailed = false;
   bool _visible = false;
+  bool _snoozing = false;
 
   @override
   void initState() {
@@ -194,74 +195,72 @@ class _InAppReminderHostState extends ConsumerState<InAppReminderHost>
 
   Future<void> _snooze() async {
     final alert = _activeAlert;
-    if (alert == null) return;
-    final snoozeAt = DateTime.now().add(const Duration(minutes: 10));
-    if (alert.ownerType == 'task') {
-      final task = _activeTask;
-      if (task == null) return;
-      await ref
-          .read(tasksVmProvider)
-          .saveTask(
-            id: task.id,
-            title: task.title,
-            description: task.description,
-            dueAt: task.dueAt?.toLocal(),
-            reminderAt: snoozeAt,
-            priority: task.priority,
-            noteId: task.noteId,
-            isCompleted: task.isCompleted,
-            sortIndex: task.sortIndex,
-          );
-    } else if (alert.ownerType == 'note') {
-      final note = _activeNote;
-      if (note == null || note.id == null) return;
-      await _scheduleSnooze(
-        ownerType: 'note',
-        ownerId: note.id!,
-        fireAt: snoozeAt,
-        title: 'Note due now',
-        body: "Note '${_noteTitle(note)}' is due now!",
-      );
-    } else if (alert.ownerType == 'schedule') {
-      final schedule = _activeSchedule;
-      if (schedule == null) return;
-      await ref
-          .read(scheduleRepoProvider)
-          .upsertSchedule(
-            id: schedule.id,
-            title: schedule.title,
-            description: schedule.description,
-            startAtUtc: schedule.startAt,
-            endAtUtc: schedule.endAt,
-            isAllDay: schedule.isAllDay,
-            recurrenceRule: schedule.recurrenceRule,
-            reminderAtUtc: snoozeAt.toUtc(),
-            notificationId: schedule.notificationId,
-            noteId: schedule.noteId,
-            location: schedule.location,
-          );
-      final scheduleVisible = _isActiveScheduleVisible(schedule);
-      await _scheduleSnooze(
-        ownerType: 'schedule',
-        ownerId: schedule.id,
-        fireAt: snoozeAt,
-        title: scheduleVisible ? 'Schedule reminder' : 'Event reminder',
-        body: scheduleVisible
-            ? "Schedule '${schedule.title}' starts now!"
-            : 'A reminder is due. Open the app to view it.',
-      );
+    if (alert == null || !_visible || _snoozing) return;
+    _snoozing = true;
+    try {
+      final snoozeAt = DateTime.now().add(const Duration(minutes: 10));
+      if (alert.ownerType == 'task') {
+        final task = _activeTask;
+        if (task == null) return;
+        await ref
+            .read(tasksVmProvider)
+            .saveTask(
+              id: task.id,
+              title: task.title,
+              description: task.description,
+              dueAt: task.dueAt?.toLocal(),
+              reminderAt: snoozeAt,
+              priority: task.priority,
+              noteId: task.noteId,
+              isCompleted: task.isCompleted,
+              sortIndex: task.sortIndex,
+            );
+      } else if (alert.ownerType == 'note') {
+        final note = _activeNote;
+        if (note == null || note.id == null) return;
+        await _scheduleSnooze(
+          ownerType: 'note',
+          ownerId: note.id!,
+          fireAt: snoozeAt,
+          title: 'Note due now',
+          body: "Note '${_noteTitle(note)}' is due now!",
+        );
+      } else if (alert.ownerType == 'schedule') {
+        final schedule = _activeSchedule;
+        if (schedule == null) return;
+        // ScheduleRepository.upsertSchedule atomically syncs the single
+        // reminder row and reconciles redacted OS notifications; avoid
+        // duplicating via _scheduleSnooze.
+        await ref
+            .read(scheduleRepoProvider)
+            .upsertSchedule(
+              id: schedule.id,
+              title: schedule.title,
+              description: schedule.description,
+              startAtUtc: schedule.startAt,
+              endAtUtc: schedule.endAt,
+              isAllDay: schedule.isAllDay,
+              recurrenceRule: schedule.recurrenceRule,
+              reminderAtUtc: snoozeAt.toUtc(),
+              notificationId: schedule.notificationId,
+              noteId: schedule.noteId,
+              location: schedule.location,
+            );
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Snoozed for 10 minutes.'),
+            behavior: SnackBarBehavior.floating,
+            margin: AppShellInsets.floatingActionSnackBarMargin(context),
+          ),
+          snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+        );
+      }
+      _dismissBanner();
+    } finally {
+      _snoozing = false;
     }
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Snoozed for 10 minutes.'),
-          behavior: SnackBarBehavior.floating,
-          margin: AppShellInsets.floatingActionSnackBarMargin(context),
-        ),
-        snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
-      );
-    }
-    _dismissBanner();
   }
 
   Future<void> _scheduleSnooze({

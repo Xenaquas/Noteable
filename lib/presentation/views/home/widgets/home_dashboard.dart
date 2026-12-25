@@ -21,9 +21,15 @@ final homeTodaySchedulesProvider = FutureProvider.autoDispose<List<Schedule>>((
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   final windowEnd = today.add(const Duration(days: 2));
+  // Pad the UTC query window by +/-1 day so canonical UTC-midnight all-day
+  // events are never dropped across positive/negative timezone offsets;
+  // filterVisibleTodaySchedules enforces the exact local calendar window.
   return ref
       .read(scheduleRepoProvider)
-      .betweenUtc(today.toUtc(), windowEnd.toUtc());
+      .betweenUtc(
+        today.subtract(const Duration(days: 1)).toUtc(),
+        windowEnd.add(const Duration(days: 1)).toUtc(),
+      );
 });
 
 /// Filters events for the Home Today view:
@@ -65,13 +71,9 @@ List<Schedule> filterVisibleTodaySchedules(
                 .add(const Duration(days: 1))
             : startLocal);
     if (event.isAllDay) {
-      final startDay = DateTime(
-        startLocal.year,
-        startLocal.month,
-        startLocal.day,
-      );
+      final startDay = _allDayCalendarDate(event.startAt);
       final endDay = event.endAt != null
-          ? DateTime(endLocal.year, endLocal.month, endLocal.day)
+          ? _allDayCalendarDate(event.endAt!)
           : startDay.add(const Duration(days: 1));
       return endDay.isAfter(today) && startDay.isBefore(windowEnd);
     }
@@ -85,6 +87,70 @@ List<Schedule> filterVisibleTodaySchedules(
     return a.id.compareTo(b.id);
   });
   return visible.take(4).toList();
+}
+
+/// Resolves the calendar date for an all-day schedule timestamp.
+///
+/// Canonical all-day events are persisted at exact UTC midnight
+/// (`YYYY-MM-DDT00:00:00Z`) and must keep their calendar date across all
+/// timezone offsets. Non-midnight timestamps fall back to local calendar date.
+DateTime _allDayCalendarDate(DateTime value) {
+  final utc = value.toUtc();
+  if (utc.hour == 0 &&
+      utc.minute == 0 &&
+      utc.second == 0 &&
+      utc.millisecond == 0 &&
+      utc.microsecond == 0) {
+    return DateTime(utc.year, utc.month, utc.day);
+  }
+  final local = value.toLocal();
+  return DateTime(local.year, local.month, local.day);
+}
+
+/// Filters and orders tasks for the Home Focus Today section using exact local
+/// calendar-day boundaries without mutating any task record:
+/// - Active tasks due today or overdue come first (earliest due, then priority).
+/// - Completed tasks due today follow so users retain completion context.
+List<Task> filterFocusTodayTasks(List<Task> tasks, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day);
+  final tomorrow = today.add(const Duration(days: 1));
+
+  bool dueToday(Task task) {
+    final due = task.dueAt?.toLocal();
+    if (due == null) return false;
+    return !due.isBefore(today) && due.isBefore(tomorrow);
+  }
+
+  bool overdue(Task task) {
+    final due = task.dueAt?.toLocal();
+    return due != null && due.isBefore(today) && !task.isCompleted;
+  }
+
+  int compareDue(Task a, Task b) {
+    final aDue = a.dueAt?.toLocal();
+    final bDue = b.dueAt?.toLocal();
+    if (aDue == null && bDue == null) return 0;
+    if (aDue == null) return 1;
+    if (bDue == null) return -1;
+    final due = aDue.compareTo(bDue);
+    if (due != 0) return due;
+    final byPriority = a.priority.compareTo(b.priority);
+    if (byPriority != 0) return byPriority;
+    return a.id.compareTo(b.id);
+  }
+
+  final active =
+      tasks
+          .where(
+            (task) => !task.isCompleted && (dueToday(task) || overdue(task)),
+          )
+          .toList()
+        ..sort(compareDue);
+  final completed =
+      tasks.where((task) => task.isCompleted && dueToday(task)).toList()
+        ..sort(compareDue);
+
+  return [...active, ...completed].take(5).toList();
 }
 
 /// Home / All dashboard.
@@ -103,6 +169,7 @@ class HomeDashboard extends ConsumerWidget {
     this.onShowSchedule,
     required this.onCreateNote,
     required this.onCreateTask,
+    this.onCreateEvent,
     required this.onOpenAttachments,
     required this.onOpenVault,
     required this.onRefresh,
@@ -115,6 +182,7 @@ class HomeDashboard extends ConsumerWidget {
   final VoidCallback? onShowSchedule;
   final VoidCallback onCreateNote;
   final VoidCallback onCreateTask;
+  final VoidCallback? onCreateEvent;
   final VoidCallback onOpenAttachments;
   final VoidCallback onOpenVault;
   final Future<void> Function() onRefresh;
@@ -125,7 +193,7 @@ class HomeDashboard extends ConsumerWidget {
     final tasksVm = ref.watch(tasksVmProvider);
     final now = DateTime.now();
     final recentNotes = _recentNotes(notesVm.notes);
-    final focusTasks = _focusToday(tasksVm.allTasks, now);
+    final focusTasks = filterFocusTodayTasks(tasksVm.allTasks, now);
     final auth = ref.watch(noteAuthorizationProvider);
     final todaySchedulesAsync = ref.watch(homeTodaySchedulesProvider);
     final publicNoteCount = notesVm.notes.where((note) => !note.isLocked).length;
@@ -163,6 +231,7 @@ class HomeDashboard extends ConsumerWidget {
 
         final focusSection = _FocusTodaySection(
           tasks: focusTasks,
+          now: now,
           isLoading: tasksVm.isLoading,
           error: tasksVm.error,
           onOpenTask: (task) => onOpenTaskEditor(task: task),
@@ -180,6 +249,7 @@ class HomeDashboard extends ConsumerWidget {
           authorization: auth,
           now: now,
           onSeeAll: onShowSchedule,
+          onCreateEvent: onCreateEvent,
           onRetry: () => ref.invalidate(homeTodaySchedulesProvider),
         );
 
@@ -315,46 +385,6 @@ class HomeDashboard extends ConsumerWidget {
         return bDate.compareTo(aDate);
       });
     return sorted.take(4).toList();
-  }
-
-  List<Task> _focusToday(List<Task> tasks, DateTime now) {
-    final today = DateTime(now.year, now.month, now.day);
-    final tomorrow = today.add(const Duration(days: 1));
-
-    bool dueToday(Task task) {
-      final due = task.dueAt?.toLocal();
-      if (due == null) return false;
-      return !due.isBefore(today) && due.isBefore(tomorrow);
-    }
-
-    bool overdue(Task task) {
-      final due = task.dueAt?.toLocal();
-      return due != null && due.isBefore(today) && !task.isCompleted;
-    }
-
-    int compareDue(Task a, Task b) {
-      final aDue = a.dueAt?.toLocal();
-      final bDue = b.dueAt?.toLocal();
-      if (aDue == null && bDue == null) return 0;
-      if (aDue == null) return 1;
-      if (bDue == null) return -1;
-      final due = aDue.compareTo(bDue);
-      if (due != 0) return due;
-      return a.priority.compareTo(b.priority);
-    }
-
-    final active =
-        tasks
-            .where(
-              (task) => !task.isCompleted && (dueToday(task) || overdue(task)),
-            )
-            .toList()
-          ..sort(compareDue);
-    final completed =
-        tasks.where((task) => task.isCompleted && dueToday(task)).toList()
-          ..sort(compareDue);
-
-    return [...active, ...completed].take(5).toList();
   }
 }
 
@@ -900,7 +930,7 @@ class _RecentNotesEmpty extends StatelessWidget {
           FilledButton.tonalIcon(
             onPressed: onCreateNote,
             style: FilledButton.styleFrom(
-              minimumSize: const Size(48, 44),
+              minimumSize: const Size(48, 48),
               shape: const StadiumBorder(),
             ),
             icon: const Icon(Icons.edit_outlined, size: 18),
@@ -940,6 +970,7 @@ class _RecentNotesSkeleton extends StatelessWidget {
 class _FocusTodaySection extends StatelessWidget {
   const _FocusTodaySection({
     required this.tasks,
+    required this.now,
     required this.isLoading,
     required this.error,
     required this.onOpenTask,
@@ -950,6 +981,7 @@ class _FocusTodaySection extends StatelessWidget {
   });
 
   final List<Task> tasks;
+  final DateTime now;
   final bool isLoading;
   final Object? error;
   final ValueChanged<Task> onOpenTask;
@@ -1003,6 +1035,7 @@ class _FocusTodaySection extends StatelessWidget {
                         ),
                       _FocusTaskRow(
                         task: tasks[i],
+                        now: now,
                         onOpen: () => onOpenTask(tasks[i]),
                         onToggle: () => onToggle(tasks[i]),
                       ),
@@ -1018,11 +1051,13 @@ class _FocusTodaySection extends StatelessWidget {
 class _FocusTaskRow extends StatelessWidget {
   const _FocusTaskRow({
     required this.task,
+    required this.now,
     required this.onOpen,
     required this.onToggle,
   });
 
   final Task task;
+  final DateTime now;
   final VoidCallback onOpen;
   final VoidCallback onToggle;
 
@@ -1035,7 +1070,7 @@ class _FocusTaskRow extends StatelessWidget {
     final overdue =
         due != null &&
         !task.isCompleted &&
-        due.isBefore(DateTime.now().subtract(const Duration(minutes: 1)));
+        due.isBefore(now.subtract(const Duration(minutes: 1)));
 
     return Material(
       color: Colors.transparent,
@@ -1178,7 +1213,6 @@ class _FocusTaskRow extends StatelessWidget {
   String _dueLabel(BuildContext context, DateTime? due, bool completed) {
     if (completed) return 'Completed';
     if (due == null) return 'No date';
-    final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final dueDate = DateTime(due.year, due.month, due.day);
     final time = TimeOfDay.fromDateTime(due).format(context);
@@ -1229,7 +1263,7 @@ class _FocusEmpty extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  'Add a high-priority task.',
+                  'Tasks due today or overdue appear here.',
                   style: textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -1238,7 +1272,7 @@ class _FocusEmpty extends StatelessWidget {
                 TextButton(
                   onPressed: onAddTask,
                   style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 40),
+                    minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     foregroundColor: colors.primary,
                   ),
@@ -1511,7 +1545,7 @@ class _InlineError extends StatelessWidget {
           ),
           TextButton(
             onPressed: onRetry,
-            style: TextButton.styleFrom(minimumSize: const Size(48, 40)),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             child: const Text('Retry'),
           ),
         ],
@@ -1529,6 +1563,7 @@ class _UpcomingScheduleSection extends StatelessWidget {
     required this.authorization,
     required this.now,
     required this.onSeeAll,
+    this.onCreateEvent,
     required this.onRetry,
   });
 
@@ -1539,6 +1574,7 @@ class _UpcomingScheduleSection extends StatelessWidget {
   final NoteAuthorization authorization;
   final DateTime now;
   final VoidCallback? onSeeAll;
+  final VoidCallback? onCreateEvent;
   final VoidCallback onRetry;
 
   @override
@@ -1574,10 +1610,7 @@ class _UpcomingScheduleSection extends StatelessWidget {
           ),
           clipBehavior: Clip.antiAlias,
           child: items.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Loading schedule…'),
-            ),
+            loading: () => const _UpcomingScheduleSkeleton(),
             error: (_, _) => _InlineError(
               message: 'Schedule could not be loaded.',
               onRetry: onRetry,
@@ -1585,11 +1618,35 @@ class _UpcomingScheduleSection extends StatelessWidget {
             data: (events) => events.isEmpty
                 ? Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Text(
-                      'No events scheduled for today or tomorrow.',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'No events scheduled for today or tomorrow.',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: colors.onSurfaceVariant),
+                        ),
+                        if (onCreateEvent != null) ...[
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: onCreateEvent,
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              foregroundColor: colors.primary,
+                            ),
+                            child: const Text(
+                              'Add event',
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   )
                 : Column(
@@ -1634,7 +1691,9 @@ class _UpcomingScheduleRow extends StatelessWidget {
     final startLocal = event.startAt.toLocal();
     final today = DateTime(now.year, now.month, now.day);
     final tomorrow = today.add(const Duration(days: 1));
-    final startDay = DateTime(startLocal.year, startLocal.month, startLocal.day);
+    final startDay = event.isAllDay
+        ? _allDayCalendarDate(event.startAt)
+        : DateTime(startLocal.year, startLocal.month, startLocal.day);
     final dayPrefix = startDay == tomorrow
         ? 'Tomorrow · '
         : startDay.isBefore(today)
@@ -1650,55 +1709,118 @@ class _UpcomingScheduleRow extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final timeLabel = _timeLabel(context);
     final title = event.title.trim().isEmpty ? 'Untitled event' : event.title;
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 52),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            children: [
-              Icon(
-                event.isAllDay
-                    ? Icons.calendar_today_outlined
-                    : Icons.schedule_rounded,
-                size: 18,
-                color: colors.primary,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      timeLabel,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (onTap != null)
+    return Semantics(
+      button: onTap != null,
+      label: '$title, $timeLabel',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
                 Icon(
-                  Icons.chevron_right_rounded,
+                  event.isAllDay
+                      ? Icons.calendar_today_outlined
+                      : Icons.schedule_rounded,
                   size: 18,
-                  color: colors.onSurfaceVariant,
+                  color: colors.primary,
                 ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        timeLabel,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (onTap != null)
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: colors.onSurfaceVariant,
+                  ),
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _UpcomingScheduleSkeleton extends StatelessWidget {
+  const _UpcomingScheduleSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      label: 'Loading upcoming schedule',
+      excludeSemantics: true,
+      child: Column(
+        children: [
+          for (var i = 0; i < 2; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          height: 12,
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: colors.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          height: 10,
+                          width: 96,
+                          decoration: BoxDecoration(
+                            color: colors.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

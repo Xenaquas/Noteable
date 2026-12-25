@@ -46,7 +46,13 @@ void main() {
       () => find.widgetWithText(ListTile, 'Save').evaluate().isNotEmpty,
     );
     await tester.tap(find.widgetWithText(ListTile, 'Save'));
-    await waitFor(tester, () => find.text('Saved').evaluate().isNotEmpty);
+    await waitFor(
+      tester,
+      () =>
+          find.text('Saved').evaluate().isNotEmpty &&
+          find.widgetWithText(ListTile, 'Save').evaluate().isEmpty &&
+          find.byTooltip('Back').hitTestable().evaluate().isNotEmpty,
+    );
     await tester.tap(find.byTooltip('Back'));
     await waitFor(
       tester,
