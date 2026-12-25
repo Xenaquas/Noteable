@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:digital_memory/data/local/databases/app_database.dart';
-import 'package:digital_memory/data/repositories/note_repository.dart';
-import 'package:digital_memory/core/services/note_authorization.dart';
+import 'package:notehaven/data/local/databases/app_database.dart';
+import 'package:notehaven/data/repositories/note_repository.dart';
+import 'package:notehaven/core/services/note_authorization.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';

@@ -30,7 +30,7 @@ class CaptureProtectionService {
     }
   }
 
-  static const MethodChannel _channel = MethodChannel('noteable/privacy_capture');
+  static const MethodChannel _channel = MethodChannel('notehaven/privacy_capture');
 
   late final Future<bool> Function(bool secure, int epoch, int generation)
   _setNativeSecure;

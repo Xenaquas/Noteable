@@ -110,7 +110,7 @@ class PrivacySecurityScreen extends StatelessWidget {
                       headline:
                           'Backups exported from the app are encrypted (AES-GCM + Argon2id).',
                       details:
-                          'Exported workspace archive files (.nhbackup) are cryptographically sealed with authenticated AES-256-GCM encryption. Keys are derived from your separate backup passphrase using memory-hard Argon2id key derivation, preventing unauthorized offline extraction.',
+                          'Exported workspace archive files (.nblbackup) are cryptographically sealed with authenticated AES-256-GCM encryption. Keys are derived from your separate backup passphrase using memory-hard Argon2id key derivation, preventing unauthorized offline extraction.',
                     ),
                     const SizedBox(height: 14),
 

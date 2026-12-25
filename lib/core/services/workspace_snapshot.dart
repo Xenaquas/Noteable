@@ -142,7 +142,7 @@ class WorkspaceSnapshot {
     }
     return {
       'manifest': {
-        'format': 'noteable.workspace',
+        'format': 'notehaven.workspace',
         'formatVersion': 1,
         'appVersion': '1.0.0+1',
         'schemas': {'notes': 2, 'productivity': 3},
@@ -169,7 +169,8 @@ class WorkspaceSnapshot {
       if (!{10, 11}.contains(manifest.length) ||
           (manifest.length == 11 && !manifest.containsKey('preferenceCount')) ||
           manifest['mediaBytes'] is! int ||
-          manifest['format'] != 'noteable.workspace' ||
+          (manifest['format'] != 'notehaven.workspace' &&
+              manifest['format'] != 'noteable.workspace') ||
           manifest['formatVersion'] != 1 ||
           schema.length != 2 ||
           schema['notes'] != 2 ||

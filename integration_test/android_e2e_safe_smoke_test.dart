@@ -1,6 +1,6 @@
-import 'package:digital_memory/main.dart' as app;
-import 'package:digital_memory/presentation/views/home/home_screen.dart';
-import 'package:digital_memory/presentation/views/note_editor/note_editor_screen.dart';
+import 'package:notehaven/main.dart' as app;
+import 'package:notehaven/presentation/views/home/home_screen.dart';
+import 'package:notehaven/presentation/views/note_editor/note_editor_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';

@@ -7,10 +7,10 @@ import 'owned_media_store.dart';
 
 /// Reports success only after reading back exact encrypted destination bytes.
 class EncryptedBackupDestination {
-  static const _channel = MethodChannel('noteable/backup_io');
+  static const _channel = MethodChannel('notehaven/backup_io');
   static Future<String?> save(File source) async {
     final digest = await OwnedMediaStore.digest(source);
-    final name = 'noteable_${DateTime.now().millisecondsSinceEpoch}.nblbackup';
+    final name = 'notehaven_${DateTime.now().millisecondsSinceEpoch}.nblbackup';
     if (Platform.isAndroid) {
       return _channel.invokeMethod<String>('saveEncryptedBackup', {
         'sourcePath': source.path,

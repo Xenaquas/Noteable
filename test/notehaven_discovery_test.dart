@@ -1,8 +1,8 @@
-import 'package:digital_memory/data/local/databases/app_database.dart';
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
-import 'package:digital_memory/presentation/view_models/home_vm.dart';
-import 'package:digital_memory/presentation/views/home/home_screen.dart';
-import 'package:digital_memory/presentation/views/search/search_screen.dart';
+import 'package:notehaven/data/local/databases/app_database.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/presentation/view_models/home_vm.dart';
+import 'package:notehaven/presentation/views/home/home_screen.dart';
+import 'package:notehaven/presentation/views/search/search_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

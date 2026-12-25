@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:digital_memory/data/local/databases/app_database.dart';
-import 'package:digital_memory/domain/entities/note_entity.dart';
-import 'package:digital_memory/presentation/views/note_editor/note_editor_screen.dart';
+import 'package:notehaven/data/local/databases/app_database.dart';
+import 'package:notehaven/domain/entities/note_entity.dart';
+import 'package:notehaven/presentation/views/note_editor/note_editor_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_test/flutter_test.dart';

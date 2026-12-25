@@ -1,15 +1,15 @@
 import 'dart:io';
 import 'dart:ui' as ui;
-import 'package:digital_memory/core/services/workspace_access.dart';
-import 'package:digital_memory/core/themes/app_theme.dart';
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
-import 'package:digital_memory/data/sources/settings_local_source.dart';
-import 'package:digital_memory/presentation/view_models/app_settings_vm.dart';
-import 'package:digital_memory/presentation/view_models/di.dart';
-import 'package:digital_memory/presentation/shell/adaptive_navigation.dart';
-import 'package:digital_memory/presentation/views/home/home_screen.dart';
-import 'package:digital_memory/presentation/views/note_editor/note_editor_screen.dart';
-import 'package:digital_memory/presentation/views/settings/settings_screen.dart';
+import 'package:notehaven/core/services/workspace_access.dart';
+import 'package:notehaven/core/themes/app_theme.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/data/sources/settings_local_source.dart';
+import 'package:notehaven/presentation/view_models/app_settings_vm.dart';
+import 'package:notehaven/presentation/view_models/di.dart';
+import 'package:notehaven/presentation/shell/adaptive_navigation.dart';
+import 'package:notehaven/presentation/views/home/home_screen.dart';
+import 'package:notehaven/presentation/views/note_editor/note_editor_screen.dart';
+import 'package:notehaven/presentation/views/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter/rendering.dart';
@@ -27,8 +27,8 @@ void main() {
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
     PackageInfo.setMockInitialValues(
-      appName: 'Digital Memory',
-      packageName: 'com.example.digital_memory',
+      appName: 'NoteHaven',
+      packageName: 'com.xenaquas.notehaven',
       version: '2.5.0',
       buildNumber: '42',
       buildSignature: 'test-signature',

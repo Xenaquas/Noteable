@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:digital_memory/core/services/backup_archive.dart';
+import 'package:notehaven/core/services/backup_archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

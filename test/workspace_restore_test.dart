@@ -1,17 +1,17 @@
-import 'package:digital_memory/core/services/pin_store.dart';
-import 'package:digital_memory/core/services/restore_journal.dart';
-import 'package:digital_memory/core/services/workspace_access.dart';
+import 'package:notehaven/core/services/pin_store.dart';
+import 'package:notehaven/core/services/restore_journal.dart';
+import 'package:notehaven/core/services/workspace_access.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:digital_memory/core/services/backup_service.dart';
-import 'package:digital_memory/core/services/note_authorization.dart';
-import 'package:digital_memory/core/services/workspace_restore.dart';
-import 'package:digital_memory/data/local/databases/app_database.dart';
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
-import 'package:digital_memory/data/repositories/note_repository.dart';
+import 'package:notehaven/core/services/backup_service.dart';
+import 'package:notehaven/core/services/note_authorization.dart';
+import 'package:notehaven/core/services/workspace_restore.dart';
+import 'package:notehaven/data/local/databases/app_database.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/data/repositories/note_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

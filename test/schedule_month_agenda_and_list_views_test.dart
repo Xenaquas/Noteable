@@ -2,22 +2,22 @@ import 'dart:async';
 import 'dart:io';
 
 // unused import removed
-import 'package:digital_memory/core/services/note_authorization.dart';
-import 'package:digital_memory/core/services/notification_sync_service.dart';
-import 'package:digital_memory/core/themes/app_theme.dart';
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
-import 'package:digital_memory/data/repositories/note_repository.dart';
-import 'package:digital_memory/data/repositories/reminder_repository.dart';
-import 'package:digital_memory/data/repositories/schedule_repository.dart';
-import 'package:digital_memory/data/repositories/task_repository.dart';
-import 'package:digital_memory/domain/entities/note_entity.dart';
-import 'package:digital_memory/domain/entities/attachment_entity.dart';
+import 'package:notehaven/core/services/note_authorization.dart';
+import 'package:notehaven/core/services/notification_sync_service.dart';
+import 'package:notehaven/core/themes/app_theme.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/data/repositories/note_repository.dart';
+import 'package:notehaven/data/repositories/reminder_repository.dart';
+import 'package:notehaven/data/repositories/schedule_repository.dart';
+import 'package:notehaven/data/repositories/task_repository.dart';
+import 'package:notehaven/domain/entities/note_entity.dart';
+import 'package:notehaven/domain/entities/attachment_entity.dart';
 // unused import removed
-import 'package:digital_memory/core/services/workspace_access.dart';
-import 'package:digital_memory/presentation/view_models/di.dart';
-import 'package:digital_memory/presentation/view_models/tasks_vm.dart';
-import 'package:digital_memory/presentation/views/home/widgets/schedule_workspace_components.dart';
-import 'package:digital_memory/presentation/views/schedule/schedule_tab.dart';
+import 'package:notehaven/core/services/workspace_access.dart';
+import 'package:notehaven/presentation/view_models/di.dart';
+import 'package:notehaven/presentation/view_models/tasks_vm.dart';
+import 'package:notehaven/presentation/views/home/widgets/schedule_workspace_components.dart';
+import 'package:notehaven/presentation/views/schedule/schedule_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

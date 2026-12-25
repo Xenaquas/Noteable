@@ -6,12 +6,13 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../constants/app_constants.dart';
 import 'owned_media_store.dart';
 import 'workspace_access.dart';
 import 'workspace_snapshot.dart';
 
 class RestoreDurability {
-  static const _channel = MethodChannel('noteable/backup_io');
+  static const _channel = MethodChannel('notehaven/backup_io');
   static Future<void> syncDirectory(Directory directory) async {
     if (Platform.isAndroid) {
       await _channel.invokeMethod<void>('syncDirectory', {
@@ -32,10 +33,17 @@ class RestoreDurability {
 class RestoreJournal {
   RestoreJournal._(this.database);
   final Database database;
-  static const fileName = 'noteable_restore_journal.db';
+  static const fileName = 'notehaven_restore_journal.db';
+  static const legacyFileName = 'noteable_restore_journal.db';
   static Future<RestoreJournal> open(Directory root) async {
     await root.create(recursive: true);
-    final file = File(p.join(root.path, fileName));
+    final file = File(
+      AppConstants.resolveDatabasePath(
+        root.path,
+        primary: fileName,
+        legacy: legacyFileName,
+      ),
+    );
     if (await FileSystemEntity.type(file.path, followLinks: false) ==
         FileSystemEntityType.link) {
       throw const FormatException('Unsafe recovery journal.');
@@ -356,8 +364,20 @@ class RestoreRecovery {
         );
       }
     }
-    final noteFile = File(p.join(root.path, 'second_brain.db'));
-    final driftFile = File(p.join(root.path, 'second_brain_drift.db'));
+    final noteFile = File(
+      AppConstants.resolveDatabasePath(
+        root.path,
+        primary: AppConstants.databaseName,
+        legacy: AppConstants.legacyDatabaseName,
+      ),
+    );
+    final driftFile = File(
+      AppConstants.resolveDatabasePath(
+        root.path,
+        primary: AppConstants.driftDatabaseName,
+        legacy: AppConstants.legacyDriftDatabaseName,
+      ),
+    );
     if (!await noteFile.exists() || !await driftFile.exists()) {
       throw const FormatException(
         'Workspace database missing; recovery copies retained.',

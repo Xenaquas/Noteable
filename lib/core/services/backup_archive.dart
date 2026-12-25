@@ -8,7 +8,10 @@ import 'package:flutter/foundation.dart';
 class BackupArchive {
   static const maxPlainBytes = 64 * 1024 * 1024;
   static const maxEnvelopeBytes = maxPlainBytes + 4096;
-  static final _magic = ascii.encode('NOTEABLE1\n');
+  static final _magic = ascii.encode('NOTEHAVEN1\n');
+  static final _legacyMagic = ascii.encode('NOTEABLE1\n');
+  static const _format = 'notehaven.workspace';
+  static const _legacyFormat = 'noteable.workspace';
 
   static void validatePassphrase(String password) {
     final bytes = utf8.encode(password);
@@ -65,7 +68,7 @@ class BackupArchive {
     final nonce = _random(12);
     final header = utf8.encode(
       jsonEncode({
-        'format': 'noteable.workspace',
+        'format': _format,
         'version': 1,
         'cipher': 'aes-256-gcm',
         'kdf': 'argon2id',
@@ -100,26 +103,32 @@ class BackupArchive {
 
   static Future<Map<String, dynamic>> _open((Uint8List, String) request) async {
     final bytes = request.$1;
-    if (bytes.length < _magic.length + 4 + 16 ||
-        bytes.length > maxEnvelopeBytes ||
-        !listEquals(bytes.sublist(0, _magic.length), _magic)) {
+    List<int>? magic;
+    if (bytes.length >= _magic.length + 4 + 16 &&
+        listEquals(bytes.sublist(0, _magic.length), _magic)) {
+      magic = _magic;
+    } else if (bytes.length >= _legacyMagic.length + 4 + 16 &&
+        listEquals(bytes.sublist(0, _legacyMagic.length), _legacyMagic)) {
+      magic = _legacyMagic;
+    }
+    if (magic == null || bytes.length > maxEnvelopeBytes) {
       throw const FormatException('Unsupported or truncated backup container.');
     }
     final headerSize = ByteData.sublistView(
       bytes,
-      _magic.length,
-      _magic.length + 4,
+      magic.length,
+      magic.length + 4,
     ).getUint32(0, Endian.big);
-    final end = _magic.length + 4 + headerSize;
+    final end = magic.length + 4 + headerSize;
     if (headerSize > 2048 || headerSize < 2 || end + 16 > bytes.length) {
       throw const FormatException('Invalid backup header.');
     }
     try {
       final header =
-          jsonDecode(utf8.decode(bytes.sublist(_magic.length + 4, end)))
+          jsonDecode(utf8.decode(bytes.sublist(magic.length + 4, end)))
               as Map<String, dynamic>;
       if (header.length != 10 ||
-          header['format'] != 'noteable.workspace' ||
+          (header['format'] != _format && header['format'] != _legacyFormat) ||
           header['version'] != 1 ||
           header['cipher'] != 'aes-256-gcm' ||
           header['kdf'] != 'argon2id' ||

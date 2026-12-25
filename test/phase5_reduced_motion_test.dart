@@ -1,5 +1,5 @@
-import 'package:digital_memory/core/themes/app_theme.dart';
-import 'package:digital_memory/presentation/widgets/motion_aware_pickers.dart';
+import 'package:notehaven/core/themes/app_theme.dart';
+import 'package:notehaven/presentation/widgets/motion_aware_pickers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

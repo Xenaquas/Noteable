@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

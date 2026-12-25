@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/core/constants/app_constants.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
 import 'package:drift_dev/api/migrations_common.dart' show ValidationOptions;
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -179,8 +180,11 @@ const _schemaQuery =
     'SELECT type, name, sql FROM sqlite_master '
     "WHERE name NOT LIKE 'sqlite_%' AND sql IS NOT NULL ORDER BY rowid";
 
-String _path(Directory directory) =>
-    p.join(directory.path, 'second_brain_drift.db');
+String _path(Directory directory) => AppConstants.resolveDatabasePath(
+      directory.path,
+      primary: AppConstants.driftDatabaseName,
+      legacy: AppConstants.legacyDriftDatabaseName,
+    );
 
 _Rows _buildFixture(
   Directory directory,
@@ -189,7 +193,9 @@ _Rows _buildFixture(
   bool removeSort = false,
   bool removeNote = false,
 }) {
-  final raw = sqlite3.open(_path(directory));
+  final raw = sqlite3.open(
+    p.join(directory.path, AppConstants.legacyDriftDatabaseName),
+  );
   try {
     for (var i = 0; i < currentDdl.length; i++) {
       var sql = currentDdl[i];

@@ -1,9 +1,9 @@
-import 'package:digital_memory/core/services/workspace_restore.dart';
-import 'package:digital_memory/core/services/workspace_access.dart';
-import 'package:digital_memory/presentation/widgets/recovery_bootstrap.dart';
-import 'package:digital_memory/domain/entities/note_entity.dart';
+import 'package:notehaven/core/services/workspace_restore.dart';
+import 'package:notehaven/core/services/workspace_access.dart';
+import 'package:notehaven/presentation/widgets/recovery_bootstrap.dart';
+import 'package:notehaven/domain/entities/note_entity.dart';
 import 'package:flutter/services.dart';
-import 'package:digital_memory/presentation/views/settings/settings_screen.dart';
+import 'package:notehaven/presentation/views/settings/settings_screen.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

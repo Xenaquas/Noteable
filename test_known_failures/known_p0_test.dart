@@ -1,4 +1,4 @@
-import 'package:digital_memory/domain/entities/note_entity.dart';
+import 'package:notehaven/domain/entities/note_entity.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../test/support/phase1_fixtures.dart';

@@ -1,6 +1,37 @@
 # Current status
 
-**As of:** 20 December 2026 (IST)  
+**As of:** 25 December 2026 (IST)
+**Consolidated branch:** `feat/notehaven-rename-consolidate-2026-12-25` (branched from verified combined PR #8 head `4e8bfa008149f4965634f3ee1ae117b8a7d3d837`, which integrates PR #3 + #4 + #5 + #6 + #7 and already contains all app code from PR #2).
+**Release decision:** **NO-GO** for production Play Store release. Owner-approved private sideload debug APK is built locally inside `A:\Android Flutter\NoteHaven - Prod-app\` (NOT release-signed, NOT uploaded to public GitHub or Drive).
+
+## Changes completed on 25 December 2026 (Rename & Consolidation)
+
+- **Full identity & package rename:** `pubspec.yaml` (`name: notehaven`), 83 Dart files (`package:notehaven/`), Android (`com.xenaquas.notehaven`, Kotlin sources moved under `com/xenaquas/notehaven/`), iOS/macOS (`com.xenaquas.notehaven`, `NoteHaven`), Linux (`notehaven`, `com.xenaquas.notehaven`), Windows (`notehaven`, `NoteHaven`), Web (`NoteHaven`), MethodChannels (`notehaven/privacy_capture`, `notehaven/backup_io`), and backup filename prefix (`notehaven_*.nblbackup`).
+- **Backward-compatible storage/crypto fallbacks:**
+  - `AppConstants.resolveDatabasePath`: fresh installs use `notehaven.db`, `notehaven_drift.db`, and `notehaven_restore_journal.db`; existing installs keep opening legacy `second_brain.db`, `second_brain_drift.db`, and `noteable_restore_journal.db` in place (zero split-brain/WAL copy risk).
+  - `PinStore`: primary key `notehaven.pin.v2` with automatic verified migration and cleanup from `noteable.pin.v2`, `noteable.pin.v1`, and legacy `app_pin` (preserving failure counters and lockouts).
+  - `BackupArchive` / `WorkspaceSnapshot`: writes `NOTEHAVEN1\n` / `notehaven.workspace` and reads legacy `NOTEABLE1\n` / `noteable.workspace` archives.
+  - UI copy fixed: `about_screen.dart` and `privacy_security_screen.dart` now accurately say `.nblbackup`.
+- **Fail-closed release signing:** `android/app/build.gradle.kts` reads owner-supplied `android/key.properties` only when present and rejects `*Release*` assemble/bundle/package tasks when absent (no silent debug-key fallback for production).
+- **CI updated:** `.github/workflows/flutter-privacy.yml` now runs `com.xenaquas.notehaven.CaptureProtectionGuardTest`.
+- **Compatibility regression coverage:** Added `test/notehaven_rename_compat_test.dart` and updated `test/lock_service_test.dart` and `test/capture_protection_test.dart`.
+
+## Open release blockers (NO-GO)
+
+1. **Private release signing custody:** No `android/key.properties` or release keystore configured; owner must supply securely outside Git/Drive/Notion.
+2. **In-place upgrade note:** Changing `applicationId` from `com.example.digital_memory` to `com.xenaquas.notehaven` creates a separate Android install rather than updating an older `com.example.digital_memory` install in place. Users with real data on an older install should export an encrypted `.nblbackup` and restore (once Phase 04A passes).
+3. **Dual-install SAF recovery (Phase 04A):** **BLOCKED / OPEN**.
+4. **Notification role matrix (Phase 04B):** Only `role=full` passed on historical emulator; `denied`, `regranted`, `inexact`, `reopened`, and `rebooted` remain unrun.
+5. **Physical Android acceptance & Gate 03B performance baseline (Phase 05):** **BLOCKED / OPEN**.
+6. **Storage encryption at rest:** Live SQLite databases and app-private media remain **plaintext at rest**; only exported `.nblbackup` archives use Argon2id + AES-256-GCM.
+7. **Deferred audio recording & `RECORD_AUDIO`:** Declared in `AndroidManifest.xml` while audio recording remains deferred.
+8. **Zero one-frame transition / Recents compositor pixels / Dart-only restart vs live guard:** **UNVERIFIED**.
+9. **Owner approvals:** Merge to protected `main`, tag/version bump, store listing, privacy policy URL, and Play Console submission remain gated on Hamza.
+
+---
+
+## Historical snapshot — 20 December 2026
+
 **Release-candidate branch:** `release/notehaven-rc-2026-12-20` (based on local commit `74007ed36be180b70a4edfcce6d9634367b4f7ce`, which descends directly from `origin/main` `cf557f2cb4d174fda2098dca77479ded5e7f08b3` and `codex/notehaven-v1-ux` `80e9cb28e8c40d633249a5c6e4d3dd9e420379cb`).  
 **Release decision:** **NO-GO** for production release. This PR prepares a reviewable source-and-docs candidate only; it does not mean the app is signed, deployed, or store-released.
 

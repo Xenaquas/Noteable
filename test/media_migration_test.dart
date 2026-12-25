@@ -1,7 +1,7 @@
 import 'dart:io';
-import 'package:digital_memory/data/local/databases/app_database.dart';
-import 'package:digital_memory/data/repositories/note_repository.dart';
-import 'package:digital_memory/core/services/owned_media_store.dart';
+import 'package:notehaven/data/local/databases/app_database.dart';
+import 'package:notehaven/data/repositories/note_repository.dart';
+import 'package:notehaven/core/services/owned_media_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';

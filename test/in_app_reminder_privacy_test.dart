@@ -1,14 +1,14 @@
 import 'dart:async';
 
-import 'package:digital_memory/core/services/note_authorization.dart';
-import 'package:digital_memory/core/services/notification_sync_service.dart';
-import 'package:digital_memory/data/local/databases/app_drift_database.dart';
-import 'package:digital_memory/data/repositories/schedule_repository.dart';
-import 'package:digital_memory/domain/entities/attachment_entity.dart';
-import 'package:digital_memory/domain/entities/note_entity.dart';
-import 'package:digital_memory/domain/repositories/note_repository.dart';
-import 'package:digital_memory/presentation/view_models/di.dart';
-import 'package:digital_memory/presentation/widgets/in_app_reminder_host.dart';
+import 'package:notehaven/core/services/note_authorization.dart';
+import 'package:notehaven/core/services/notification_sync_service.dart';
+import 'package:notehaven/data/local/databases/app_drift_database.dart';
+import 'package:notehaven/data/repositories/schedule_repository.dart';
+import 'package:notehaven/domain/entities/attachment_entity.dart';
+import 'package:notehaven/domain/entities/note_entity.dart';
+import 'package:notehaven/domain/repositories/note_repository.dart';
+import 'package:notehaven/presentation/view_models/di.dart';
+import 'package:notehaven/presentation/widgets/in_app_reminder_host.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
