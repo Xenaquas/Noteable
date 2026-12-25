@@ -99,7 +99,10 @@ void main() {
       ),
     );
 
-    expect(find.text('Add a high-priority task.'), findsOneWidget);
+    expect(
+      find.text('Tasks due today or overdue appear here.'),
+      findsOneWidget,
+    );
     expect(find.text('Quick Access'), findsOneWidget);
     expect(find.text('New task'), findsNothing);
     expect(find.byTooltip('Quick create'), findsOneWidget);

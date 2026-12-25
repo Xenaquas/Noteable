@@ -107,6 +107,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.read(homeVmProvider).loadNotes();
+      ref.read(tasksVmProvider).loadSafely();
+      ref.invalidate(homeTodaySchedulesProvider);
     }
     super.didChangeAppLifecycleState(state);
   }
@@ -530,6 +532,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         onShowSchedule: () => _selectTab(AppTab.schedule.index),
         onCreateNote: _openEditor,
         onCreateTask: _openTaskEditor,
+        onCreateEvent: _createSchedule,
         vaultSession: _vaultSession,
       ),
       _NotesPane(
@@ -868,6 +871,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 : null,
             noteId: result.noteId,
           );
+      ref.invalidate(homeTodaySchedulesProvider);
       if (mounted) setState(() => _scheduleRevision++);
     } finally {
       _openingSchedule = false;
@@ -1659,6 +1663,7 @@ class _AllPane extends ConsumerStatefulWidget {
     required this.onShowSchedule,
     required this.onCreateNote,
     required this.onCreateTask,
+    required this.onCreateEvent,
     required this.vaultSession,
   });
 
@@ -1669,6 +1674,7 @@ class _AllPane extends ConsumerStatefulWidget {
   final VoidCallback onShowSchedule;
   final VoidCallback onCreateNote;
   final Future<void> Function({Task? task}) onCreateTask;
+  final VoidCallback onCreateEvent;
   final VaultSession vaultSession;
 
   @override
@@ -1714,6 +1720,7 @@ class _AllPaneState extends ConsumerState<_AllPane> {
       onShowSchedule: widget.onShowSchedule,
       onCreateNote: widget.onCreateNote,
       onCreateTask: () => widget.onCreateTask(),
+      onCreateEvent: widget.onCreateEvent,
       onOpenAttachments: _openAttachments,
       onOpenVault: _openVault,
       onRefresh: () async {
