@@ -179,19 +179,26 @@ class AppDriftDatabase extends _$AppDriftDatabase {
   @override
   int get schemaVersion => 3;
 
-  // Simple migration placeholder for future schema changes.
+  // Guarded schema upgrades for existing user databases.
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
     onUpgrade: (migrator, from, to) async {
-      if (from == 1) {
-        await migrator.addColumn(tasks, tasks.sortIndex);
-      }
       if (from < 3) {
-        final rows = await migrator.database
+        final taskColumns = await migrator.database
+            .customSelect("PRAGMA table_info('tasks')")
+            .get();
+        final hasSortIndex = taskColumns.any(
+          (row) => row.read<String>('name') == 'sort_index',
+        );
+        if (!hasSortIndex) {
+          await migrator.addColumn(tasks, tasks.sortIndex);
+        }
+
+        final scheduleColumns = await migrator.database
             .customSelect("PRAGMA table_info('schedules')")
             .get();
-        final hasNoteId = rows.any(
+        final hasNoteId = scheduleColumns.any(
           (row) => row.read<String>('name') == 'note_id',
         );
         if (!hasNoteId) {
