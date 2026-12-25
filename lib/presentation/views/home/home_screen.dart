@@ -107,6 +107,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.read(homeVmProvider).loadNotes();
+      ref.read(tasksVmProvider).loadSafely();
+      ref.invalidate(homeTodaySchedulesProvider);
     }
     super.didChangeAppLifecycleState(state);
   }
@@ -475,7 +477,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   selectedTab: AppTab.values[_selectedIndex],
                   onSelect: _handleNav,
                 ),
-                appBar: _buildFloatingSearchPillBar(context, vm, width, largeText),
+                appBar: _buildFloatingSearchPillBar(
+                  context,
+                  vm,
+                  width,
+                  largeText,
+                ),
                 bottomNavigationBar: NoteHavenBottomNavigation(
                   selectedTab: AppTab.values[_selectedIndex],
                   onSelected: (tab) => _selectTab(tab.index),
@@ -530,6 +537,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         onShowSchedule: () => _selectTab(AppTab.schedule.index),
         onCreateNote: _openEditor,
         onCreateTask: _openTaskEditor,
+        onCreateEvent: _createSchedule,
         vaultSession: _vaultSession,
       ),
       _NotesPane(
@@ -608,101 +616,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         child: SafeArea(
           bottom: false,
           child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            horizontalPadding,
-            8,
-            horizontalPadding,
-            8,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: ShellBreakpoints.searchMaxWidth,
-              ),
-              child: Material(
-                key: const ValueKey('floating-search-pill'),
-                color: colors.surfaceContainerHigh,
-                surfaceTintColor: Colors.transparent,
-                elevation: 1,
-                shadowColor: colors.shadow.withValues(alpha: 0.14),
-                shape: StadiumBorder(
-                  side: BorderSide(
-                    color: colors.outlineVariant.withValues(alpha: 0.45),
-                  ),
+            padding: EdgeInsets.fromLTRB(
+              horizontalPadding,
+              8,
+              horizontalPadding,
+              8,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: ShellBreakpoints.searchMaxWidth,
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: SizedBox(
-                  height: pillHeight,
-                  child: Row(
-                    children: [
-                      IconButton(
-                        focusNode: _menuFocus,
-                        icon: const Icon(Icons.menu),
-                        tooltip: 'Open navigation menu',
-                        constraints: const BoxConstraints(
-                          minWidth: 48,
-                          minHeight: 48,
-                        ),
-                        padding: EdgeInsets.zero,
-                        onPressed: () {
-                          _setQuickCreateOpen(false);
-                          _scaffoldKey.currentState?.openDrawer();
-                        },
-                      ),
-                      Expanded(
-                        child: Semantics(
-                          button: true,
-                          label: 'Search notes, tasks and schedule',
-                          onTap: _openSearch,
-                          excludeSemantics: true,
-                          child: Tooltip(
-                            message: 'Search notes, tasks and schedule',
-                            child: InkWell(
-                              key: const ValueKey('search-pill-trigger'),
-                              onTap: _openSearch,
-                              borderRadius: AppRadii.fullRadius,
-                              child: SizedBox(
-                                height: 48,
-                                child: Row(
-                                  children: [
-                                    if (showSearchIcon) ...[
-                                      Icon(
-                                        Icons.search_rounded,
-                                        size: 20,
-                                        color: colors.onSurfaceVariant,
-                                      ),
-                                      const SizedBox(width: 8),
-                                    ],
-                                    Expanded(
-                                      child: Text(
-                                        isCompactWidth || largeText
-                                            ? 'Search'
-                                            : 'Search NoteHaven',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: textTheme.bodyLarge?.copyWith(
-                                          color: colors.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (showViewToggle)
+                child: Material(
+                  key: const ValueKey('floating-search-pill'),
+                  color: colors.surfaceContainerHigh,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 1,
+                  shadowColor: colors.shadow.withValues(alpha: 0.14),
+                  shape: StadiumBorder(
+                    side: BorderSide(
+                      color: colors.outlineVariant.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: SizedBox(
+                    height: pillHeight,
+                    child: Row(
+                      children: [
                         IconButton(
-                          key: const ValueKey('search-pill-view-toggle'),
-                          icon: Icon(
-                            vm.viewMode == ViewMode.grid
-                                ? Icons.view_agenda_outlined
-                                : Icons.grid_view_rounded,
-                          ),
-                          tooltip: vm.viewMode == ViewMode.grid
-                              ? 'Switch to list view'
-                              : 'Switch to grid view',
+                          focusNode: _menuFocus,
+                          icon: const Icon(Icons.menu),
+                          tooltip: 'Open navigation menu',
                           constraints: const BoxConstraints(
                             minWidth: 48,
                             minHeight: 48,
@@ -710,30 +654,63 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           padding: EdgeInsets.zero,
                           onPressed: () {
                             _setQuickCreateOpen(false);
-                            vm.setViewMode(
-                              vm.viewMode == ViewMode.grid
-                                  ? ViewMode.list
-                                  : ViewMode.grid,
-                            );
+                            _scaffoldKey.currentState?.openDrawer();
                           },
                         ),
-                      ListenableBuilder(
-                        listenable: _vaultSession,
-                        builder: (context, _) {
-                          final unlocked = _vaultSession.unlocked;
-                          return IconButton(
-                            key: const ValueKey('search-pill-vault-status'),
-                            icon: Icon(
-                              unlocked
-                                  ? Icons.lock_open_rounded
-                                  : Icons.lock_outline_rounded,
-                              color: unlocked
-                                  ? colors.primary
-                                  : colors.onSurfaceVariant,
+                        Expanded(
+                          child: Semantics(
+                            button: true,
+                            label: 'Search notes, tasks and schedule',
+                            onTap: _openSearch,
+                            excludeSemantics: true,
+                            child: Tooltip(
+                              message: 'Search notes, tasks and schedule',
+                              child: InkWell(
+                                key: const ValueKey('search-pill-trigger'),
+                                onTap: _openSearch,
+                                borderRadius: AppRadii.fullRadius,
+                                child: SizedBox(
+                                  height: 48,
+                                  child: Row(
+                                    children: [
+                                      if (showSearchIcon) ...[
+                                        Icon(
+                                          Icons.search_rounded,
+                                          size: 20,
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                        const SizedBox(width: 8),
+                                      ],
+                                      Expanded(
+                                        child: Text(
+                                          isCompactWidth || largeText
+                                              ? 'Search'
+                                              : 'Search NoteHaven',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: textTheme.bodyLarge?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
-                            tooltip: unlocked
-                                ? 'Vault unlocked'
-                                : 'Private vault',
+                          ),
+                        ),
+                        if (showViewToggle)
+                          IconButton(
+                            key: const ValueKey('search-pill-view-toggle'),
+                            icon: Icon(
+                              vm.viewMode == ViewMode.grid
+                                  ? Icons.view_agenda_outlined
+                                  : Icons.grid_view_rounded,
+                            ),
+                            tooltip: vm.viewMode == ViewMode.grid
+                                ? 'Switch to list view'
+                                : 'Switch to grid view',
                             constraints: const BoxConstraints(
                               minWidth: 48,
                               minHeight: 48,
@@ -741,32 +718,63 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                             padding: EdgeInsets.zero,
                             onPressed: () {
                               _setQuickCreateOpen(false);
-                              _openPrivateNotes();
+                              vm.setViewMode(
+                                vm.viewMode == ViewMode.grid
+                                    ? ViewMode.list
+                                    : ViewMode.grid,
+                              );
                             },
-                          );
-                        },
-                      ),
-                      PopupMenuButton<_MoreAction>(
-                        key: const ValueKey('search-pill-more'),
-                        icon: const Icon(Icons.more_vert),
-                        tooltip: 'More options',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 48,
-                          minHeight: 48,
+                          ),
+                        ListenableBuilder(
+                          listenable: _vaultSession,
+                          builder: (context, _) {
+                            final unlocked = _vaultSession.unlocked;
+                            return IconButton(
+                              key: const ValueKey('search-pill-vault-status'),
+                              icon: Icon(
+                                unlocked
+                                    ? Icons.lock_open_rounded
+                                    : Icons.lock_outline_rounded,
+                                color: unlocked
+                                    ? colors.primary
+                                    : colors.onSurfaceVariant,
+                              ),
+                              tooltip: unlocked
+                                  ? 'Vault unlocked'
+                                  : 'Private vault',
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              padding: EdgeInsets.zero,
+                              onPressed: () {
+                                _setQuickCreateOpen(false);
+                                _openPrivateNotes();
+                              },
+                            );
+                          },
                         ),
-                        onOpened: () => _setQuickCreateOpen(false),
-                        onSelected: _handleMoreAction,
-                        itemBuilder: (context) => _moreMenuItems(context),
-                      ),
-                    ],
+                        PopupMenuButton<_MoreAction>(
+                          key: const ValueKey('search-pill-more'),
+                          icon: const Icon(Icons.more_vert),
+                          tooltip: 'More options',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          onOpened: () => _setQuickCreateOpen(false),
+                          onSelected: _handleMoreAction,
+                          itemBuilder: (context) => _moreMenuItems(context),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -868,6 +876,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 : null,
             noteId: result.noteId,
           );
+      ref.invalidate(homeTodaySchedulesProvider);
       if (mounted) setState(() => _scheduleRevision++);
     } finally {
       _openingSchedule = false;
@@ -1659,6 +1668,7 @@ class _AllPane extends ConsumerStatefulWidget {
     required this.onShowSchedule,
     required this.onCreateNote,
     required this.onCreateTask,
+    required this.onCreateEvent,
     required this.vaultSession,
   });
 
@@ -1669,6 +1679,7 @@ class _AllPane extends ConsumerStatefulWidget {
   final VoidCallback onShowSchedule;
   final VoidCallback onCreateNote;
   final Future<void> Function({Task? task}) onCreateTask;
+  final VoidCallback onCreateEvent;
   final VaultSession vaultSession;
 
   @override
@@ -1714,6 +1725,7 @@ class _AllPaneState extends ConsumerState<_AllPane> {
       onShowSchedule: widget.onShowSchedule,
       onCreateNote: widget.onCreateNote,
       onCreateTask: () => widget.onCreateTask(),
+      onCreateEvent: widget.onCreateEvent,
       onOpenAttachments: _openAttachments,
       onOpenVault: _openVault,
       onRefresh: () async {
