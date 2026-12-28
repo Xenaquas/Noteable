@@ -5,12 +5,12 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Honey Notepad centered cleanly inside the 66x66dp adaptive safe zone -->
+    <!-- Honey Notepad centered inside the 66x66dp adaptive & Android 12+ splash circle -->
     <group
-        android:translateX="23"
-        android:translateY="23"
-        android:scaleX="0.605"
-        android:scaleY="0.605">
+        android:translateX="31.12"
+        android:translateY="30.68"
+        android:scaleX="0.44"
+        android:scaleY="0.44">
         <!-- Note sheet body -->
         <path
             android:fillColor="#FFF9EC"
