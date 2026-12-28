@@ -68,7 +68,16 @@ void main() {
     if (waitForNote) {
       await pumpUntil(
         tester,
-        () => find.text('PUBLIC TITLE').evaluate().isNotEmpty,
+        () => find.byType(HomeScreen).evaluate().isNotEmpty,
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(HomeScreen)),
+      );
+      await pumpUntil(
+        tester,
+        () =>
+            !container.read(homeVmProvider).isLoading &&
+            container.read(homeVmProvider).notes.isNotEmpty,
       );
     }
     await tester.pump();

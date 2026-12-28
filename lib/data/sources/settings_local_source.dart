@@ -1,3 +1,4 @@
+import '../../core/constants/app_tokens.dart';
 import '../../core/services/workspace_access.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,7 +39,8 @@ class SettingsLocalSource {
     () => _prefs.setString(_keyLocale, locale.languageCode),
   );
 
-  String getFontFamily() => _prefs.getString(_keyFontFamily) ?? 'Roboto';
+  String getFontFamily() =>
+      _prefs.getString(_keyFontFamily) ?? AppTypography.uiSans;
 
   Future<void> setFontFamily(String family) =>
       WorkspaceAccess.run(() => _prefs.setString(_keyFontFamily, family));
@@ -87,7 +89,7 @@ class SettingsLocalSource {
   Future<void> clearHighlightColor() =>
       WorkspaceAccess.run(() => _prefs.remove(_keyHighlightColor));
 
-  /// Defaults to false so new installs use NoteHaven Obsidian Mint; opt-in via Settings.
+  /// Defaults to false so new installs use NoteHaven Quiet Journal (Warm Linen); opt-in via Settings.
   bool getUseDynamicColor() => _prefs.getBool(_keyUseDynamicColor) ?? false;
 
   Future<void> setUseDynamicColor(bool enabled) =>

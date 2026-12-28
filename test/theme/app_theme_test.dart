@@ -5,36 +5,39 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('AppTheme — Quiet Journal Design Tokens & Fallbacks', () {
-    test('Light theme defaults to Obsidian Mint surface and Pine primary', () {
+  group('AppTheme — Quiet Journal V1 Design Tokens & Fallbacks', () {
+    test('Light theme defaults to Warm Linen surface and Botanical Ink primary', () {
       final theme = AppTheme.light();
 
       // Surface tokens
-      expect(theme.colorScheme.surface, const Color(0xFFF7FAF9));
-      expect(theme.colorScheme.surfaceContainerLow, const Color(0xFFF0F5F4));
-      expect(theme.colorScheme.surfaceContainer, const Color(0xFFEAF1EF));
-      expect(theme.colorScheme.surfaceContainerHigh, const Color(0xFFE4ECEA));
-      expect(theme.colorScheme.surfaceContainerHighest, const Color(0xFFDEE6E4));
+      expect(theme.colorScheme.surface, const Color(0xFFFAF8F4));
+      expect(theme.colorScheme.surfaceDim, const Color(0xFFEAE4DA));
+      expect(theme.colorScheme.surfaceBright, const Color(0xFFFDFCF9));
+      expect(theme.colorScheme.surfaceContainerLowest, const Color(0xFFFFFFFF));
+      expect(theme.colorScheme.surfaceContainerLow, const Color(0xFFF4F0E8));
+      expect(theme.colorScheme.surfaceContainer, const Color(0xFFEEE9DF));
+      expect(theme.colorScheme.surfaceContainerHigh, const Color(0xFFE7E1D5));
+      expect(theme.colorScheme.surfaceContainerHighest, const Color(0xFFDFD8CA));
 
       // Text tokens
-      expect(theme.colorScheme.onSurface, const Color(0xFF171D1C));
-      expect(theme.colorScheme.onSurfaceVariant, const Color(0xFF3F4947));
+      expect(theme.colorScheme.onSurface, const Color(0xFF1C1B18));
+      expect(theme.colorScheme.onSurfaceVariant, const Color(0xFF4F4C44));
 
       // Brand accent tokens
-      expect(theme.colorScheme.primary, const Color(0xFF276863));
+      expect(theme.colorScheme.primary, const Color(0xFF26594A));
       expect(theme.colorScheme.onPrimary, const Color(0xFFFFFFFF));
-      expect(theme.colorScheme.primaryContainer, const Color(0xFF95D4CE));
-      expect(theme.colorScheme.onPrimaryContainer, const Color(0xFF04201F));
+      expect(theme.colorScheme.primaryContainer, const Color(0xFFCFE9DF));
+      expect(theme.colorScheme.onPrimaryContainer, const Color(0xFF0D352A));
+      expect(theme.colorScheme.tertiary, const Color(0xFF8F4E29));
 
       // Outline tokens
-      expect(theme.colorScheme.outlineVariant, const Color(0xFFBEC9C6));
+      expect(theme.colorScheme.outline, const Color(0xFF767166));
+      expect(theme.colorScheme.outlineVariant, const Color(0xFFCFC8BA));
 
       // Unified component shapes
       expect(
         theme.bottomSheetTheme.shape,
-        const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.sheet)),
-        ),
+        const RoundedRectangleBorder(borderRadius: AppRadii.sheetTopRadius),
       );
       expect(
         theme.cardTheme.shape,
@@ -42,42 +45,86 @@ void main() {
       );
       expect(
         theme.dialogTheme.shape,
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.xl)),
+        const RoundedRectangleBorder(borderRadius: AppRadii.dialogRadius),
       );
 
       // QuietJournalTokens extension registered
       final tokens = theme.extension<QuietJournalTokens>();
       expect(tokens, isNotNull);
-      expect(tokens!.warmPaperSurface, const Color(0xFFF7FAF9));
+      expect(tokens!.warmPaperSurface, const Color(0xFFFAF8F4));
+      expect(tokens.cardBorderWidth, 1.0);
       expect(tokens.cardRadiusList, AppRadii.lg);
-      expect(tokens.cardRadiusGrid, AppRadii.xl);
+      expect(tokens.cardRadiusGrid, AppRadii.lg);
       expect(tokens.bottomSheetRadius, AppRadii.sheet);
+
+      // NoteHavenSemanticColors extension registered
+      final semantics = theme.extension<NoteHavenSemanticColors>();
+      expect(semantics, isNotNull);
+      expect(semantics!.success, const Color(0xFF2C6639));
+      expect(semantics.warning, const Color(0xFF8A5300));
+      expect(semantics.info, const Color(0xFF28587A));
+      expect(semantics.vault, const Color(0xFF3B4A78));
+      expect(semantics.archivalPaperTints, hasLength(5));
     });
 
-    test('Dark theme defaults to Obsidian surface, Mint primary, and Pine container', () {
+    test('Dark theme defaults to Warm Charcoal surface and Botanical Mint primary', () {
       final theme = AppTheme.dark();
 
       // Surface tokens
-      expect(theme.colorScheme.surface, const Color(0xFF0F1413));
-      expect(theme.colorScheme.surfaceContainerLow, const Color(0xFF151B1A));
-      expect(theme.colorScheme.surfaceContainer, const Color(0xFF1B2120));
-      expect(theme.colorScheme.surfaceContainerHigh, const Color(0xFF252C2A));
-      expect(theme.colorScheme.surfaceContainerHighest, const Color(0xFF303735));
+      expect(theme.colorScheme.surface, const Color(0xFF141311));
+      expect(theme.colorScheme.surfaceDim, const Color(0xFF11100E));
+      expect(theme.colorScheme.surfaceBright, const Color(0xFF36332D));
+      expect(theme.colorScheme.surfaceContainerLowest, const Color(0xFF0E0D0B));
+      expect(theme.colorScheme.surfaceContainerLow, const Color(0xFF1C1A17));
+      expect(theme.colorScheme.surfaceContainer, const Color(0xFF22201C));
+      expect(theme.colorScheme.surfaceContainerHigh, const Color(0xFF2C2924));
+      expect(theme.colorScheme.surfaceContainerHighest, const Color(0xFF37342E));
 
       // Text tokens
-      expect(theme.colorScheme.onSurface, const Color(0xFFE2ECEA));
-      expect(theme.colorScheme.onSurfaceVariant, const Color(0xFFA3B1AE));
+      expect(theme.colorScheme.onSurface, const Color(0xFFEDE8E0));
+      expect(theme.colorScheme.onSurfaceVariant, const Color(0xFFBDB6AA));
 
       // Brand accent tokens
-      expect(theme.colorScheme.primary, const Color(0xFF95D4CE));
-      expect(theme.colorScheme.onPrimary, const Color(0xFF003737));
-      expect(theme.colorScheme.primaryContainer, const Color(0xFF276863));
-      expect(theme.colorScheme.onPrimaryContainer, const Color(0xFFE0F4F2));
+      expect(theme.colorScheme.primary, const Color(0xFF8EC9B5));
+      expect(theme.colorScheme.onPrimary, const Color(0xFF0A3328));
+      expect(theme.colorScheme.primaryContainer, const Color(0xFF1C493C));
+      expect(theme.colorScheme.onPrimaryContainer, const Color(0xFFD6EFE5));
+      expect(theme.colorScheme.tertiary, const Color(0xFFE8AA84));
 
-      // Extension registered
+      // Extensions registered
       final tokens = theme.extension<QuietJournalTokens>();
       expect(tokens, isNotNull);
-      expect(tokens!.warmPaperSurface, const Color(0xFF0F1413));
+      expect(tokens!.warmPaperSurface, const Color(0xFF141311));
+      expect(tokens.cardBorderWidth, 1.0);
+
+      final semantics = theme.extension<NoteHavenSemanticColors>();
+      expect(semantics, isNotNull);
+      expect(semantics!.vault, const Color(0xFFABB9EA));
+      expect(semantics.vaultContainer, const Color(0xFF2B375E));
+    });
+
+    test('High-contrast Light and Dark themes enforce AAA ink and 1.5dp borders', () {
+      final hcLight = AppTheme.highContrastLight();
+      expect(hcLight.colorScheme.surface, const Color(0xFFFDFBF7));
+      expect(hcLight.colorScheme.onSurface, const Color(0xFF000000));
+      expect(hcLight.colorScheme.primary, const Color(0xFF144235));
+      expect(hcLight.colorScheme.outline, const Color(0xFF4F4B42));
+      expect(hcLight.extension<QuietJournalTokens>()!.cardBorderWidth, 1.5);
+      expect(
+        hcLight.extension<QuietJournalTokens>()!.cardBorderColor,
+        const Color(0xFF4F4B42),
+      );
+
+      final hcDark = AppTheme.highContrastDark();
+      expect(hcDark.colorScheme.surface, const Color(0xFF0A0A09));
+      expect(hcDark.colorScheme.onSurface, const Color(0xFFFFFFFF));
+      expect(hcDark.colorScheme.primary, const Color(0xFFB0E3D1));
+      expect(hcDark.colorScheme.outline, const Color(0xFFB5AFA3));
+      expect(hcDark.extension<QuietJournalTokens>()!.cardBorderWidth, 1.5);
+      expect(
+        hcDark.extension<QuietJournalTokens>()!.cardBorderColor,
+        const Color(0xFFB5AFA3),
+      );
     });
 
     test('Dynamic Color (Material You) palette is preserved when provided', () {
@@ -89,11 +136,34 @@ void main() {
       final theme = AppTheme.light(colorScheme: dynamicScheme);
       expect(theme.colorScheme.primary, const Color(0xFF123456));
       expect(theme.colorScheme.surface, const Color(0xFFFAFAFA));
+      expect(theme.extension<NoteHavenSemanticColors>(), isNotNull);
     });
 
-    test('Selected built-in font is applied to the rendered body text theme', () {
-      final theme = AppTheme.light(fontFamily: 'Roboto');
-      expect(theme.textTheme.bodyMedium?.fontFamily, 'Roboto');
+    test('Offline typography families apply cleanly without runtime fetches', () {
+      final defaultTheme = AppTheme.light();
+      expect(defaultTheme.textTheme.bodyMedium?.fontFamily, AppTypography.uiSans);
+      expect(defaultTheme.textTheme.bodyLarge?.height, closeTo(1.60, 0.001));
+
+      final robotoTheme = AppTheme.light(fontFamily: 'Roboto');
+      expect(robotoTheme.textTheme.bodyMedium?.fontFamily, 'Roboto');
+
+      final serifTheme = AppTheme.light(fontFamily: AppTypography.editorialSerif);
+      expect(
+        serifTheme.textTheme.bodyMedium?.fontFamily,
+        AppTypography.editorialSerif,
+      );
+
+      // Legacy saved Google Fonts names resolve cleanly offline
+      final legacySerif = AppTheme.light(fontFamily: 'Merriweather');
+      expect(
+        legacySerif.textTheme.bodyMedium?.fontFamily,
+        AppTypography.editorialSerif,
+      );
+      final legacySans = AppTheme.light(fontFamily: 'Open Sans');
+      expect(
+        legacySans.textTheme.bodyMedium?.fontFamily,
+        AppTypography.uiSans,
+      );
     });
 
     test('Quiet Journal semantic text pairs meet WCAG AA contrast', () {
@@ -105,7 +175,10 @@ void main() {
         expect(_contrast(scheme.onPrimaryContainer, scheme.primaryContainer), greaterThanOrEqualTo(4.5));
         expect(_contrast(scheme.onSecondary, scheme.secondary), greaterThanOrEqualTo(4.5));
         expect(_contrast(scheme.onSecondaryContainer, scheme.secondaryContainer), greaterThanOrEqualTo(4.5));
+        expect(_contrast(scheme.onTertiary, scheme.tertiary), greaterThanOrEqualTo(4.5));
+        expect(_contrast(scheme.onTertiaryContainer, scheme.tertiaryContainer), greaterThanOrEqualTo(4.5));
         expect(_contrast(scheme.onError, scheme.error), greaterThanOrEqualTo(4.5));
+        expect(_contrast(scheme.onErrorContainer, scheme.errorContainer), greaterThanOrEqualTo(4.5));
       }
     });
 
@@ -130,16 +203,24 @@ void main() {
       expect(theme.textTheme.bodyMedium?.fontSize, closeTo(14.0 * 1.25, 0.01));
     });
 
-    test('QuietJournalTokens copyWith and lerp operate correctly', () {
+    test('QuietJournalTokens and NoteHavenSemanticColors copyWith and lerp operate correctly', () {
       final tokensA = AppTheme.light().extension<QuietJournalTokens>()!;
-      final tokensB = AppTheme.dark().extension<QuietJournalTokens>()!;
+      final tokensB = AppTheme.highContrastDark().extension<QuietJournalTokens>()!;
 
       final lerped = tokensA.lerp(tokensB, 0.5);
       expect(lerped.cardRadiusList, AppRadii.lg);
+      expect(lerped.cardBorderWidth, closeTo(1.25, 0.001));
 
-      final copied = tokensA.copyWith(cardRadiusList: 18.0);
+      final copied = tokensA.copyWith(cardRadiusList: 18.0, cardBorderWidth: 1.5);
       expect(copied.cardRadiusList, 18.0);
-      expect(copied.cardRadiusGrid, AppRadii.xl);
+      expect(copied.cardBorderWidth, 1.5);
+
+      final semA = NoteHavenSemanticColors.light();
+      final semB = NoteHavenSemanticColors.dark();
+      final semLerped = semA.lerp(semB, 0.5);
+      expect(semLerped.vault, isNot(semA.vault));
+      final semCopied = semA.copyWith(success: const Color(0xFF112233));
+      expect(semCopied.success, const Color(0xFF112233));
     });
   });
 }

@@ -60,6 +60,22 @@ class App extends ConsumerWidget {
             highlightColor: settings.highlightColor,
             colorScheme: settings.useDynamicColor ? darkDynamic : null,
           ),
+          highContrastTheme: AppTheme.highContrastLight(
+            fontFamily: settings.fontFamily,
+            fontSizeScale: settings.fontSizeScale,
+            canvasColor: settings.canvasColor,
+            textColor: settings.textColor,
+            highlightColor: settings.highlightColor,
+            colorScheme: settings.useDynamicColor ? lightDynamic : null,
+          ),
+          highContrastDarkTheme: AppTheme.highContrastDark(
+            fontFamily: settings.fontFamily,
+            fontSizeScale: settings.fontSizeScale,
+            canvasColor: settings.canvasColor,
+            textColor: settings.textColor,
+            highlightColor: settings.highlightColor,
+            colorScheme: settings.useDynamicColor ? darkDynamic : null,
+          ),
 
           // Fixes MissingFlutterQuillLocalizationException
           localizationsDelegates: const [

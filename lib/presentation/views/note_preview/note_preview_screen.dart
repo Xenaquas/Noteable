@@ -12,7 +12,6 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../core/services/note_share_archive.dart';
-import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:video_player/video_player.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -1124,22 +1123,36 @@ class _PreviewShell extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           if (attachments.isNotEmpty) ...[
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: attachments
-                  .map(
-                    (a) => ActionChip(
-                      label: Text(_attachmentLabel(a)),
-                      avatar: Icon(
-                        _attachmentIcon(a),
-                        size: 18,
-                        color: colors.primary,
-                      ),
-                      onPressed: () => onAttachmentTap(a),
-                    ),
-                  )
-                  .toList(),
+            LayoutBuilder(
+              builder: (context, chipConstraints) {
+                final maxChipWidth = chipConstraints.maxWidth
+                    .clamp(120.0, AppLayout.attachmentChipMaxWidth);
+                return Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: attachments
+                      .map(
+                        (a) => ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: maxChipWidth),
+                          child: ActionChip(
+                            label: Text(
+                              _attachmentLabel(a),
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            avatar: Icon(
+                              _attachmentIcon(a),
+                              size: 18,
+                              color: colors.primary,
+                            ),
+                            onPressed: () => onAttachmentTap(a),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                );
+              },
             ),
             const SizedBox(height: 14),
           ],
@@ -1201,11 +1214,82 @@ class _PdfViewerScreen extends StatelessWidget {
   final String path;
   final String title;
 
+  Future<void> _openExternally(BuildContext context) async {
+    final result = await OpenFile.open(path);
+    if (!context.mounted) return;
+    if (result.type != ResultType.done) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result.message.isNotEmpty
+                ? result.message
+                : 'No PDF viewer app available on this device.',
+          ),
+        ),
+        snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: SfPdfViewer.file(File(path)),
+      appBar: AppBar(title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.xxl),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer.withValues(alpha: 0.55),
+                    borderRadius: AppRadii.lgRadius,
+                  ),
+                  child: Icon(
+                    Icons.picture_as_pdf_outlined,
+                    size: 36,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: colors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'PDF documents open safely in your device PDF viewer to keep NoteHaven lightweight and offline.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                FilledButton.icon(
+                  onPressed: () => _openExternally(context),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                  label: const Text('Open PDF'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(160, AppLayout.minTouchTarget),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

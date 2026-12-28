@@ -28,9 +28,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(tester.widget<Semantics>(nav).properties.selected, isTrue);
     }
-    await tester.tap(find.byTooltip('Quick create'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byTooltip('Create note'));
+    await tester.tap(find.byTooltip('New note'));
     await waitFor(
       tester,
       () => find.byType(NoteEditorScreen).evaluate().isNotEmpty,

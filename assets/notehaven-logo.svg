@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" fill="none">
+  <defs>
+    
+    <linearGradient id="headerGrad" x1="0" y1="0" x2="1024" y2="310" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8D66D" />
+      <stop offset="100%" stop-color="#EDA13D" />
+    </linearGradient>
+
+    
+    <linearGradient id="amberReveal" x1="808" y1="808" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EDA13D" />
+      <stop offset="100%" stop-color="#DE8F2D" />
+    </linearGradient>
+
+    
+    <linearGradient id="flapGrad" x1="808" y1="808" x2="916" y2="916" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#F7F6F2" />
+    </linearGradient>
+
+    
+    <filter id="foldShadow" x="760" y="760" width="280" height="280" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="-6" dy="8" stdDeviation="12" flood-color="#272A27" flood-opacity="0.10" />
+    </filter>
+
+    
+    <linearGradient id="headerDrop" x1="0" y1="308" x2="0" y2="328" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#272A27" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#272A27" stop-opacity="0" />
+    </linearGradient>
+
+    
+    <clipPath id="canvasClip">
+      <rect width="1024" height="1024" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#canvasClip)">
+    
+    <rect width="1024" height="1024" fill="#FFF9EC" />
+
+    
+    <rect width="1024" height="308" fill="url(#headerGrad)" />
+
+    
+    <line x1="0" y1="1.5" x2="1024" y2="1.5" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="3" />
+    <line x1="0" y1="306.5" x2="1024" y2="306.5" stroke="#D98B2B" stroke-opacity="0.55" stroke-width="3" />
+    <rect y="308" width="1024" height="20" fill="url(#headerDrop)" />
+
+    
+    <g fill="#272A27" fill-opacity="0.22">
+      <circle cx="64" cy="364" r="9" />
+      <circle cx="114" cy="364" r="9" />
+      <circle cx="164" cy="364" r="9" />
+      <circle cx="214" cy="364" r="9" />
+      <circle cx="264" cy="364" r="9" />
+      <circle cx="314" cy="364" r="9" />
+      <circle cx="364" cy="364" r="9" />
+      <circle cx="414" cy="364" r="9" />
+      <circle cx="464" cy="364" r="9" />
+      <circle cx="514" cy="364" r="9" />
+      <circle cx="564" cy="364" r="9" />
+      <circle cx="614" cy="364" r="9" />
+      <circle cx="664" cy="364" r="9" />
+      <circle cx="714" cy="364" r="9" />
+      <circle cx="764" cy="364" r="9" />
+      <circle cx="814" cy="364" r="9" />
+      <circle cx="864" cy="364" r="9" />
+      <circle cx="914" cy="364" r="9" />
+      <circle cx="964" cy="364" r="9" />
+    </g>
+
+    
+    <g stroke="#272A27" stroke-opacity="0.16" stroke-width="5" stroke-linecap="round">
+      <line x1="104" y1="504" x2="920" y2="504" />
+      <line x1="104" y1="636" x2="920" y2="636" />
+      <line x1="104" y1="768" x2="920" y2="768" />
+      <line x1="104" y1="900" x2="808" y2="900" />
+    </g>
+
+    
+    
+    <polygon points="808,1024 1024,808 1024,1024" fill="url(#amberReveal)" />
+
+    
+    <g filter="url(#foldShadow)">
+      <path d="M808 824 C808 815.163 815.163 808 824 808 L1024 808 L808 1024 Z" fill="url(#flapGrad)" />
+    </g>
+
+    
+    <line x1="808" y1="1024" x2="1024" y2="808" stroke="#272A27" stroke-opacity="0.08" stroke-width="2" />
+  </g>
+</svg>

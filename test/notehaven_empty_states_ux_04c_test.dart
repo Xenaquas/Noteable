@@ -23,7 +23,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'support/privacy_fixture.dart';
@@ -34,7 +33,6 @@ void main() {
   late AppDriftDatabase db;
 
   setUpAll(() {
-    GoogleFonts.config.allowRuntimeFetching = false;
     PackageInfo.setMockInitialValues(
       appName: 'NoteHaven',
       packageName: 'com.xenaquas.notehaven',
@@ -211,7 +209,7 @@ void main() {
         );
 
         expect(find.text('Create your first note'), findsNothing);
-        expect(find.byTooltip('Quick create'), findsOneWidget);
+        expect(find.byTooltip('New note'), findsOneWidget);
         expect(find.byTooltip('More creation options'), findsNothing);
 
         // Capture Evidence 01
@@ -225,13 +223,10 @@ void main() {
       (tester) async {
         await openApp(tester, themeMode: ThemeMode.light);
 
-        final ctaFinder = find.byTooltip('Quick create');
+        final ctaFinder = find.byTooltip('New note');
         expect(ctaFinder, findsOneWidget);
 
         await tester.tap(ctaFinder);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 260));
-        await tester.tap(find.byTooltip('Create note'));
         await pumpUntil(
           tester,
           () => find.byType(NoteEditorScreen).evaluate().isNotEmpty,
@@ -392,17 +387,14 @@ void main() {
       );
 
       expect(find.text('Create your first task'), findsNothing);
-      final taskCta = find.byTooltip('Quick create');
+      final taskCta = find.byTooltip('New task');
       expect(taskCta, findsOneWidget);
 
       // Capture Evidence 04
       await capture(tester, boundaryKey, '04-empty-tasks.png');
 
-      // Tap CTA and choose the task action to open TaskEditorScreen
+      // Tap contextual 1-tap FAB to open TaskEditorScreen directly
       await tester.tap(taskCta);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 260));
-      await tester.tap(find.byTooltip('Create task'));
       await pumpUntil(
         tester,
         () => find.byType(TaskEditorScreen).evaluate().isNotEmpty,
@@ -538,7 +530,7 @@ void main() {
         );
 
         expect(find.text('Every thought starts somewhere.'), findsOneWidget);
-        expect(find.byTooltip('Quick create'), findsOneWidget);
+        expect(find.byTooltip('New note'), findsOneWidget);
         expect(find.byTooltip('More creation options'), findsNothing);
 
         // No overflow errors recorded
@@ -619,11 +611,8 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 300));
 
-        // Shared quick-create note action
-        await tester.tap(find.byTooltip('Quick create'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 260));
-        await tester.tap(find.byTooltip('Create note'));
+        // Shared 1-tap contextual note action on Notes tab
+        await tester.tap(find.byTooltip('New note'));
         await pumpUntil(
           tester,
           () => find.byType(NoteEditorScreen).evaluate().isNotEmpty,
@@ -649,8 +638,7 @@ void main() {
 
       expect(find.text('No events for this day'), findsOneWidget);
       expect(find.text('Create Event'), findsNothing);
-      expect(find.byTooltip('Quick create'), findsOneWidget);
-      expect(find.byTooltip('Create event'), findsNothing);
+      expect(find.byTooltip('New event'), findsOneWidget);
 
       // Capture Evidence 05
       await capture(tester, boundaryKey, '05-empty-schedule.png');

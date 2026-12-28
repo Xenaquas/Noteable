@@ -205,10 +205,10 @@ void main() {
       expect(
         tester.widget<SwitchListTile>(find.byType(SwitchListTile).first).value,
         isFalse,
-        reason: 'New installs default to NoteHaven Obsidian Mint.',
+        reason: 'New installs default to NoteHaven Quiet Journal.',
       );
       expect(
-        find.text('Use your saved accent or NoteHaven Obsidian Mint'),
+        find.text('Use your saved accent or NoteHaven Quiet Journal'),
         findsOneWidget,
       );
 

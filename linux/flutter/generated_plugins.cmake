@@ -6,14 +6,10 @@ list(APPEND FLUTTER_PLUGIN_LIST
   audioplayers_linux
   dynamic_color
   file_selector_linux
-  flutter_localization
   flutter_secure_storage_linux
-  flutter_sound
   open_file_linux
   printing
-  record_linux
   sqlite3_flutter_libs
-  syncfusion_pdfviewer_linux
   url_launcher_linux
 )
 

@@ -6,15 +6,11 @@ list(APPEND FLUTTER_PLUGIN_LIST
   audioplayers_windows
   dynamic_color
   file_selector_windows
-  flutter_localization
   flutter_secure_storage_windows
-  flutter_sound
   local_auth_windows
   printing
-  record_windows
   share_plus
   sqlite3_flutter_libs
-  syncfusion_pdfviewer_windows
   url_launcher_windows
 )
 

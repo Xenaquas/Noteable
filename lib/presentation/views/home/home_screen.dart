@@ -24,6 +24,7 @@ import '../../shell/radial_quick_create.dart';
 import '../../view_models/di.dart';
 import '../../view_models/home_vm.dart';
 import '../../widgets/note_card.dart';
+import '../../widgets/quiet_journal_illustration.dart';
 import '../attachments/attachments_screen.dart';
 import '../note_editor/note_editor_screen.dart';
 import '../note_preview/note_preview_screen.dart';
@@ -507,6 +508,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         primaryLabel: _primaryCreateLabel,
                         primaryIcon: _primaryCreateIcon,
                         onPrimary: _primaryCreateAction,
+                        directPrimaryOnTap:
+                            _selectedIndex != AppTab.home.index,
                         onCreateNote: () => _openEditor(),
                         onCreateTask: () => _openTaskEditor(),
                         onCreateEvent: _createSchedule,
@@ -2129,30 +2132,25 @@ class _EmptyState extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     Widget content = Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          24,
+          24,
+          _fabClearance(context),
+        ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: colors.primary.withValues(alpha: 0.18),
-                    width: 1.5,
-                  ),
-                ),
-                child: Icon(
-                  Icons.auto_stories_outlined,
-                  size: 40,
-                  color: colors.primary,
-                ),
+              QuietJournalIllustration(
+                asset: QuietJournalAsset.emptyNotes,
+                size: MediaQuery.sizeOf(context).width < 360 ||
+                        MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.4
+                    ? 96
+                    : 136,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               Semantics(
                 header: true,
                 child: Text(
@@ -2362,19 +2360,7 @@ class _DrawerBranding extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
       child: Row(
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: colors.primaryContainer,
-              borderRadius: AppRadii.mdRadius,
-            ),
-            child: Icon(
-              Icons.draw_rounded,
-              size: 24,
-              color: colors.onPrimaryContainer,
-            ),
-          ),
+          const NoteHavenBrandMark(size: 44, borderRadius: AppRadii.md),
           const SizedBox(width: 14),
           Expanded(
             child: Column(

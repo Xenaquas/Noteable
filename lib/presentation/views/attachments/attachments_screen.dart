@@ -11,6 +11,7 @@ import '../../../core/constants/app_tokens.dart';
 import '../../../domain/entities/attachment_entity.dart';
 import '../../../domain/entities/note_entity.dart';
 import '../../view_models/attachments_vm.dart';
+import '../../widgets/quiet_journal_illustration.dart';
 import '../note_preview/note_preview_screen.dart';
 
 class AttachmentsScreen extends ConsumerStatefulWidget {
@@ -1147,21 +1148,24 @@ class _AttachmentEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.insert_drive_file_outlined,
-              size: 64,
-              color: colors.primary,
+            QuietJournalIllustration(
+              asset: QuietJournalAsset.emptyAttachments,
+              size: MediaQuery.sizeOf(context).width < 360 ||
+                      MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.4
+                  ? 96
+                  : 136,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Text(
               'No attachments found',
+              textAlign: TextAlign.center,
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),

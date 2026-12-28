@@ -6,6 +6,7 @@ import 'package:notehaven/data/local/databases/app_drift_database.dart';
 import 'package:notehaven/data/sources/settings_local_source.dart';
 import 'package:notehaven/presentation/view_models/app_settings_vm.dart';
 import 'package:notehaven/presentation/view_models/di.dart';
+import 'package:notehaven/presentation/view_models/home_vm.dart';
 import 'package:notehaven/presentation/shell/adaptive_navigation.dart';
 import 'package:notehaven/presentation/views/home/home_screen.dart';
 import 'package:notehaven/presentation/views/note_editor/note_editor_screen.dart';
@@ -15,7 +16,6 @@ import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'support/privacy_fixture.dart';
 
@@ -25,7 +25,6 @@ void main() {
   late AppDriftDatabase db;
 
   setUpAll(() {
-    GoogleFonts.config.allowRuntimeFetching = false;
     PackageInfo.setMockInitialValues(
       appName: 'NoteHaven',
       packageName: 'com.xenaquas.notehaven',
@@ -158,7 +157,16 @@ void main() {
     if (home == null) {
       await pumpUntil(
         tester,
-        () => find.text('PUBLIC TITLE').evaluate().isNotEmpty,
+        () => find.byType(HomeScreen).evaluate().isNotEmpty,
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(HomeScreen)),
+      );
+      await pumpUntil(
+        tester,
+        () =>
+            !container.read(homeVmProvider).isLoading &&
+            container.read(homeVmProvider).notes.isNotEmpty,
       );
     } else if (home is NoteEditorScreen) {
       await pumpUntil(
@@ -362,7 +370,7 @@ void main() {
     expect(find.text('Light'), findsOneWidget);
     expect(find.text('Dark'), findsOneWidget);
     expect(
-      find.textContaining('Use your saved accent or NoteHaven Obsidian Mint'),
+      find.textContaining('Use your saved accent or NoteHaven Quiet Journal'),
       findsOneWidget,
     );
 

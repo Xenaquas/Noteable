@@ -4,6 +4,7 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 import '../../../../core/constants/app_tokens.dart';
 import '../../../../data/local/databases/app_drift_database.dart';
 import '../../../view_models/tasks_vm.dart';
+import '../../../widgets/quiet_journal_illustration.dart';
 
 const List<String> _monthNames = [
   'Jan',
@@ -685,20 +686,14 @@ class TasksEmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.task_alt_outlined,
-                size: 36,
-                color: colors.primary,
-              ),
+            QuietJournalIllustration(
+              asset: QuietJournalAsset.emptyTasks,
+              size: MediaQuery.sizeOf(context).width < 360 ||
+                      MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.4
+                  ? 88
+                  : 124,
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             Text(
               'No tasks yet',
               style: textTheme.titleMedium?.copyWith(

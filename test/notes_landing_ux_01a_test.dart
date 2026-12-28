@@ -346,10 +346,8 @@ void main() {
           expect(tester.testTextInput.isVisible, isFalse);
         }
       }
-      await tester.tap(find.byTooltip('Quick create'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 260));
-      await tester.tap(find.byTooltip('Create note'));
+      // Notes tab: 1-tap opens NoteEditorScreen directly.
+      await tester.tap(find.byTooltip('New note'));
       await pumpUntil(
         tester,
         () =>

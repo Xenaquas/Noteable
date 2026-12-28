@@ -77,11 +77,9 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Quick create'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 260));
-    await tester.tap(find.byTooltip('Create note'));
-    await tester.tap(find.byTooltip('Create note'), warnIfMissed: false);
+    // Notes tab: 1-tap opens NoteEditorScreen; rapid second tap ignored.
+    await tester.tap(find.byTooltip('New note'));
+    await tester.tap(find.byTooltip('New note'), warnIfMissed: false);
     await pumpUntil(
       tester,
       () =>
@@ -104,7 +102,7 @@ void main() {
     'expanded creation dismisses outside and Back without blocking capture',
     (tester) async {
       await open(tester);
-      await tester.tap(find.byTooltip('Quick create'));
+      await tester.longPress(find.byKey(const ValueKey('quick-create-fab')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 260));
       expect(find.byTooltip('Create note'), findsOneWidget);
@@ -113,7 +111,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 260));
       expect(find.byTooltip('Create note'), findsNothing);
 
-      await tester.tap(find.byTooltip('Quick create'));
+      await tester.longPress(find.byKey(const ValueKey('quick-create-fab')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 260));
       await tester.binding.handlePopRoute();
@@ -122,7 +120,7 @@ void main() {
       expect(find.byTooltip('Create note'), findsNothing);
 
       // A remaining scrim must not block this real pointer event.
-      await tester.tap(find.byTooltip('Quick create'));
+      await tester.longPress(find.byKey(const ValueKey('quick-create-fab')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 260));
       await tester.tap(find.byTooltip('Create note'));
@@ -155,7 +153,7 @@ void main() {
       'Create event': QuickAddScheduleSheet,
     };
     for (final entry in choices.entries) {
-      await tester.tap(find.byTooltip('Quick create'));
+      await tester.longPress(find.byKey(const ValueKey('quick-create-fab')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 260));
       await tester.tap(find.byTooltip(entry.key));

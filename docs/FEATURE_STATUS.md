@@ -1,6 +1,6 @@
 # Feature status
 
-As of 20 December 2026 (`release/notehaven-rc-2026-12-20`). Statuses reflect inspected source and verified test evidence; they do not imply store-release approval.
+As of 27 December 2026 (PR #10 `integration/nh-phase06r-consolidated-2026-12-25` @ `023d83a`, app `d24e414`). Statuses reflect inspected source and verified test evidence; they do not imply store-release approval. See [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md) and [V1_EXECUTION_PLAN.md](V1_EXECUTION_PLAN.md) for locked V1 decisions.
 
 | Area | Status | Notes |
 |---|---|---|
@@ -14,10 +14,10 @@ As of 20 December 2026 (`release/notehaven-rc-2026-12-20`). Statuses reflect ins
 | Vault / protected notes | Implemented with security limits | Authorization gates protected routes, previews, search, and Home Upcoming Schedule; SQLite rows and media remain **plaintext at rest**. |
 | Capture protection (`FLAG_SECURE`) | Implemented (fail-closed scoped) | `MainActivity.kt` enables `FLAG_SECURE` on startup, pause, stop, and focus loss; `CaptureProtectionService` clears it post-frame only on verified safe public foreground screens. Tested on API 35 emulator (8 Dec, pre-20 Dec edits). |
 | App lock / PIN | Partial | PIN verification uses Flutter Secure Storage; physical biometric hardware guarantees are unverified. |
-| About & Privacy/Security screens | Implemented (minor copy bug) | Dedicated screens explain local-only storage and plaintext-at-rest boundary. Copy mismatch: displays `.nhbackup` instead of `.nblbackup`. |
-| Theme and appearance | Implemented | Light/dark/system, dynamic color fallback, and reduced-motion support. |
-| Workspace backup and restore | Implemented with boundaries | `.nblbackup` Argon2id + AES-256-GCM container and staged restore journal; Android auto-backup disabled. Dual-install SAF `phase3_recovery_test.dart` remains **BLOCKED**. |
-| Audio recording | Deferred | UI defers audio recording; `RECORD_AUDIO` permission remains declared in `AndroidManifest.xml`. |
-| Android branding (launcher label) | Fixed in source | `AndroidManifest.xml` sets `android:label="NoteHaven"`; pending fresh native check. |
-| Android release identity / signing | Open (blocker) | `applicationId` remains `com.example.digital_memory`; release build type signs with `debug`. |
+| About & Privacy/Security screens | Implemented | Dedicated screens explain local-only storage and plaintext-at-rest boundary; UI copy accurately says `.nblbackup`. |
+| Theme and appearance | Implemented (upgrade planned `S2`) | Light/dark/system, dynamic color fallback, and reduced-motion support. V1 switches default to Warm Linen + offline `Newsreader`/`Inter`/`JetBrains Mono` (dropping `google_fonts`). |
+| Workspace backup and restore | Implemented & API 35 exercised | `.nblbackup` Argon2id + AES-256-GCM container and staged restore journal; Android auto-backup disabled. Dual-install SAF (`save`/`save_cancel`, `target` 10/10, `crash` + startup journal clear) exercised on API 35; `recovered` matched 7/8 `recordSha256` (`reminders` delta from `reconcile()` canceling 2 completed-task reminders; oracle fix queued in `S4`). |
+| Audio recording | Deferred (removal queued `S1`) | UI defers audio recording; `flutter_sound`, `record` (force-merging `RECORD_AUDIO`), `just_audio`, and `RECORD_AUDIO` queued for removal in `S1`, keeping MIT `audioplayers` playback-only. |
+| Android branding (launcher label) | Fixed in source | `AndroidManifest.xml` sets `android:label="NoteHaven"`; Sanctuary Folio adaptive/monochrome icon & dark splash queued in `S4`. |
+| Android release identity / signing | Partial (keystore owner-gated) | `applicationId` is `com.xenaquas.notehaven` (`package:notehaven`); `build.gradle.kts` fails closed without `android/key.properties` / release keystore. |
 | iOS, web, desktop distribution | Unverified | Platform folders exist as Flutter scaffolding; no support commitment. |

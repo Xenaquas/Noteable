@@ -16,6 +16,7 @@ import '../../view_models/app_settings_vm.dart';
 import 'notification_center_screen.dart';
 import '../about/about_screen.dart';
 import '../about/privacy_security_screen.dart';
+import '../../widgets/quiet_journal_illustration.dart';
 import '../../../core/constants/app_tokens.dart';
 
 const _supportedLocales = [
@@ -796,11 +797,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final destination = await EncryptedBackupDestination.save(created.file);
       retainArtifact = false;
       if (mounted) {
-        _showSnack(
-          destination == null
-              ? 'Backup save canceled.'
-              : 'Encrypted backup saved (${created.counts.values.fold<int>(0, (a, b) => a + b)} records).',
-        );
+        final totalRecords = created.counts.values.fold<int>(0, (a, b) => a + b);
+        if (destination == null) {
+          _showSnack('Backup save canceled.');
+        } else {
+          await showDialog<void>(
+            context: context,
+            animationStyle: AppMotion.reducedMotionOverride(context),
+            builder: (ctx) => AlertDialog(
+              icon: const QuietJournalIllustration(
+                asset: QuietJournalAsset.backupSuccess,
+                size: 108,
+              ),
+              title: const Text('Backup saved', textAlign: TextAlign.center),
+              content: Text(
+                'Encrypted backup saved ($totalRecords records).',
+                textAlign: TextAlign.center,
+              ),
+              actions: [
+                FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Done'),
+                ),
+              ],
+            ),
+          );
+        }
       }
     } on BackupCanceled {
       if (mounted) {
@@ -1110,15 +1132,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     AppSettingsViewModel vm,
     AppSettingsState settings,
   ) async {
-    final families = [
-      'Inter',
-      'Roboto',
-      'Open Sans',
-      'Lato',
-      'Montserrat',
-      'Poppins',
-      'Merriweather',
-    ];
+    final families = AppTypography.supportedFamilies;
     final selected = await showModalBottomSheet<String>(
       context: context,
       sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
@@ -1128,8 +1142,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (ctx) => _RadioSheet<String>(
         title: 'Font Family',
         options: families,
-        selected: settings.fontFamily,
-        labelBuilder: (s) => s,
+        selected: AppTypography.resolveFontFamily(settings.fontFamily),
+        labelBuilder: AppTypography.displayLabelFor,
       ),
     );
     if (selected != null) vm.setFontFamily(selected);
@@ -1559,7 +1573,7 @@ class _ThemeModeSheetState extends State<_ThemeModeSheet> {
                   subtitle: Text(
                     _useDynamicColor
                         ? 'Match Android wallpaper colors when available'
-                        : 'Use your saved accent or NoteHaven Obsidian Mint',
+                        : 'Use your saved accent or NoteHaven Quiet Journal',
                   ),
                   value: _useDynamicColor,
                   onChanged: _setDynamicColor,
@@ -1592,7 +1606,7 @@ class _ThemeModeSheetState extends State<_ThemeModeSheet> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Saved accent first, then Material You when enabled, then Obsidian Mint fallback.',
+                          'Saved accent first, then Material You when enabled, then Quiet Journal Warm Linen fallback.',
                           style: textTheme.labelSmall?.copyWith(
                             color: colors.onSurfaceVariant,
                             fontWeight: FontWeight.w500,

@@ -119,20 +119,13 @@ void main() {
     testWidgets('1. Create task from radial FAB, populate fields, save and verify', (tester) async {
       await openHomeScreen(tester, initialTabIndex: 2);
 
-      // Verify Tasks header
-      expect(find.text('Tasks'), findsOneWidget);
+      // Verify Tasks header (bottom nav now also renders visible 'Tasks' label)
+      expect(find.text('Tasks'), findsWidgets);
 
-      // Tap radial FAB toggle button
-      final toggleFinder = find.byKey(const ValueKey('quick-create-menu-toggle'));
-      expect(toggleFinder, findsOneWidget);
-      await tester.tap(toggleFinder);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
-
-      // Tap 'Create task' action inside radial FAB
-      final createTaskActionFinder = find.byKey(const ValueKey('quick-create-task'));
-      expect(createTaskActionFinder, findsOneWidget);
-      await tester.tap(createTaskActionFinder);
+      // Tap contextual 1-tap Tasks FAB directly
+      final createTaskFab = find.byKey(const ValueKey('quick-create-fab'));
+      expect(createTaskFab, findsOneWidget);
+      await tester.tap(createTaskFab);
       await tester.pumpAndSettle();
 
       // Verify TaskEditorScreen opened
@@ -418,7 +411,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('shell-nav-2')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Tasks'), findsOneWidget);
+      expect(find.text('Tasks'), findsWidgets);
       expect(find.text('Focus Today Synchronization Task'), findsOneWidget);
     });
 
@@ -492,7 +485,7 @@ void main() {
       await openHomeScreen(tester);
 
       final toggleFinder = find.byKey(const ValueKey('quick-create-menu-toggle'));
-      await tester.tap(toggleFinder);
+      await tester.longPress(toggleFinder);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
 

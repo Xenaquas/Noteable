@@ -11,6 +11,7 @@ import '../../../core/constants/app_tokens.dart';
 import '../../../data/local/databases/app_drift_database.dart';
 import '../../view_models/tasks_vm.dart';
 import '../../view_models/di.dart';
+import '../../widgets/quiet_journal_illustration.dart';
 import 'task_editor_screen.dart';
 
 class TasksScreen extends ConsumerStatefulWidget {
@@ -768,30 +769,25 @@ class _EmptyTasks extends StatelessWidget {
 
     Widget content = Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          24,
+          24,
+          AppShellInsets.floatingActionContentClearance(context) + 20,
+        ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: colors.primary.withValues(alpha: 0.18),
-                    width: 1.5,
-                  ),
-                ),
-                child: Icon(
-                  Icons.checklist_rtl_rounded,
-                  size: 40,
-                  color: colors.primary,
-                ),
+              QuietJournalIllustration(
+                asset: QuietJournalAsset.emptyTasks,
+                size: MediaQuery.sizeOf(context).width < 360 ||
+                        MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.4
+                    ? 92
+                    : 132,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               Semantics(
                 header: true,
                 child: Text(
