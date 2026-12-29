@@ -12,6 +12,7 @@ import '../../../../domain/entities/note_entity.dart';
 import '../../../view_models/di.dart';
 import '../../../view_models/home_vm.dart';
 import '../../../view_models/tasks_vm.dart';
+import '../../../widgets/quiet_journal_illustration.dart';
 import '../../../widgets/smooth_refresh_indicator.dart';
 
 /// Upcoming schedule events for today and tomorrow (local calendar days).
@@ -1618,34 +1619,46 @@ class _UpcomingScheduleSection extends StatelessWidget {
             data: (events) => events.isEmpty
                 ? Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Text(
-                          'No events scheduled for today or tomorrow.',
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: colors.onSurfaceVariant),
+                        const QuietJournalIllustration(
+                          asset: QuietJournalAsset.emptySchedule,
+                          size: 64,
                         ),
-                        if (onCreateEvent != null) ...[
-                          const SizedBox(height: 8),
-                          TextButton(
-                            onPressed: onCreateEvent,
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(48, 48),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'No events scheduled for today or tomorrow.',
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(color: colors.onSurfaceVariant),
                               ),
-                              foregroundColor: colors.primary,
-                            ),
-                            child: const Text(
-                              'Add event',
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                              if (onCreateEvent != null) ...[
+                                const SizedBox(height: 6),
+                                TextButton(
+                                  onPressed: onCreateEvent,
+                                  style: TextButton.styleFrom(
+                                    minimumSize: const Size(48, 48),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    foregroundColor: colors.primary,
+                                  ),
+                                  child: const Text(
+                                    'Add event',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ],
+                        ),
                       ],
                     ),
                   )
@@ -1746,8 +1759,12 @@ class _UpcomingScheduleRow extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         timeLabel,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
                         style: textTheme.bodySmall?.copyWith(
                           color: colors.onSurfaceVariant,
+                          fontFeatures: AppTypography.tabularFigures,
                         ),
                       ),
                     ],

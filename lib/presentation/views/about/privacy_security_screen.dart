@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_tokens.dart';
+import '../../widgets/quiet_journal_illustration.dart';
 
 /// Dedicated read-only page detailing NoteHaven's privacy, data ownership,
 /// and security boundaries according to the approved design specification.
@@ -37,20 +38,11 @@ class PrivacySecurityScreen extends StatelessWidget {
                 ),
                 sliver: SliverList.list(
                   children: [
-                    // Hero Shield / Lock graphic
-                    Center(
-                      child: Container(
-                        width: 84,
-                        height: 84,
-                        decoration: BoxDecoration(
-                          color: colors.primary.withValues(alpha: 0.12),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.shield_outlined,
-                          size: 44,
-                          color: colors.primary,
-                        ),
+                    // NoteHaven brand mark
+                    const Center(
+                      child: NoteHavenBrandMark(
+                        size: 76,
+                        borderRadius: AppRadii.xl,
                       ),
                     ),
                     const SizedBox(height: 16),

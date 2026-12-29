@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../core/constants/app_tokens.dart';
 import '../../data/sources/settings_local_source.dart';
 import 'di.dart';
 
@@ -21,7 +22,7 @@ class AppSettingsState {
   const AppSettingsState({
     this.themeMode = ThemeMode.system,
     this.locale = const Locale('en'),
-    this.fontFamily = 'Roboto',
+    this.fontFamily = AppTypography.uiSans,
     this.fontSizeScale = 1.0,
     this.isBiometricEnabled = false,
     this.autoLockMinutes = 5,

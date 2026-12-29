@@ -11,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_sound/flutter_sound.dart' as fs;
 import 'package:image_picker/image_picker.dart';
 import 'package:open_file/open_file.dart';
 import 'package:path_provider/path_provider.dart';
@@ -19,7 +18,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import 'package:video_player/video_player.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 
@@ -77,9 +75,6 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   final List<String> _categories = const ["Personal", "Work", "Ideas"];
   String _selectedCategory = "Personal";
   final ImagePicker _imagePicker = ImagePicker();
-  final fs.FlutterSoundRecorder _recorder = fs.FlutterSoundRecorder();
-  bool _recorderReady = false;
-  bool _isRecording = false;
   final Map<String, String> _thumbnailCache = {};
 
   NoteEntity? _loadedNote;
@@ -114,8 +109,6 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _editorScrollController.dispose();
     _quillController.dispose();
     _autoSaveTimer?.cancel();
-    // ignore: discarded_futures
-    _recorder.closeRecorder();
     super.dispose();
   }
 
@@ -378,17 +371,6 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     }
   }
 
-  Future<void> _initRecorder() async {
-    try {
-      await _recorder.openRecorder();
-      if (mounted) {
-        setState(() => _recorderReady = true);
-      }
-    } catch (_) {
-      if (mounted) setState(() => _recorderReady = false);
-    }
-  }
-
   Future<void> _addAttachmentDraft(
     _AttachmentDraft draft, {
     bool simulateUpload = false,
@@ -515,142 +497,6 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     if (draft != null) {
       await _addAttachmentDraft(draft, simulateUpload: true);
     }
-  }
-
-  // ignore: unused_element
-  Future<void> _recordAudioFlow() async {
-    if (!_recorderReady) {
-      await _initRecorder();
-    }
-    if (!_recorderReady) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Microphone unavailable')),
-          snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
-        );
-      }
-      return;
-    }
-    if (!mounted) return;
-
-    String? path;
-    Duration elapsed = Duration.zero;
-    Timer? ticker;
-    bool started = false;
-
-    await showModalBottomSheet<void>(
-      context: context,
-      sheetAnimationStyle: AppMotion.reducedMotionOverride(context),
-      isDismissible: false,
-      enableDrag: false,
-      shape: const RoundedRectangleBorder(
-        borderRadius: AppRadii.sheetTopRadius,
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            Future<void> start() async {
-              if (started) return;
-              started = true;
-              final dir = await getTemporaryDirectory();
-              path =
-                  '${dir.path}/note-audio-${DateTime.now().millisecondsSinceEpoch}.aac';
-              await _recorder.startRecorder(
-                toFile: path,
-                codec: fs.Codec.aacADTS,
-              );
-              setSheetState(() => _isRecording = true);
-              ticker = Timer.periodic(
-                const Duration(seconds: 1),
-                (_) =>
-                    setSheetState(() => elapsed += const Duration(seconds: 1)),
-              );
-            }
-
-            start();
-
-            Future<void> stop() async {
-              await _recorder.stopRecorder();
-              ticker?.cancel();
-              setSheetState(() => _isRecording = false);
-              if (ctx.mounted) Navigator.pop(ctx);
-            }
-
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    _isRecording ? 'Recording...' : 'Preparing recorder',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    _formatDuration(elapsed),
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  ElevatedButton.icon(
-                    onPressed: stop,
-                    icon: const Icon(Icons.stop),
-                    label: const Text('Stop & attach'),
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(46),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () async {
-                      await _recorder.stopRecorder();
-                      ticker?.cancel();
-                      path = null;
-                      if (ctx.mounted) Navigator.pop(ctx);
-                    },
-                    child: const Text('Cancel'),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-
-    ticker?.cancel();
-    _isRecording = false;
-
-    if (path != null && File(path!).existsSync()) {
-      final size = await File(path!).length();
-      final name = path!.split(Platform.pathSeparator).last;
-      final draft = _AttachmentDraft(
-        localPath: path!,
-        name: name,
-        extension: 'aac',
-        type: 'audio',
-        sizeBytes: size,
-        progress: 0,
-      );
-      await _addAttachmentDraft(draft, simulateUpload: true);
-    }
-  }
-
-  String _formatDuration(Duration d) {
-    final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
   }
 
   Widget _sheetIcon({
@@ -1312,15 +1158,27 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: gutter),
                 child: RepaintBoundary(
-                  child: _EditorCard(
-                    locked: _isLocked,
-                    quillController: _quillController,
-                    focusNode: _editorFocusNode,
-                    scrollController: _editorScrollController,
-                    fontSizeScale: settings.fontSizeScale,
-                    color: colors.surface,
-                    lockedContainerColor: colors.surfaceContainerLow,
-                    outlineColor: colors.outlineVariant.withValues(alpha: 0.4),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AppLayout.editorMaxContainerWidth,
+                      ),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: _EditorCard(
+                          locked: _isLocked,
+                          quillController: _quillController,
+                          focusNode: _editorFocusNode,
+                          scrollController: _editorScrollController,
+                          fontSizeScale: settings.fontSizeScale,
+                          color: colors.surface,
+                          lockedContainerColor: colors.surfaceContainerLow,
+                          outlineColor: colors.outlineVariant.withValues(
+                            alpha: 0.4,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -2747,11 +2605,82 @@ class _PdfAttachmentViewer extends StatelessWidget {
   final String path;
   final String title;
 
+  Future<void> _openExternally(BuildContext context) async {
+    final result = await OpenFile.open(path);
+    if (!context.mounted) return;
+    if (result.type != ResultType.done) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result.message.isNotEmpty
+                ? result.message
+                : 'No PDF viewer app available on this device.',
+          ),
+        ),
+        snackBarAnimationStyle: AppMotion.reducedMotionOverride(context),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: SfPdfViewer.file(File(path)),
+      appBar: AppBar(title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.xxl),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer.withValues(alpha: 0.55),
+                    borderRadius: AppRadii.lgRadius,
+                  ),
+                  child: Icon(
+                    Icons.picture_as_pdf_outlined,
+                    size: 36,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: colors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'PDF documents open safely in your device PDF viewer to keep NoteHaven lightweight and offline.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                FilledButton.icon(
+                  onPressed: () => _openExternally(context),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                  label: const Text('Open PDF'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(160, AppLayout.minTouchTarget),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -3011,26 +2940,50 @@ class _AttachmentTile extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        Chip(
-                          label: Text(draft.type.toUpperCase()),
-                          visualDensity: const VisualDensity(
-                            horizontal: -2,
-                            vertical: -2,
-                          ),
-                        ),
-                        if (sizeLabel != null)
-                          Chip(
-                            label: Text(sizeLabel),
-                            visualDensity: const VisualDensity(
-                              horizontal: -2,
-                              vertical: -2,
+                    LayoutBuilder(
+                      builder: (context, chipConstraints) {
+                        final maxChipWidth = min(
+                          AppLayout.attachmentChipMaxWidth,
+                          chipConstraints.maxWidth,
+                        );
+                        Widget metaChip(String label) => ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: maxChipWidth),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.surfaceContainerHighest,
+                              borderRadius: AppRadii.smRadius,
+                              border: Border.all(
+                                color: colors.outlineVariant.withValues(
+                                  alpha: 0.55,
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: AppTypography.tabularFigures,
+                              ),
                             ),
                           ),
-                      ],
+                        );
+                        return Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            metaChip(draft.type.toUpperCase()),
+                            if (sizeLabel != null) metaChip(sizeLabel),
+                          ],
+                        );
+                      },
                     ),
                     if (draft.progress < 1)
                       Padding(

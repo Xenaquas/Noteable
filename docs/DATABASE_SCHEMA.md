@@ -2,7 +2,7 @@
 
 The app uses two local SQLite files in the application documents directory. Generated Drift code is checked in beside its table declarations. The schema description below follows `lib/data/local/databases/app_database.dart` and `app_drift_database.dart`.
 
-## Notes database — `second_brain.db` (Sqflite v2)
+## Notes database — `notehaven.db` (legacy `second_brain.db`, Sqflite v2)
 
 | Table | Main columns | Relationship |
 |---|---|---|
@@ -11,7 +11,7 @@ The app uses two local SQLite files in the application documents directory. Gene
 
 The upgrade from v1 adds `notes.is_deleted`; the current version is 2. `PRAGMA foreign_keys = ON` is set on connection configuration.
 
-## Productivity database — `second_brain_drift.db` (Drift schema v3)
+## Productivity database — `notehaven_drift.db` (legacy `second_brain_drift.db`, Drift schema v3)
 
 | Table | Purpose and relationships |
 |---|---|
@@ -26,7 +26,7 @@ Indexes cover task due date/priority, schedule start/end, reminder owner/fire ti
 
 ## Migration and backup boundaries
 
-Sqflite schema version is 2. Drift schema version is 3. Drift migration code adds `tasks.sortIndex` when `from == 1`, and adds `schedules.noteId` for upgrades where `from < 3`. There is no separate v2-only branch for `tasks.sortIndex`; existing databases need migration coverage before release.
+Sqflite schema version is 2. Drift schema version is 3. Drift migration code guards both `tasks.sort_index` and `schedules.note_id` under `from < 3` using `PRAGMA table_info(...)` (verified across 10 synthetic v1/v2/v3 fixtures in `test/phase4_migration_test.dart`). Restore recovery uses `notehaven_restore_journal.db` (legacy `noteable_restore_journal.db`).
 
 Workspace backup services gather notes, productivity rows, preferences, and owned media into a versioned payload, then encrypt the portable container with Argon2id and AES-256-GCM. Restore validates the container and stages/reconciles related data through the restore journal. This boundary protects a backup file, not the live SQLite databases or files on the device.
 

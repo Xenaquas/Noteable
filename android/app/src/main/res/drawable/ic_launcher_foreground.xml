@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Honey Notepad centered inside the 66x66dp adaptive & Android 12+ splash circle -->
+    <group
+        android:translateX="31.12"
+        android:translateY="30.68"
+        android:scaleX="0.44"
+        android:scaleY="0.44">
+        <!-- Note sheet body -->
+        <path
+            android:fillColor="#FFF9EC"
+            android:strokeColor="#E2D6BE"
+            android:strokeWidth="2.5"
+            android:pathData="M10,6 L92,6 C96,6 98,8 98,12 L98,78 L76,100 L12,100 C8,100 6,98 6,94 L6,12 C6,8 8,6 10,6 Z" />
+        <!-- Honey amber header band -->
+        <path android:pathData="M6,12 C6,8 8,6 12,6 L92,6 C96,6 98,8 98,12 L98,34 L6,34 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="6"
+                    android:startY="6"
+                    android:endX="98"
+                    android:endY="34"
+                    android:type="linear">
+                    <item android:offset="0" android:color="#F8D66D" />
+                    <item android:offset="1" android:color="#EDA13D" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Header separator line -->
+        <path
+            android:strokeColor="#D98B2B"
+            android:strokeAlpha="0.6"
+            android:strokeWidth="1.5"
+            android:pathData="M6,34 L98,34" />
+        <!-- Perforation dots -->
+        <path
+            android:fillColor="#272A27"
+            android:fillAlpha="0.28"
+            android:pathData="M14,41m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0M24,41m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0M34,41m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0M44,41m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0M54,41m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0M64,41m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0M74,41m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0M84,41m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0M92,41m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0" />
+        <!-- Ruled journal lines -->
+        <path
+            android:strokeColor="#272A27"
+            android:strokeAlpha="0.22"
+            android:strokeWidth="2.5"
+            android:strokeLineCap="round"
+            android:pathData="M16,54 L88,54 M16,66 L88,66 M16,78 L88,78 M16,90 L70,90" />
+        <!-- Folded bottom-right reveal -->
+        <path
+            android:fillColor="#DE8F2D"
+            android:pathData="M76,100 L98,78 L98,100 Z" />
+        <!-- Folded ivory corner flap -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:strokeColor="#272A27"
+            android:strokeAlpha="0.14"
+            android:strokeWidth="1.2"
+            android:pathData="M76,81 C76,79 77.5,78 79,78 L98,78 L76,100 Z" />
+    </group>
+</vector>

@@ -15,10 +15,17 @@ NoteHaven is a personal workspace for capturing thoughts, writing and revisiting
 ## Product and repository identity
 
 - Product name in Flutter and Android launcher label: **NoteHaven**.
-- Existing GitHub repository: **Xenaquas/Noteable**; repository name remains unchanged.
-- Flutter package: `digital_memory`.
-- Android `applicationId`: `com.example.digital_memory` (release blocker).
-- Persistent filenames retain legacy `second_brain` names (`second_brain.db`, `second_brain_drift.db`).
+- Existing GitHub repository: **Xenaquas/Noteable** (public).
+- Flutter package: `notehaven`.
+- Android `applicationId`: `com.xenaquas.notehaven` (separate install from legacy `com.example.digital_memory`).
+- Persistent filenames: fresh installs use `notehaven.db`, `notehaven_drift.db`, and `notehaven_restore_journal.db`; legacy `second_brain.db` / `second_brain_drift.db` / `noteable_restore_journal.db` remain readable in place for upgrade compatibility.
+
+## Authoritative V1 specs (locked 2026-12-27 IST)
+
+- [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md)
+- [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)
+- [ASSET_MANIFEST.md](ASSET_MANIFEST.md)
+- [V1_EXECUTION_PLAN.md](V1_EXECUTION_PLAN.md)
 
 ## Design decisions and boundaries
 

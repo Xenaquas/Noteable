@@ -39,25 +39,30 @@ class NoteHavenBottomNavigation extends StatelessWidget {
         ),
         child: SafeArea(
           top: false,
-          child: SizedBox(
-            height: 64,
-            child: Semantics(
-              container: true,
-              explicitChildNodes: true,
-              label: 'Primary navigation',
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final tab in AppTab.values)
-                    Expanded(
-                      child: _BottomDestination(
-                        tab: tab,
-                        selected: tab == selectedTab,
-                        reducedMotion: reducedMotion,
-                        onTap: () => onSelected(tab),
+          child: Center(
+            heightFactor: 1.0,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppLayout.wideContentMaxWidth,
+                minHeight: 72,
+              ),
+              child: Semantics(
+                container: true,
+                explicitChildNodes: true,
+                label: 'Primary navigation',
+                child: Row(
+                  children: [
+                    for (final tab in AppTab.values)
+                      Expanded(
+                        child: _BottomDestination(
+                          tab: tab,
+                          selected: tab == selectedTab,
+                          reducedMotion: reducedMotion,
+                          onTap: () => onSelected(tab),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -82,8 +87,14 @@ class _BottomDestination extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final duration = reducedMotion ? Duration.zero : AppMotion.fast;
+    final labelStyle = theme.textTheme.labelSmall?.copyWith(
+      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      color: selected ? colors.onSurface : colors.onSurfaceVariant,
+      letterSpacing: 0.1,
+    );
 
     return Semantics(
       key: ValueKey('shell-nav-${tab.index}'),
@@ -98,41 +109,45 @@ class _BottomDestination extends StatelessWidget {
           onTap: onTap,
           containedInkWell: true,
           highlightShape: BoxShape.rectangle,
-          radius: 40,
-          child: SizedBox(
-            height: 64,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedContainer(
-                  duration: duration,
-                  curve: AppMotion.curveDefault,
-                  width: 46,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? colors.primaryContainer
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(15),
+          radius: 44,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 72),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AnimatedContainer(
+                    duration: duration,
+                    curve: AppMotion.curveDefault,
+                    width: 56,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? colors.primaryContainer
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: Icon(
+                      selected ? tab.selectedIcon : tab.icon,
+                      size: 22,
+                      color: selected
+                          ? colors.onPrimaryContainer
+                          : colors.onSurfaceVariant,
+                    ),
                   ),
-                  child: Icon(
-                    selected ? tab.selectedIcon : tab.icon,
-                    size: 22,
-                    color: selected ? colors.primary : colors.onSurfaceVariant,
+                  const SizedBox(height: 4),
+                  Text(
+                    tab.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: labelStyle,
                   ),
-                ),
-                const SizedBox(height: 4),
-                AnimatedContainer(
-                  duration: duration,
-                  curve: AppMotion.curveDefault,
-                  width: selected ? 6 : 0,
-                  height: 3,
-                  decoration: BoxDecoration(
-                    color: selected ? colors.primary : Colors.transparent,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

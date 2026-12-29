@@ -358,7 +358,7 @@ void main() {
   testWidgets('contextual create exposes visible labeled actions', (
     tester,
   ) async {
-    await open(tester);
+    await open(tester, initialTab: 0);
     await tester.tap(find.byKey(const ValueKey('quick-create-menu-toggle')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 220));
@@ -397,14 +397,13 @@ void main() {
   });
 
   testWidgets(
-    'quick create expands and triggers creation on each destination',
+    'quick create triggers 1-tap creation on Notes, Tasks, Schedule and expands on Home or long-press',
     (tester) async {
-      await open(tester);
+      await open(tester, initialTab: 1);
 
+      // Notes tab: 1-tap opens NoteEditorScreen directly.
+      expect(find.byTooltip('New note'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('quick-create-fab')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 220));
-      await tester.tap(find.byKey(const ValueKey('quick-create-note')));
       await pumpUntil(
         tester,
         () => find.byType(NoteEditorScreen).evaluate().isNotEmpty,
@@ -416,13 +415,11 @@ void main() {
         () => find.byType(NoteEditorScreen).evaluate().isEmpty,
       );
 
+      // Tasks tab: 1-tap opens TaskEditorScreen directly.
       await tester.tap(find.byKey(const ValueKey('shell-nav-2')));
       await tester.pump(const Duration(milliseconds: 250));
-      expect(find.byTooltip('Quick create'), findsOneWidget);
+      expect(find.byTooltip('New task'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('quick-create-fab')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 220));
-      await tester.tap(find.byKey(const ValueKey('quick-create-task')));
       await pumpUntil(
         tester,
         () => find.byType(TaskEditorScreen).evaluate().isNotEmpty,
@@ -434,17 +431,28 @@ void main() {
         () => find.byType(TaskEditorScreen).evaluate().isEmpty,
       );
 
+      // Schedule tab: 1-tap opens QuickAddScheduleSheet directly.
       await tester.tap(find.byKey(const ValueKey('shell-nav-3')));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byTooltip('New event'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('quick-create-fab')));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(QuickAddScheduleSheet), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // Home tab: tap expands 3-action menu.
+      await tester.tap(find.byKey(const ValueKey('shell-nav-0')));
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.byTooltip('Quick create'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('quick-create-fab')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 220));
-      await tester.tap(find.byKey(const ValueKey('quick-create-schedule')));
-      await tester.pump();
-      expect(tester.takeException(), isNull);
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(QuickAddScheduleSheet), findsOneWidget);
+      expect(find.byKey(const ValueKey('quick-create-note')), findsOneWidget);
+      expect(find.byKey(const ValueKey('quick-create-task')), findsOneWidget);
+      expect(find.byKey(const ValueKey('quick-create-schedule')), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -470,7 +478,7 @@ void main() {
   testWidgets(
     'quick create dismisses with Back and Escape and opens real forms',
     (tester) async {
-      await open(tester);
+      await open(tester, initialTab: 0);
 
       await tester.tap(find.byKey(const ValueKey('quick-create-menu-toggle')));
       await tester.pump();
@@ -536,7 +544,7 @@ void main() {
   testWidgets('reduced motion expands instantly and satisfies rapid taps', (
     tester,
   ) async {
-    await open(tester, disableAnimations: true);
+    await open(tester, initialTab: 0, disableAnimations: true);
     await tester.tap(find.byKey(const ValueKey('quick-create-menu-toggle')));
     await tester.pump();
     expect(find.byTooltip('Close create menu'), findsOneWidget);
@@ -938,7 +946,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
 
-    await open(tester, size: const Size(393, 852), boundaryKey: key);
+    await open(
+      tester,
+      initialTab: 0,
+      size: const Size(393, 852),
+      boundaryKey: key,
+    );
     await tester.tap(find.byKey(const ValueKey('quick-create-menu-toggle')));
     await capture(tester, key, '393x852-fab-expanded.png');
     await tester.pumpWidget(const SizedBox());
@@ -1019,7 +1032,8 @@ void main() {
         expect(size.height, greaterThanOrEqualTo(48));
       }
 
-      // Squircle FAB: rounded rect radius 16, '+' morphs to '×'
+      // Squircle FAB: rounded rect radius 16, contextual icon on Notes,
+      // long-press opens 3-action menu where '+' morphs to '×'.
       final fabMaterial = tester.widget<Material>(
         find.byKey(const ValueKey('quick-create-menu-toggle')),
       );
@@ -1027,9 +1041,9 @@ void main() {
         fabMaterial.shape,
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       );
-      expect(find.byIcon(Icons.add_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('quick-create-fab')));
+      await tester.longPress(find.byKey(const ValueKey('quick-create-fab')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 240));
       expect(find.byIcon(Icons.close_rounded), findsOneWidget);

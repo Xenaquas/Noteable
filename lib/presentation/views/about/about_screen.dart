@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../core/constants/app_tokens.dart';
+import '../../widgets/quiet_journal_illustration.dart';
 import 'privacy_security_screen.dart';
 
 /// About NoteHaven overview page presenting brand identity, dynamic package
@@ -499,23 +500,19 @@ class _AboutScreenState extends State<AboutScreen> {
                     const SizedBox(height: 8),
                     Center(
                       child: Container(
-                        width: 76,
-                        height: 76,
                         decoration: BoxDecoration(
-                          color: colors.primary,
                           borderRadius: AppRadii.xlRadius,
                           boxShadow: [
                             BoxShadow(
-                              color: colors.primary.withValues(alpha: 0.25),
+                              color: colors.primary.withValues(alpha: 0.16),
                               blurRadius: 16,
                               offset: const Offset(0, 6),
                             ),
                           ],
                         ),
-                        child: const Icon(
-                          Icons.draw_rounded,
-                          size: 40,
-                          color: Colors.white,
+                        child: const NoteHavenBrandMark(
+                          size: 76,
+                          borderRadius: AppRadii.xl,
                         ),
                       ),
                     ),
@@ -641,18 +638,9 @@ class _AboutScreenState extends State<AboutScreen> {
                                 context: context,
                                 applicationName: 'NoteHaven',
                                 applicationVersion: appVer,
-                                applicationIcon: Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: BoxDecoration(
-                                    color: colors.primary,
-                                    borderRadius: AppRadii.mdRadius,
-                                  ),
-                                  child: const Icon(
-                                    Icons.draw_rounded,
-                                    color: Colors.white,
-                                    size: 24,
-                                  ),
+                                applicationIcon: const NoteHavenBrandMark(
+                                  size: 44,
+                                  borderRadius: AppRadii.md,
                                 ),
                               );
                             },

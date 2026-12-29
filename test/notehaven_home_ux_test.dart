@@ -41,7 +41,9 @@ void main() {
     expect(find.byType(NoteHavenBottomNavigation), findsOneWidget);
     expect(find.byType(TabBar), findsNothing);
 
-    await tester.tap(find.byTooltip('Quick create'));
+    // Notes tab: 1-tap 'New note'; long-press opens the 3-action menu.
+    expect(find.byTooltip('New note'), findsOneWidget);
+    await tester.longPress(find.byKey(const ValueKey('quick-create-fab')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 260));
     expect(find.byTooltip('Create note'), findsOneWidget);

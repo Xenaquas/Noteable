@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/constants/app_tokens.dart';
+import '../../../widgets/quiet_journal_illustration.dart';
 import '../../schedule/schedule_tab.dart';
 
 /// Formats friendly date string for the Schedule workspace header.
@@ -458,116 +459,138 @@ class ScheduleAgendaCard extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // Time column
-                SizedBox(
-                  width: 52,
-                  child: Text(
-                    timeLabel,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colors.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
+            child: Builder(
+              builder: (context) {
+                final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                final stackTimeAbove = textScale >= 1.5;
+                final timeWidget = Text(
+                  timeLabel,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colors.onSurfaceVariant,
+                    fontSize: 12,
+                    fontFeatures: AppTypography.tabularFigures,
                   ),
-                ),
-                const SizedBox(width: 8),
-                // Colored squircle leading icon container
-                if (isTask && onToggleCompleted != null)
-                  InkWell(
-                    borderRadius: const BorderRadius.all(Radius.circular(10)),
-                    onTap: onToggleCompleted,
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: isCompleted
-                            ? colors.primary.withValues(alpha: 0.15)
-                            : iconBackgroundColor,
+                );
+                final leadingBadge = isTask && onToggleCompleted != null
+                    ? InkWell(
                         borderRadius: const BorderRadius.all(Radius.circular(10)),
-                      ),
-                      child: Icon(
-                        isCompleted ? Icons.check_circle : Icons.check_circle_outline,
-                        size: 20,
-                        color: isCompleted ? colors.primary : iconColor,
-                      ),
-                    ),
-                  )
-                else
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: iconBackgroundColor,
-                      borderRadius: const BorderRadius.all(Radius.circular(10)),
-                    ),
-                    child: Icon(
-                      icon,
-                      size: 19,
-                      color: iconColor,
-                    ),
-                  ),
-                const SizedBox(width: 12),
-                // Title and subtitle metadata
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                          color: isCompleted
-                              ? colors.onSurfaceVariant
-                              : colors.onSurface,
-                          decoration: isCompleted ? TextDecoration.lineThrough : null,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 6,
-                        runSpacing: 2,
-                        children: [
-                          Text(
-                            categoryLabel,
-                            style: TextStyle(
-                              color: categoryColor,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 10.5,
-                              letterSpacing: 0.4,
+                        onTap: onToggleCompleted,
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: isCompleted
+                                ? colors.primary.withValues(alpha: 0.15)
+                                : iconBackgroundColor,
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(10),
                             ),
                           ),
-                          if (metadataText.isNotEmpty)
-                            Text(
-                              metadataText,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colors.onSurfaceVariant,
-                                fontSize: 11.5,
-                              ),
+                          child: Icon(
+                            isCompleted
+                                ? Icons.check_circle
+                                : Icons.check_circle_outline,
+                            size: 20,
+                            color: isCompleted ? colors.primary : iconColor,
+                          ),
+                        ),
+                      )
+                    : Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: iconBackgroundColor,
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(10),
+                          ),
+                        ),
+                        child: Icon(
+                          icon,
+                          size: 19,
+                          color: iconColor,
+                        ),
+                      );
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (!stackTimeAbove) ...[
+                      SizedBox(
+                        width: AppLayout.agendaTimeRailWidth,
+                        child: timeWidget,
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    leadingBadge,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (stackTimeAbove) ...[
+                            timeWidget,
+                            const SizedBox(height: 2),
+                          ],
+                          Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                              color: isCompleted
+                                  ? colors.onSurfaceVariant
+                                  : colors.onSurface,
+                              decoration: isCompleted
+                                  ? TextDecoration.lineThrough
+                                  : null,
                             ),
+                          ),
+                          const SizedBox(height: 3),
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            runSpacing: 2,
+                            children: [
+                              Text(
+                                categoryLabel,
+                                style: TextStyle(
+                                  color: categoryColor,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 10.5,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                              if (metadataText.isNotEmpty)
+                                Text(
+                                  metadataText,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ],
                       ),
+                    ),
+                    if (priorityBadge != null) ...[
+                      const SizedBox(width: 8),
+                      priorityBadge!,
                     ],
-                  ),
-                ),
-                if (priorityBadge != null) ...[
-                  const SizedBox(width: 8),
-                  priorityBadge!,
-                ],
-                if (trailing != null) ...[
-                  const SizedBox(width: 4),
-                  trailing!,
-                ],
-              ],
+                    if (trailing != null) ...[
+                      const SizedBox(width: 4),
+                      trailing!,
+                    ],
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -615,26 +638,30 @@ class ScheduleEmptyStateView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Desk calendar / botanical illustration container
-              Container(
-                width: illustrationSize,
-                height: illustrationSize,
-                decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.08),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: colors.primary.withValues(alpha: 0.18),
-                    width: 1.5,
+              // Desk calendar illustration or filter-empty badge
+              if (hasHiddenItems)
+                Container(
+                  width: illustrationSize,
+                  height: illustrationSize,
+                  decoration: BoxDecoration(
+                    color: colors.primary.withValues(alpha: 0.08),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: colors.primary.withValues(alpha: 0.18),
+                      width: 1.5,
+                    ),
                   ),
+                  child: Icon(
+                    Icons.filter_list_off_outlined,
+                    size: isCompact ? 28 : 42,
+                    color: colors.primary,
+                  ),
+                )
+              else
+                QuietJournalIllustration(
+                  asset: QuietJournalAsset.emptySchedule,
+                  size: isCompact ? 88 : 132,
                 ),
-                child: Icon(
-                  hasHiddenItems
-                      ? Icons.filter_list_off_outlined
-                      : Icons.calendar_month_outlined,
-                  size: isCompact ? 28 : 42,
-                  color: colors.primary,
-                ),
-              ),
               SizedBox(height: isCompact ? 12 : 20),
               Semantics(
                 header: true,

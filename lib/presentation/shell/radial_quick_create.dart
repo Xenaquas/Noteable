@@ -26,6 +26,7 @@ class RadialQuickCreate extends StatefulWidget {
     this.primaryLabel = 'New note',
     this.primaryIcon = Icons.edit_outlined,
     this.onPrimary,
+    this.directPrimaryOnTap = false,
   });
 
   final bool expanded;
@@ -36,6 +37,10 @@ class RadialQuickCreate extends StatefulWidget {
   final String primaryLabel;
   final IconData primaryIcon;
   final Future<void> Function()? onPrimary;
+
+  /// When true, a single tap triggers [onPrimary] directly (used on Notes,
+  /// Tasks, and Schedule), while long-press opens the 3-action menu.
+  final bool directPrimaryOnTap;
 
   @override
   State<RadialQuickCreate> createState() => _RadialQuickCreateState();
@@ -131,6 +136,17 @@ class _RadialQuickCreateState extends State<RadialQuickCreate>
     if (_busy) return;
     HapticFeedback.selectionClick();
     widget.onExpandedChanged(!widget.expanded);
+  }
+
+  void _handlePrimaryTap() {
+    if (_busy) return;
+    if (widget.directPrimaryOnTap &&
+        !widget.expanded &&
+        widget.onPrimary != null) {
+      unawaited(_activate(widget.onPrimary!));
+      return;
+    }
+    _toggleMenu();
   }
 
   Future<void> _activate(Future<void> Function() action) async {
@@ -236,12 +252,15 @@ class _RadialQuickCreateState extends State<RadialQuickCreate>
                   label: widget.expanded
                       ? 'Close create menu'
                       : widget.primaryLabel,
-                  onTap: _toggleMenu,
+                  onTap: _handlePrimaryTap,
+                  onLongPress: _toggleMenu,
                   excludeSemantics: true,
                   child: Tooltip(
                     message: widget.expanded
                         ? 'Close create menu'
-                        : 'Quick create',
+                        : widget.directPrimaryOnTap
+                            ? widget.primaryLabel
+                            : 'Quick create',
                     child: Material(
                       key: const ValueKey('quick-create-menu-toggle'),
                       color: colors.primary,
@@ -251,11 +270,14 @@ class _RadialQuickCreateState extends State<RadialQuickCreate>
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         key: const ValueKey('quick-create-fab'),
-                        onTap: _toggleMenu,
+                        onTap: _handlePrimaryTap,
+                        onLongPress: _toggleMenu,
                         customBorder: _squircleShape,
                         child: Center(
                           child: RotationTransition(
-                            turns: _rotationAnimation,
+                            turns: widget.directPrimaryOnTap && !widget.expanded
+                                ? const AlwaysStoppedAnimation(0.0)
+                                : _rotationAnimation,
                             child: AnimatedSwitcher(
                               duration: reducedMotion
                                   ? Duration.zero
@@ -263,8 +285,12 @@ class _RadialQuickCreateState extends State<RadialQuickCreate>
                               child: Icon(
                                 widget.expanded
                                     ? Icons.close_rounded
-                                    : Icons.add_rounded,
-                                key: ValueKey(widget.expanded),
+                                    : widget.directPrimaryOnTap
+                                        ? widget.primaryIcon
+                                        : Icons.add_rounded,
+                                key: ValueKey(
+                                  '${widget.expanded}-${widget.directPrimaryOnTap}-${widget.primaryIcon.codePoint}',
+                                ),
                                 size: 26,
                                 color: colors.onPrimary,
                               ),
