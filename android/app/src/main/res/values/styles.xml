@@ -7,4 +7,5 @@
         <item name="android:windowBackground">@color/nh_surface_light</item>
     </style>
     <color name="nh_surface_light">#FAF8F4</color>
+    <color name="nh_surface_dark">#141311</color>
 </resources>
